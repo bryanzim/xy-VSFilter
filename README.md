@@ -1,4 +1,4 @@
-# xy-VSFilter v4.0.0.0 (20261028)
+# xy-VSFilter v4.0.0.1 (20261202)
 https://github.com/bryanzim/xy-VSFilter/
 
 Active branch: master
@@ -47,6 +47,10 @@ Filter DLLs are written to `build/<preset>/bin/Release`.
 The installer script is `installer/xy-vsfilter.iss` (Inno Setup 7). Compile it with Inno Setup 7 after the Clang Win32 and x64 Release builds. XySubFilter and its autoloader are always installed. DirectVobSub and the subtitle consumer are optional.
 
 # Change log:
+
+## v4.0.0.1 (20261202)
+
+* Update: AviSynth+ headers to 3.7.6 (interface 14).
 
 ## v4.0.0.0 (20261028)
 

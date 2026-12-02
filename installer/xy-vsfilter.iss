@@ -1,4 +1,4 @@
-; xy-VSFilter 4.0.0.0 setup.
+; xy-VSFilter 4.0.0.1 setup.
 ; Compile with Inno Setup 7. Pass /DCompiler=clang or /DCompiler=msvc
 ; after that compiler's Win32 and x64 Release builds:
 ;   ISCC.exe /DCompiler=clang installer\xy-vsfilter.iss
@@ -27,7 +27,7 @@
 #endif
 
 #define MyAppName "xy-VSFilter"
-#define MyAppVersion "4.0.0.0"
+#define MyAppVersion "4.0.0.1"
 #define MyAppPublisher "xy-VSFilter"
 #define MyAppURL "https://github.com/pinterf/xy-VSFilter/"
 

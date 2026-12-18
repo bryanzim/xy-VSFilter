@@ -39,7 +39,7 @@ CompositionObject::~CompositionObject()
     delete[] m_pRLEData;
 }
 
-void CompositionObject::SetPalette(const int nNbEntry, HDMV_PALETTE* pPalette, const ColorType color_type, const YuvRangeType yuv_range)
+void CompositionObject::SetPalette(int nNbEntry, HDMV_PALETTE* pPalette, ColorType color_type, YuvRangeType yuv_range)
 {
     m_OriginalColorType = color_type;
     m_OriginalYuvRangeType = yuv_range;
@@ -49,22 +49,74 @@ void CompositionObject::SetPalette(const int nNbEntry, HDMV_PALETTE* pPalette, c
     m_Palette.SetCount(nNbEntry > 0 ? nNbEntry : 0);
     if (nNbEntry > 0)
     {
-        std::memcpy(m_Palette.GetData(), pPalette, nNbEntry * sizeof(pPalette[0U]));
+        memcpy(m_Palette.GetData(), pPalette, nNbEntry * sizeof(pPalette[0]));
     }
 }
 
-void CompositionObject::InitColor(const SubPicDesc& spd)
+// EN 300 743, section 10. Default CLUT colours are defined in RGB.
+static DWORD DefaultDvbColor(int depth, int index)
+{
+    if (!index)
+        return 0;
+    if (depth == 1)
+    {
+        static const DWORD colors[] = { 0, 0xffffffff, 0xff000000, 0xff7f7f7f };
+        return colors[index];
+    }
+
+    const auto component = [=](int mask) {
+        if (depth == 2 || index < 8)
+        {
+            return (index & mask) ? (index < 8 ? 255 : 127) : 0;
+        }
+        const bool half = (index & 0x80) != 0;
+        const int base = (index & 0x88) == 0x80 ? 127 : 0;
+        return base + ((index & mask) ? (half ? 43 : 85) : 0) + ((index & (mask << 4)) ? (half ? 85 : 170) : 0);
+    };
+    DWORD alpha = 255;
+    if (depth == 3)
+    {
+        if (index < 8)
+            alpha = 63;
+        else if ((index & 0x88) == 8)
+            alpha = 127;
+    }
+    return (alpha << 24) | (component(1) << 16) | (component(2) << 8) | component(4);
+}
+
+void CompositionObject::InitColor(const SubPicDesc& spd, BYTE dvbDepth)
 {
 #define AYUV_2_AUYV(ayuv) ((ayuv & 0xff00) << 8) | ((ayuv & 0xff0000) >> 8) | (ayuv & 0xff0000ff)
     // fix me: move all color conv function into color_conv_table or dsutil
 #define FULL_TYPE(x, y) (((x) << 8) | y)
 
-    int paletteNumber{ static_cast<int>(m_Palette.GetCount()) };
+    int paletteNumber = m_Palette.GetCount();
     if (m_colorType != spd.type)
     {
+        memsetd(m_Colors, 0x00000000, sizeof(m_Colors));
+        if (dvbDepth)
+        {
+            const int count = 1 << (1 << dvbDepth);
+            for (int i = 0; i < count; ++i)
+            {
+                const DWORD color = DefaultDvbColor(dvbDepth, i);
+                if (spd.type == MSP_RGBA)
+                {
+                    m_Colors[i] = m_output_tv_range_rgb ? ColorConvTable::RGB_PC_TO_TV(color) : color;
+                }
+                else if (spd.type == MSP_XY_AUYV)
+                {
+                    m_Colors[i] = ColorConvTable::Argb2Auyv(color);
+                }
+                else
+                {
+                    m_Colors[i] = ColorConvTable::Argb2Ayuv(color);
+                }
+            }
+        }
         m_colorType = -1;
-        ColorConvTable::YuvMatrixType cur_type{ ColorConvTable::BT709 };
-        ColorConvTable::YuvRangeType cur_range{ ColorConvTable::RANGE_TV };
+        ColorConvTable::YuvMatrixType cur_type = ColorConvTable::BT709;
+        ColorConvTable::YuvRangeType cur_range = ColorConvTable::RANGE_TV;
         if (m_OriginalColorType == YUV_Rec601)
         {
             cur_type = ColorConvTable::BT601;
@@ -103,7 +155,7 @@ void CompositionObject::InitColor(const SubPicDesc& spd)
         {
         case MSP_AYUV_PLANAR:
         case MSP_AYUV:
-            for (int i{ 0 }; i < paletteNumber; ++i)
+            for (int i = 0; i < paletteNumber; i++)
             {
                 m_Colors[m_Palette[i].entry_id] = ColorConvTable::A8Y8U8V8_TO_CUR_AYUV(
                     m_Palette[i].T,
@@ -112,7 +164,7 @@ void CompositionObject::InitColor(const SubPicDesc& spd)
             }
             break;
         case MSP_XY_AUYV:
-            for (int i{ 0 }; i < paletteNumber; ++i)
+            for (int i = 0; i < paletteNumber; i++)
             {
                 m_Colors[m_Palette[i].entry_id] = AYUV_2_AUYV(
                     ColorConvTable::A8Y8U8V8_TO_CUR_AYUV(
@@ -122,12 +174,12 @@ void CompositionObject::InitColor(const SubPicDesc& spd)
             }
             break;
         case MSP_RGBA:
-            for (int i{ 0 }; i < paletteNumber; ++i)
+            for (int i = 0; i < paletteNumber; i++)
             {
-                DWORD argb{ ColorConvTable::A8Y8U8V8_TO_ARGB(
+                DWORD argb = ColorConvTable::A8Y8U8V8_TO_ARGB(
                     m_Palette[i].T,
                     m_Palette[i].Y, m_Palette[i].Cb, m_Palette[i].Cr,
-                    cur_range, cur_type, m_output_tv_range_rgb) };
+                    cur_range, cur_type, m_output_tv_range_rgb);
                 m_Colors[m_Palette[i].entry_id] = argb;
             }
             break;
@@ -139,44 +191,57 @@ void CompositionObject::InitColor(const SubPicDesc& spd)
     }
 }
 
-void CompositionObject::SetRLEData(const BYTE* pBuffer, const int nSize, const int nTotalSize)
-
+void CompositionObject::ClearRLEData()
 {
     delete[] m_pRLEData;
+    m_pRLEData = nullptr;
+    m_nRLEDataSize = m_nRLEPos = 0;
+}
+
+void CompositionObject::SetRLEData(const BYTE* pBuffer, int nSize, int nTotalSize)
+{
+    ClearRLEData();
+    if (nTotalSize <= 0 || nSize < 0 || nSize > nTotalSize)
+    {
+        return;
+    }
     m_pRLEData = DEBUG_NEW BYTE[nTotalSize];
     m_nRLEDataSize = nTotalSize;
     m_nRLEPos = nSize;
 
-    std::memcpy(m_pRLEData, pBuffer, nSize);
+    memcpy(m_pRLEData, pBuffer, nSize);
 }
 
-void CompositionObject::AppendRLEData(const BYTE* pBuffer, const int nSize)
+void CompositionObject::AppendRLEData(const BYTE* pBuffer, int nSize)
 {
-    ASSERT(m_nRLEPos + nSize <= m_nRLEDataSize);
-    if (m_nRLEPos + nSize <= m_nRLEDataSize)
+    if (!m_pRLEData || nSize < 0 || nSize > m_nRLEDataSize - m_nRLEPos)
     {
-        std::memcpy(m_pRLEData + m_nRLEPos, pBuffer, nSize);
-        m_nRLEPos += nSize;
+        ClearRLEData();
+        return;
     }
+    memcpy(m_pRLEData + m_nRLEPos, pBuffer, nSize);
+    m_nRLEPos += nSize;
 }
 
 
 void CompositionObject::RenderHdmv(SubPicDesc& spd)
 {
-    if (!m_pRLEData || !HavePalette())
+    if (!IsRLEComplete() || !HavePalette() || m_horizontal_position < 0 || m_vertical_position < 0)
     {
         return;
     }
 
-    CGolombBuffer GBuffer{ m_pRLEData, m_nRLEDataSize };
+    CGolombBuffer GBuffer(m_pRLEData, m_nRLEDataSize);
     BYTE bTemp;
     BYTE bSwitch;
-    BYTE nPaletteIndex{ 0U };
+    BYTE nPaletteIndex = 0;
     short nCount;
-    short nX{ m_horizontal_position };
-    short nY{ m_vertical_position };
+    int nX = m_horizontal_position;
+    int nY = m_vertical_position;
+    const int right = min(spd.w, m_horizontal_position + m_width);
+    const int bottom = min(spd.h, m_vertical_position + m_height);
 
-    while ((nY < (m_vertical_position + m_height)) && !GBuffer.IsEOF())
+    while (nY < bottom && !GBuffer.IsEOF())
     {
         bTemp = GBuffer.ReadByte();
         if (bTemp != 0)
@@ -186,7 +251,15 @@ void CompositionObject::RenderHdmv(SubPicDesc& spd)
         }
         else
         {
+            if (GBuffer.IsEOF())
+            {
+                return;
+            }
             bSwitch = GBuffer.ReadByte();
+            if (GBuffer.RemainingSize() < !!(bSwitch & 0x40) + !!(bSwitch & 0x80))
+            {
+                return;
+            }
             if (!(bSwitch & 0x80))
             {
                 if (!(bSwitch & 0x40))
@@ -199,7 +272,7 @@ void CompositionObject::RenderHdmv(SubPicDesc& spd)
                 }
                 else
                 {
-                    nCount = (bSwitch & 0x3F) << 8 | static_cast<short>(GBuffer.ReadByte());
+                    nCount = (bSwitch & 0x3F) << 8 | (short)GBuffer.ReadByte();
                     nPaletteIndex = 0;
                 }
             }
@@ -212,7 +285,7 @@ void CompositionObject::RenderHdmv(SubPicDesc& spd)
                 }
                 else
                 {
-                    nCount = (bSwitch & 0x3F) << 8 | static_cast<short>(GBuffer.ReadByte());
+                    nCount = (bSwitch & 0x3F) << 8 | (short)GBuffer.ReadByte();
                     nPaletteIndex = GBuffer.ReadByte();
                 }
             }
@@ -220,96 +293,114 @@ void CompositionObject::RenderHdmv(SubPicDesc& spd)
 
         if (nCount > 0)
         {
-            if (nPaletteIndex != 0xFF)
-            { // Fully transparent (§9.14.4.2.2.1.1)
-                FillSolidRect(spd, nX, nY, nCount, 1, m_Colors[nPaletteIndex]);
+            const int visible = min(nCount, max(0, right - nX));
+            if (visible && nPaletteIndex != 0xFF)
+            {
+                FillSolidRect(spd, nX, nY, visible, 1, m_Colors[nPaletteIndex]);
             }
-            nX += nCount;
+            nX += visible;
         }
         else
         {
-            ++nY;
+            nY++;
             nX = m_horizontal_position;
         }
     }
 }
 
 
-void CompositionObject::RenderDvb(SubPicDesc& spd, const short nX, const short nY, RECT* dirtyRect /*= NULL*/)
+void CompositionObject::RenderDvb(SubPicDesc& spd, int nX, int nY, BYTE depth, RECT* dirtyRect /*= nullptr*/)
 {
-    if (!m_pRLEData)
+    if (!IsRLEComplete() || m_nRLEDataSize < 4)
     {
         return;
     }
 
-    CGolombBuffer gb{ m_pRLEData, m_nRLEDataSize };
-    short sTopFieldLength;
-    short sBottomFieldLength;
+    CGolombBuffer gb(m_pRLEData, m_nRLEDataSize);
+    const WORD topLength = gb.ReadShort();
+    const WORD bottomLength = gb.ReadShort();
+    if (topLength + bottomLength > gb.RemainingSize())
+    {
+        return;
+    }
 
-    sTopFieldLength = gb.ReadShort();
-    sBottomFieldLength = gb.ReadShort();
-
-    DvbRenderField(spd, gb, nX, nY, sTopFieldLength, dirtyRect);
-    DvbRenderField(spd, gb, nX, nY + 1, sBottomFieldLength, dirtyRect);
+    InitColor(spd, depth);
+    CGolombBuffer top(gb.GetBufferPos(), topLength);
+    // An omitted bottom field repeats the top field at odd line positions.
+    CGolombBuffer bottom(gb.GetBufferPos() + (bottomLength ? topLength : 0),
+                         bottomLength ? bottomLength : topLength);
+    const int nYEnd = nY + m_height;
+    DvbRenderField(spd, top, nX, nY, nYEnd, depth, dirtyRect);
+    DvbRenderField(spd, bottom, nX, nY + 1, nYEnd, depth, dirtyRect);
 }
 
 
-void CompositionObject::DvbRenderField(SubPicDesc& spd, CGolombBuffer& gb, const short nXStart, const short nYStart, const short nLength, RECT* dirtyRect /*= NULL*/)
+void CompositionObject::DvbRenderField(SubPicDesc& spd, CGolombBuffer& gb, int nXStart, int nYStart, int nYEnd, BYTE depth, RECT* dirtyRect /*= nullptr*/)
 {
-    // FillSolidRect(spd, nXStart, nYStart, m_width, m_height, 0xFFFF0000);  // Red opaque
-    // FillSolidRect(spd, nXStart, nYStart, m_width, m_height, 0xCC00FF00);  // Green 80%
-    // FillSolidRect(spd, nXStart, nYStart, m_width, m_height, 0x100000FF);  // Blue 60%
-    // return;
-    short nX{ nXStart };
-    short nY{ nYStart };
-    int nEnd{ gb.GetPos() + nLength };
-    while (gb.GetPos() < nEnd)
+    // Mapping tables apply to subsequent pixel strings in this field.
+    BYTE map2to4[] = { 0, 7, 8, 15 };
+    BYTE map2to8[] = { 0, 0x77, 0x88, 0xff };
+    BYTE map4to8[16];
+    for (int i = 0; i < 16; ++i)
+        map4to8[i] = BYTE(i * 17);
+    int nX = nXStart;
+    int nY = nYStart;
+    const int nXEnd = nXStart + m_width;
+    while (!gb.IsEOF() && nY < nYEnd)
     {
-        BYTE bType{ gb.ReadByte() };
+        BYTE bType = gb.ReadByte();
         switch (bType)
         {
         case 0x10:
-            Dvb2PixelsCodeString(spd, gb, nX, nY, dirtyRect);
+            Dvb2PixelsCodeString(spd, gb, nX, nY, nXEnd, depth == 3 ? map2to8 : depth == 2 ? map2to4
+                                                                                           : nullptr,
+                                 dirtyRect);
             break;
         case 0x11:
-            Dvb4PixelsCodeString(spd, gb, nX, nY, dirtyRect);
+            Dvb4PixelsCodeString(spd, gb, nX, nY, nXEnd, depth == 3 ? map4to8 : nullptr, dirtyRect);
             break;
         case 0x12:
-            Dvb8PixelsCodeString(spd, gb, nX, nY, dirtyRect);
+            Dvb8PixelsCodeString(spd, gb, nX, nY, nXEnd, dirtyRect);
             break;
         case 0x20:
-            gb.SkipBytes(2);
+            if (gb.RemainingSize() < 2)
+                return;
+            for (auto& value : map2to4)
+                value = BYTE(gb.BitRead(4));
             break;
         case 0x21:
-            gb.SkipBytes(4);
+            if (gb.RemainingSize() < 4)
+                return;
+            gb.ReadBuffer(map2to8, 4);
             break;
         case 0x22:
-            gb.SkipBytes(16);
+            if (gb.RemainingSize() < 16)
+                return;
+            gb.ReadBuffer(map4to8, 16);
             break;
         case 0xF0:
             nX = nXStart;
             nY += 2;
             break;
         default:
-            ASSERT(FALSE);
-            break;
+            return;
         }
     }
 }
 
 
-void CompositionObject::Dvb2PixelsCodeString(SubPicDesc& spd, CGolombBuffer& gb, short& nX, short& nY, RECT* dirtyRect /*= NULL*/)
+void CompositionObject::Dvb2PixelsCodeString(SubPicDesc& spd, CGolombBuffer& gb, int& nX, int nY, int nXEnd, const BYTE* map, RECT* dirtyRect /*= nullptr*/)
 {
     BYTE bTemp;
-    BYTE nPaletteIndex{ 0U };
+    BYTE nPaletteIndex = 0;
     short nCount;
-    bool bQuit{ false };
+    bool bQuit = false;
 
     while (!bQuit && !gb.IsEOF())
     {
         nCount = 0;
         nPaletteIndex = 0;
-        bTemp = static_cast<BYTE>(gb.BitRead(2));
+        bTemp = (BYTE)gb.BitRead(2);
         if (bTemp != 0)
         {
             nPaletteIndex = bTemp;
@@ -318,9 +409,9 @@ void CompositionObject::Dvb2PixelsCodeString(SubPicDesc& spd, CGolombBuffer& gb,
         else
         {
             if (gb.BitRead(1) == 1)
-            {                                                   // switch_1
-                nCount = 3 + static_cast<short>(gb.BitRead(3)); // run_length_3-9
-                nPaletteIndex = static_cast<BYTE>(gb.BitRead(2));
+            {                                      // switch_1
+                nCount = 3 + (short)gb.BitRead(3); // run_length_3-9
+                nPaletteIndex = (BYTE)gb.BitRead(2);
             }
             else
             {
@@ -334,13 +425,13 @@ void CompositionObject::Dvb2PixelsCodeString(SubPicDesc& spd, CGolombBuffer& gb,
                     case 1:
                         nCount = 2;
                         break;
-                    case 2:                                               // if (switch_3 == '10')
-                        nCount = 12 + static_cast<short>(gb.BitRead(4));  // run_length_12-27
-                        nPaletteIndex = static_cast<BYTE>(gb.BitRead(2)); // 4-bit_pixel-code
+                    case 2:                                  // if (switch_3 == '10')
+                        nCount = 12 + (short)gb.BitRead(4);  // run_length_12-27
+                        nPaletteIndex = (BYTE)gb.BitRead(2); // 4-bit_pixel-code
                         break;
                     case 3:
-                        nCount = 29 + gb.ReadByte();                      // run_length_29-284
-                        nPaletteIndex = static_cast<BYTE>(gb.BitRead(2)); // 4-bit_pixel-code
+                        nCount = 29 + gb.ReadByte();         // run_length_29-284
+                        nPaletteIndex = (BYTE)gb.BitRead(2); // 4-bit_pixel-code
                         break;
                     }
                 }
@@ -351,19 +442,18 @@ void CompositionObject::Dvb2PixelsCodeString(SubPicDesc& spd, CGolombBuffer& gb,
             }
         }
 
-        if (nX + nCount > m_width)
-        {
-            ASSERT(FALSE);
-            break;
-        }
-
         if (nCount > 0)
         {
-            FillSolidRect(spd, nX, nY, nCount, 1, m_Colors[nPaletteIndex]);
-            if (dirtyRect)
+            // Pixels past the right edge are decoded but not drawn.
+            const int nDraw = min(nCount, nXEnd - nX);
+            if (nDraw > 0)
             {
-                CRect tmp{ nX, nY, nX + nCount, nY + 1 };
-                ::UnionRect(dirtyRect, dirtyRect, &tmp);
+                FillSolidRect(spd, nX, nY, nDraw, 1, m_Colors[map ? map[nPaletteIndex] : nPaletteIndex]);
+                if (dirtyRect)
+                {
+                    CRect tmp(nX, nY, nX + nDraw, nY + 1);
+                    ::UnionRect(dirtyRect, dirtyRect, &tmp);
+                }
             }
             nX += nCount;
         }
@@ -372,18 +462,18 @@ void CompositionObject::Dvb2PixelsCodeString(SubPicDesc& spd, CGolombBuffer& gb,
     gb.BitByteAlign();
 }
 
-void CompositionObject::Dvb4PixelsCodeString(SubPicDesc& spd, CGolombBuffer& gb, short& nX, short& nY, RECT* dirtyRect /*= NULL*/)
+void CompositionObject::Dvb4PixelsCodeString(SubPicDesc& spd, CGolombBuffer& gb, int& nX, int nY, int nXEnd, const BYTE* map, RECT* dirtyRect /*= nullptr*/)
 {
     BYTE bTemp;
-    BYTE nPaletteIndex{ 0U };
+    BYTE nPaletteIndex = 0;
     short nCount;
-    bool bQuit{ false };
+    bool bQuit = false;
 
     while (!bQuit && !gb.IsEOF())
     {
         nCount = 0;
         nPaletteIndex = 0;
-        bTemp = static_cast<BYTE>(gb.BitRead(4));
+        bTemp = (BYTE)gb.BitRead(4);
         if (bTemp != 0)
         {
             nPaletteIndex = bTemp;
@@ -392,8 +482,8 @@ void CompositionObject::Dvb4PixelsCodeString(SubPicDesc& spd, CGolombBuffer& gb,
         else
         {
             if (gb.BitRead(1) == 0)
-            {                                               // switch_1
-                nCount = static_cast<short>(gb.BitRead(3)); // run_length_3-9
+            {                                  // switch_1
+                nCount = (short)gb.BitRead(3); // run_length_3-9
                 if (nCount != 0)
                 {
                     nCount += 2;
@@ -406,9 +496,9 @@ void CompositionObject::Dvb4PixelsCodeString(SubPicDesc& spd, CGolombBuffer& gb,
             else
             {
                 if (gb.BitRead(1) == 0)
-                {                                                     // switch_2
-                    nCount = 4 + static_cast<short>(gb.BitRead(2));   // run_length_4-7
-                    nPaletteIndex = static_cast<BYTE>(gb.BitRead(4)); // 4-bit_pixel-code
+                {                                        // switch_2
+                    nCount = 4 + (short)gb.BitRead(2);   // run_length_4-7
+                    nPaletteIndex = (BYTE)gb.BitRead(4); // 4-bit_pixel-code
                 }
                 else
                 {
@@ -420,33 +510,31 @@ void CompositionObject::Dvb4PixelsCodeString(SubPicDesc& spd, CGolombBuffer& gb,
                     case 1:
                         nCount = 2;
                         break;
-                    case 2:                                               // if (switch_3 == '10')
-                        nCount = 9 + static_cast<short>(gb.BitRead(4));   // run_length_9-24
-                        nPaletteIndex = static_cast<BYTE>(gb.BitRead(4)); // 4-bit_pixel-code
+                    case 2:                                  // if (switch_3 == '10')
+                        nCount = 9 + (short)gb.BitRead(4);   // run_length_9-24
+                        nPaletteIndex = (BYTE)gb.BitRead(4); // 4-bit_pixel-code
                         break;
                     case 3:
-                        nCount = 25 + gb.ReadByte();                      // run_length_25-280
-                        nPaletteIndex = static_cast<BYTE>(gb.BitRead(4)); // 4-bit_pixel-code
+                        nCount = 25 + gb.ReadByte();         // run_length_25-280
+                        nPaletteIndex = (BYTE)gb.BitRead(4); // 4-bit_pixel-code
                         break;
                     }
                 }
             }
         }
 
-#if 0
-        if (nX + nCount > m_width) {
-            ASSERT(FALSE);
-            break;
-        }
-#endif
-
         if (nCount > 0)
         {
-            FillSolidRect(spd, nX, nY, nCount, 1, m_Colors[nPaletteIndex]);
-            if (dirtyRect)
+            // Pixels past the right edge are decoded but not drawn.
+            const int nDraw = min(nCount, nXEnd - nX);
+            if (nDraw > 0)
             {
-                CRect tmp{ nX, nY, nX + nCount, nY + 1 };
-                ::UnionRect(dirtyRect, dirtyRect, &tmp);
+                FillSolidRect(spd, nX, nY, nDraw, 1, m_Colors[map ? map[nPaletteIndex] : nPaletteIndex]);
+                if (dirtyRect)
+                {
+                    CRect tmp(nX, nY, nX + nDraw, nY + 1);
+                    ::UnionRect(dirtyRect, dirtyRect, &tmp);
+                }
             }
             nX += nCount;
         }
@@ -455,12 +543,12 @@ void CompositionObject::Dvb4PixelsCodeString(SubPicDesc& spd, CGolombBuffer& gb,
     gb.BitByteAlign();
 }
 
-void CompositionObject::Dvb8PixelsCodeString(SubPicDesc& spd, CGolombBuffer& gb, short& nX, short& nY, RECT* dirtyRect /*= NULL*/)
+void CompositionObject::Dvb8PixelsCodeString(SubPicDesc& spd, CGolombBuffer& gb, int& nX, int nY, int nXEnd, RECT* dirtyRect /*= nullptr*/)
 {
     BYTE bTemp;
-    BYTE nPaletteIndex{ 0U };
+    BYTE nPaletteIndex = 0;
     short nCount;
-    bool bQuit{ false };
+    bool bQuit = false;
 
     while (!bQuit && !gb.IsEOF())
     {
@@ -475,8 +563,8 @@ void CompositionObject::Dvb8PixelsCodeString(SubPicDesc& spd, CGolombBuffer& gb,
         else
         {
             if (gb.BitRead(1) == 0)
-            {                                               // switch_1
-                nCount = static_cast<short>(gb.BitRead(7)); // run_length_1-127
+            {                                  // switch_1
+                nCount = (short)gb.BitRead(7); // run_length_1-127
                 if (nCount == 0)
                 {
                     bQuit = true;
@@ -484,24 +572,23 @@ void CompositionObject::Dvb8PixelsCodeString(SubPicDesc& spd, CGolombBuffer& gb,
             }
             else
             {
-                nCount = static_cast<short>(gb.BitRead(7)); // run_length_3-127
+                nCount = (short)gb.BitRead(7); // run_length_3-127
                 nPaletteIndex = gb.ReadByte();
             }
         }
 
-        if (nX + nCount > m_width)
-        {
-            ASSERT(FALSE);
-            break;
-        }
-
         if (nCount > 0)
         {
-            FillSolidRect(spd, nX, nY, nCount, 1, m_Colors[nPaletteIndex]);
-            if (dirtyRect)
+            // Pixels past the right edge are decoded but not drawn.
+            const int nDraw = min(nCount, nXEnd - nX);
+            if (nDraw > 0)
             {
-                CRect tmp{ nX, nY, nX + nCount, nY + 1 };
-                ::UnionRect(dirtyRect, dirtyRect, &tmp);
+                FillSolidRect(spd, nX, nY, nDraw, 1, m_Colors[nPaletteIndex]);
+                if (dirtyRect)
+                {
+                    CRect tmp(nX, nY, nX + nDraw, nY + 1);
+                    ::UnionRect(dirtyRect, dirtyRect, &tmp);
+                }
             }
             nX += nCount;
         }

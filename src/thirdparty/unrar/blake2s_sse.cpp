@@ -6,7 +6,7 @@ static __m128i blake2s_IV_0_3, blake2s_IV_4_7;
 // Constants for cyclic rotation.
 static __m128i crotr8, crotr16;
 
-#if defined(__GNUC__) || defined(__clang__)
+#ifdef __GNUC__
 __attribute__((target("sse2")))
 #endif
 static void blake2s_init_sse()
@@ -82,7 +82,7 @@ static void blake2s_init_sse()
 }
 
 
-#if defined(__GNUC__) || defined(__clang__)
+#ifdef __GNUC__
 __attribute__((target("ssse3")))
 #endif
 static int blake2s_compress_sse( blake2s_state *S, const byte block[BLAKE2S_BLOCKBYTES] )

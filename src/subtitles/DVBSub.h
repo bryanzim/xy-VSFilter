@@ -21,6 +21,7 @@
 #pragma once
 
 #include "BaseSub.h"
+#include <map>
 
 #define MAX_REGIONS 10
 #define MAX_OBJECTS 10 // Max number of objects per region
@@ -30,19 +31,19 @@ class CGolombBuffer;
 class CDVBSub : public CBaseSub
 {
 public:
-    explicit CDVBSub(void);
+    CDVBSub(void);
     ~CDVBSub(void);
 
-    [[nodiscard]] virtual HRESULT ParseSample(IMediaSample* pSample);
+    virtual HRESULT ParseSample(IMediaSample* pSample);
     virtual void EndOfStream();
     virtual void Render(SubPicDesc& spd, REFERENCE_TIME rt, RECT& bbox);
-    [[nodiscard]] virtual HRESULT GetTextureSize(POSITION pos, SIZE& MaxTextureSize, SIZE& VideoSize, POINT& VideoTopLeft);
-    [[nodiscard]] virtual POSITION GetStartPosition(REFERENCE_TIME rt, double fps = 0);
-    [[nodiscard]] virtual POSITION GetNext(POSITION pos);
-    [[nodiscard]] virtual REFERENCE_TIME GetStart(POSITION nPos);
-    [[nodiscard]] virtual REFERENCE_TIME GetStop(POSITION nPos);
+    virtual HRESULT GetTextureSize(POSITION pos, SIZE& MaxTextureSize, SIZE& VideoSize, POINT& VideoTopLeft);
+    virtual POSITION GetStartPosition(REFERENCE_TIME rt, double fps = 0);
+    virtual POSITION GetNext(POSITION pos);
+    virtual REFERENCE_TIME GetStart(POSITION nPos);
+    virtual REFERENCE_TIME GetStop(POSITION nPos);
     virtual void Reset();
-    [[nodiscard]] virtual HRESULT SetYuvType(ColorType colorType, YuvRangeType yuvRangeType);
+    virtual HRESULT SetYuvType(ColorType colorType, YuvRangeType yuvRangeType);
 
     // EN 300-743, table 2
     enum DVB_SEGMENT_TYPE
@@ -72,15 +73,17 @@ public:
         DPS_RESERVED = 0x03
     };
 
+    struct DVB_PALETTE
+    {
+        int size = 0;
+        HDMV_PALETTE entries[256] = {};
+    };
+
     struct DVB_CLUT
     {
         BYTE id;
         BYTE version_number;
-        BYTE size;
-
-        HDMV_PALETTE palette[256U];
-
-        explicit DVB_CLUT() { std::memset(palette, 0, sizeof(palette)); }
+        DVB_PALETTE palettes[3];
     };
 
     struct DVB_DISPLAY
@@ -94,7 +97,7 @@ public:
         short vertical_position_minimun;
         short vertical_position_maximum;
 
-        explicit DVB_DISPLAY()
+        DVB_DISPLAY()
         {
             // Default value (§5.1.3)
             version_number = 0;
@@ -113,7 +116,7 @@ public:
         BYTE foreground_pixel_code;
         BYTE background_pixel_code;
 
-        explicit DVB_OBJECT()
+        DVB_OBJECT()
         {
             object_id = 0xFF;
             object_type = 0;
@@ -125,11 +128,15 @@ public:
         }
     };
 
-    struct DVB_REGION
+    struct DVB_REGION_POSITION
     {
         BYTE id;
         WORD horizAddr;
         WORD vertAddr;
+    };
+
+    struct DVB_REGION
+    {
         BYTE version_number;
         BYTE fill_flag;
         WORD width;
@@ -143,11 +150,8 @@ public:
         int objectCount;
         DVB_OBJECT objects[MAX_OBJECTS];
 
-        explicit DVB_REGION()
+        DVB_REGION()
         {
-            id = 0;
-            horizAddr = 0;
-            vertAddr = 0;
             version_number = 0;
             fill_flag = 0;
             width = 0;
@@ -158,6 +162,7 @@ public:
             _8_bit_pixel_code = 0;
             _4_bit_pixel_code = 0;
             _2_bit_pixel_code = 0;
+            objectCount = 0;
         }
     };
 
@@ -170,12 +175,13 @@ public:
         BYTE pageVersionNumber;
         BYTE pageState;
         int regionCount;
-        DVB_REGION regions[MAX_REGIONS];
+        DVB_REGION_POSITION positions[MAX_REGIONS];
+        std::map<BYTE, DVB_REGION> regions;
         CAtlList<CompositionObject*> objects;
         CAtlList<DVB_CLUT*> CLUTs;
         bool rendered;
 
-        explicit DVB_PAGE()
+        DVB_PAGE()
         {
             pageTimeOut = 0;
             pageVersionNumber = 0;
@@ -203,7 +209,7 @@ public:
     };
 
 private:
-    static const REFERENCE_TIME INVALID_TIME{ _I64_MIN };
+    static const REFERENCE_TIME INVALID_TIME = _I64_MIN;
 
     int m_nBufferSize;
     int m_nBufferReadPos;
@@ -215,18 +221,17 @@ private:
     REFERENCE_TIME m_rtStart;
     REFERENCE_TIME m_rtStop;
 
-    [[nodiscard]] HRESULT AddToBuffer(BYTE* pData, int nSize);
-    [[nodiscard]] DVB_PAGE* FindPage(REFERENCE_TIME rt);
-    [[nodiscard]] DVB_REGION* FindRegion(DVB_PAGE* pPage, BYTE bRegionId);
-    [[nodiscard]] DVB_CLUT* FindClut(DVB_PAGE* pPage, BYTE bClutId);
-    [[nodiscard]] CompositionObject* FindObject(DVB_PAGE* pPage, short sObjectId);
+    HRESULT AddToBuffer(BYTE* pData, int nSize);
+    DVB_PAGE* FindPage(REFERENCE_TIME rt);
+    DVB_CLUT* FindClut(DVB_PAGE* pPage, BYTE bClutId);
+    CompositionObject* FindObject(DVB_PAGE* pPage, short sObjectId);
 
-    [[nodiscard]] HRESULT ParsePage(CGolombBuffer& gb, WORD wSegLength, CAutoPtr<DVB_PAGE>& pPage);
-    [[nodiscard]] HRESULT ParseDisplay(CGolombBuffer& gb, WORD wSegLength);
-    [[nodiscard]] HRESULT ParseRegion(CGolombBuffer& gb, WORD wSegLength);
-    [[nodiscard]] HRESULT ParseClut(CGolombBuffer& gb, WORD wSegLength);
-    [[nodiscard]] HRESULT ParseObject(CGolombBuffer& gb, WORD wSegLength);
+    HRESULT ParsePage(CGolombBuffer& gb, WORD wSegLength, CAutoPtr<DVB_PAGE>& pPage);
+    HRESULT ParseDisplay(CGolombBuffer& gb, WORD wSegLength);
+    HRESULT ParseRegion(CGolombBuffer& gb, WORD wSegLength);
+    HRESULT ParseClut(CGolombBuffer& gb, WORD wSegLength);
+    HRESULT ParseObject(CGolombBuffer& gb, WORD wSegLength);
 
-    [[nodiscard]] HRESULT EnqueuePage(REFERENCE_TIME rtStop);
-    [[nodiscard]] HRESULT UpdateTimeStamp(REFERENCE_TIME rtStop);
+    HRESULT EnqueuePage(REFERENCE_TIME rtStop);
+    HRESULT UpdateTimeStamp(REFERENCE_TIME rtStop);
 };

@@ -14,11 +14,11 @@ class Rijndael
   private:
 
 #ifdef USE_SSE
-#if defined(__GNUC__) || defined(__clang__)
+#ifdef __GNUC__
     __attribute__((target("aes")))
 #endif
     void blockEncryptSSE(const byte *input,size_t numBlocks,byte *outBuffer);
-#if defined(__GNUC__) || defined(__clang__)
+#ifdef __GNUC__
     __attribute__((target("aes")))
 #endif
     void blockDecryptSSE(const byte *input, size_t numBlocks, byte *outBuffer);

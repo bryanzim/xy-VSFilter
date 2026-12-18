@@ -351,13 +351,10 @@ void XySubFilterConsumer::GetOutputSize(int& w, int& h, int& arx, int& ary)
     pOut->SetPreroll(pIn->IsPreroll() == S_OK);
     //
 
-    BITMAPINFOHEADER bihOut;
-    static_cast<void>(ExtractBIH(&m_pOutput->CurrentMediaType(), &bihOut));
-
     bool fInputFlipped{ (bihIn.biHeight >= 0) && (bihIn.biCompression <= 3) };
-    bool fOutputFlipped{ (bihOut.biHeight >= 0) && (bihOut.biCompression <= 3) };
 
-    bool fFlip{ fInputFlipped != fOutputFlipped };
+    // CopyBuffer orients the rows for the output itself; fFlip only describes the source.
+    bool fFlip{ fInputFlipped };
     if (m_xy_bool_opt[BOOL_FLIP_PICTURE])
     {
         fFlip = !fFlip;
@@ -367,11 +364,7 @@ void XySubFilterConsumer::GetOutputSize(int& w, int& h, int& arx, int& ary)
         fFlip = !fFlip;
     }
 
-    bool fFlipSub{ fOutputFlipped };
-    if (m_xy_bool_opt[BOOL_FLIP_SUBTITLE])
-    {
-        fFlipSub = !fFlipSub;
-    }
+    bool fFlipSub{ m_xy_bool_opt[BOOL_FLIP_SUBTITLE] };
 
     //
 

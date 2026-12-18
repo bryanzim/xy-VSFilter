@@ -22,6 +22,7 @@
 #pragma once
 
 #include <atlcoll.h>
+#include <vector>
 #include <wxutil.h>
 #include "TextFile.h"
 #include "GFN.h"
@@ -147,6 +148,12 @@ using STSEntry = struct
     int layer;
     REFERENCE_TIME start, end;
     int readorder;
+    int samiClass{ -1 }; // Unclassified paragraphs are shared across languages.
+
+    [[nodiscard]] bool AppliesToStream(const int stream) const
+    {
+        return (samiClass < 0) || (samiClass == stream);
+    }
 };
 
 class STSSegment
@@ -180,6 +187,8 @@ class CSimpleTextSubtitle
 protected:
     CAtlArray<STSEntry> m_entries;
     CAtlArray<STSSegment> m_segments;
+    std::vector<CStringW> m_samiClasses;
+    int m_samiStream{ 0 };
     virtual void OnChanged() {}
 
 public:
@@ -306,6 +315,7 @@ public:
 
     void SetStr(int i, CStringW str, bool fUnicode);
 
+    friend bool OpenSami(CTextFile* file, CSimpleTextSubtitle& ret, int CharSet);
     friend bool OpenMicroDVD(CTextFile* file, CSimpleTextSubtitle& ret, int CharSet);
 
 private:

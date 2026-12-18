@@ -1,4 +1,4 @@
-# xy-VSFilter v4.0.0.1 (20261202)
+# xy-VSFilter v4.0.0.2 (20261218)
 https://github.com/bryanzim/xy-VSFilter/
 
 Active branch: master
@@ -6,7 +6,7 @@ Active branch: master
 Pulled from:
 
 - [pinterf/xy-VSFilter](https://github.com/pinterf/xy-VSFilter/): pfmod, including the Avisynth filters
-- [Masaiki/xy-VSFilter](https://github.com/Masaiki/xy-VSFilter/): classic-renderer fixes for font fallback, HDR side data, color conversion, and SUP seeking
+- [Masaiki/xy-VSFilter](https://github.com/Masaiki/xy-VSFilter/): classic-renderer fixes for font fallback, HDR side data, color conversion, SUP seeking, SAMI, PGS, DVB, VobSub, playback rate, and PotPlayer pins
 
 Official upstream:
 
@@ -47,6 +47,19 @@ Filter DLLs are written to `build/<preset>/bin/Release`.
 The installer script is `installer/xy-vsfilter.iss` (Inno Setup 7). Compile it with Inno Setup 7 after the Clang Win32 and x64 Release builds. XySubFilter and its autoloader are always installed. DirectVobSub and the subtitle consumer are optional.
 
 # Change log:
+
+## v4.0.0.2 (20261218)
+
+* Update: Boost 1.92.0 to 1.93.0.
+* Update: UnRAR 7.30 beta 2 to 7.30 (7.3.3 sources).
+* Fix: Color-conversion matrices are allocated. `InitMatrix` returned when the matrix pointer was still null, so the matrices were never created. (Masaiki/xy-VSFilter)
+* Fix: Bottom-up RGB is copied once. The subtitle path no longer flips a bottom-up source a second time. (Masaiki/xy-VSFilter)
+* Fix: External subtitles follow the playback rate. Request times are mapped back to media time, and the frame rate is scaled for external subtitles. (Masaiki/xy-VSFilter)
+* Fix: PotPlayer embedded subtitle pins are connected when the player leaves them unused. DirectVobSub and XySubFilter take a pin only after a consumer connects, and restore the previous connection if the pin rejects the filter. (Masaiki/xy-VSFilter)
+* Fix: Consumer rectangles stay aligned when the video rectangle is offset. Rendering is relative to the video top-left, numpad alignment margins are corrected, and the clipper dirty rect is no longer bounded to the old origin. (Masaiki/xy-VSFilter)
+* Fix: SAMI captions before the first `SYNC` are skipped, and a `SYNC` time is read from anywhere on the line. A SAMI file can expose more than one language class, and the selected class is kept across reload. (Masaiki/xy-VSFilter)
+* Fix: DVB subtitles use 256-entry CLUTs, clip objects to the region and the frame, and keep region definitions when a page hides them. Palette updates apply only the signalled entries. (Masaiki/xy-VSFilter)
+* Fix: PGS, DVB, VobSub, and SAMI decoding reject truncated or inconsistent packets instead of reading past the buffer. VobSub display times follow the first display command, and GAB samples no longer require aligned fields or a sample timestamp. (Masaiki/xy-VSFilter)
 
 ## v4.0.0.1 (20261202)
 

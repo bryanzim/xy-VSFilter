@@ -20,6 +20,7 @@
  */
 
 #include "stdafx.h"
+#include <algorithm>
 #include <math.h>
 #include <time.h>
 #include "RTS.h"
@@ -3765,11 +3766,12 @@ struct LSub
         return E_NOTIMPL;
     }
 
-    if ((cvideo_rect.left != 0) || (cvideo_rect.top != 0))
-    {
-        XY_LOG_WARN("FIXME: supported with hack");
-        cvideo_rect.MoveToXY(0, 0);
-    }
+    // Consumers may report rects in window coordinates. Rendering is relative to
+    // the video's top-left. Frames report consumer rects, and
+    // XySubRenderFrame::GetBitmap adds the output rect's top-left back.
+    const CPoint video_origin{ cvideo_rect.TopLeft() };
+    const CRect render_video_rect{ cvideo_rect - video_origin };
+    const CRect render_target_rect{ CRect(subtitle_target_rect) - video_origin };
 
     SIZE layout_size{ original_video_size };
     if ((m_layout_size.cx > 0) && (m_layout_size.cy > 0))
@@ -3801,23 +3803,23 @@ struct LSub
     XySubRenderFrameCreater* render_frame_creater{ XySubRenderFrameCreater::GetDefaultCreater() };
     static_cast<void>(render_frame_creater->SetColorSpace(color_space));
 
-    if ((m_video_rect != CRect(cvideo_rect.left * MAX_SUB_PIXEL,
-                               cvideo_rect.top * MAX_SUB_PIXEL,
-                               cvideo_rect.right * MAX_SUB_PIXEL,
-                               cvideo_rect.bottom * MAX_SUB_PIXEL)) ||
-        (m_subtitle_target_rect != CRect(subtitle_target_rect.left * MAX_SUB_PIXEL,
-                                         subtitle_target_rect.top * MAX_SUB_PIXEL,
-                                         subtitle_target_rect.right * MAX_SUB_PIXEL,
-                                         subtitle_target_rect.bottom * MAX_SUB_PIXEL)) ||
+    if ((m_video_rect != CRect(render_video_rect.left * MAX_SUB_PIXEL,
+                               render_video_rect.top * MAX_SUB_PIXEL,
+                               render_video_rect.right * MAX_SUB_PIXEL,
+                               render_video_rect.bottom * MAX_SUB_PIXEL)) ||
+        (m_subtitle_target_rect != CRect(render_target_rect.left * MAX_SUB_PIXEL,
+                                         render_target_rect.top * MAX_SUB_PIXEL,
+                                         render_target_rect.right * MAX_SUB_PIXEL,
+                                         render_target_rect.bottom * MAX_SUB_PIXEL)) ||
         (m_size != CSize(layout_size.cx * MAX_SUB_PIXEL, layout_size.cy * MAX_SUB_PIXEL)))
     {
-        if (!Init(cvideo_rect, subtitle_target_rect, layout_size))
+        if (!Init(render_video_rect, render_target_rect, layout_size))
         {
             XY_LOG_FATAL("Failed to Init.");
             return E_FAIL;
         }
 
-        static_cast<void>(render_frame_creater->SetOutputRect(cvideo_rect));
+        static_cast<void>(render_frame_creater->SetOutputRect(video_rect));
         static_cast<void>(render_frame_creater->SetClipRect(subtitle_target_rect));
     }
 
@@ -3859,7 +3861,9 @@ struct LSub
     TRACE_RENDERER_REQUEST("Begin Draw");
     XySubRenderFrame* sub_render_frame;
     CompositeDrawItem::Draw(&sub_render_frame, compDrawItemListList);
-    sub_render_frame->MoveTo(video_rect.left, video_rect.top);
+    // Legacy rendering can move unpositioned lines into the target's black bars.
+    sub_render_frame->m_output_rect = video_rect;
+    sub_render_frame->m_clip_rect = subtitle_target_rect;
     (*subRenderFrame = sub_render_frame)->AddRef();
 
     ShrinkCache();
@@ -3908,7 +3912,7 @@ void CRenderedTextSubtitle::RenderOneSubtitle(const SIZECoor2& output_size,
     }
     else
     {
-        // set margin to move subtitles to black bars
+        // set margin to move subtitles to black bars (numpad alignment: 1-3 is the bottom row)
         switch (s->m_scrAlignment % 3)
         {
         case 1:
@@ -3917,29 +3921,32 @@ void CRenderedTextSubtitle::RenderOneSubtitle(const SIZECoor2& output_size,
         case 2:
             margin.x = video_org.x;
             break; // do not move so that it aligns with the middle of the video
-        case 3:
+        case 0:
             margin.x = video_org.x + margin_rect.right;
             break; // move to right
         }
         switch ((s->m_scrAlignment - 1) / 3)
         {
         case 0:
-            margin.y = video_org.y - margin_rect.top;
-            break; // move to top
+            margin.y = video_org.y + margin_rect.bottom;
+            break; // move to bottom
         case 1:
             margin.y = video_org.y;
             break; // do not move so that it aligns with the middle of the video
         case 2:
-            margin.y = video_org.y + margin_rect.bottom;
-            break; // move to bottom
+            margin.y = video_org.y - margin_rect.top;
+            break; // move to top
         }
         ASSERT(((clipRect.Width() * MAX_SUB_PIXEL == output_size.cx) &&
                 ((clipRect.Height() * MAX_SUB_PIXEL == output_size.cy) ||
                  (((clipRect.Height() + 1) & ~1) * MAX_SUB_PIXEL == ((output_size.cy + 1) & ~1)))));
         // Do not assert when height is e.g. 413*8 instead of 414*8. YV12 SubSampling? FIXME to check
-        clipRect.SetRect(0, 0,
-                         (output_size.cx + video_org.x + margin_rect.left + margin_rect.right) >> 3,
-                         (output_size.cy + video_org.y + margin_rect.top + margin_rect.bottom) >> 3);
+        // The whole target, which starts left of and above the video when it has bars there.
+        clipRect.SetRect(
+            (video_org.x - margin_rect.left) >> 3,
+            (video_org.y - margin_rect.top) >> 3,
+            (video_org.x + output_size.cx + margin_rect.right) >> 3,
+            (video_org.y + output_size.cy + margin_rect.bottom) >> 3);
     }
 
     SharedPtrCClipperPaintMachine clipper(DEBUG_NEW CClipperPaintMachine(s->m_pClipper));
@@ -4016,23 +4023,28 @@ void CRenderedTextSubtitle::RenderOneSubtitle(const SIZECoor2& output_size,
 
 [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP_(int) CRenderedTextSubtitle::GetStreamCount()
 {
-    return (1);
+    return m_samiClasses.empty() ? 1 : static_cast<int>(m_samiClasses.size());
 }
 
 [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP CRenderedTextSubtitle::GetStreamInfo(const int iStream, WCHAR** ppName, LCID* pLCID)
 {
-    if (iStream != 0)
+    if ((iStream < 0) || (iStream >= GetStreamCount()))
     {
         return E_INVALIDARG;
     }
     if (ppName)
     {
-        *ppName = reinterpret_cast<WCHAR*>(CoTaskMemAlloc((m_name.GetLength() + 1) * sizeof(WCHAR)));
+        CStringW name(m_name);
+        if (m_samiClasses.size() > 1)
+        {
+            name += L" [" + m_samiClasses[static_cast<std::size_t>(iStream)] + L"]";
+        }
+        *ppName = reinterpret_cast<WCHAR*>(CoTaskMemAlloc((name.GetLength() + 1) * sizeof(WCHAR)));
         if (!(*ppName))
         {
             return E_OUTOFMEMORY;
         }
-        std::wcscpy(*ppName, CStringW(m_name));
+        std::wcscpy(*ppName, name);
     }
     if (pLCID)
     {
@@ -4043,12 +4055,22 @@ void CRenderedTextSubtitle::RenderOneSubtitle(const SIZECoor2& output_size,
 
 [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP_(int) CRenderedTextSubtitle::GetStream()
 {
-    return (0);
+    return m_samiStream;
 }
 
 [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP CRenderedTextSubtitle::SetStream(const int iStream)
 {
-    return iStream == 0 ? S_OK : E_FAIL;
+    if ((iStream < 0) || (iStream >= GetStreamCount()))
+    {
+        return E_INVALIDARG;
+    }
+    if (iStream != m_samiStream)
+    {
+        CAutoLock lock(m_pLock);
+        m_samiStream = iStream;
+        CreateSegments();
+    }
+    return S_OK;
 }
 
 [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP CRenderedTextSubtitle::Reload()
@@ -4058,7 +4080,13 @@ void CRenderedTextSubtitle::RenderOneSubtitle(const SIZECoor2& output_size,
     {
         return E_FAIL;
     }
-    return !m_path.IsEmpty() && Open(m_path, DEFAULT_CHARSET) ? S_OK : E_FAIL;
+    const CStringW selected = m_samiClasses.empty() ? CStringW() : m_samiClasses[static_cast<std::size_t>(m_samiStream)];
+    if (m_path.IsEmpty() || !Open(m_path, DEFAULT_CHARSET))
+    {
+        return E_FAIL;
+    }
+    const auto it = std::find(m_samiClasses.begin(), m_samiClasses.end(), selected);
+    return it == m_samiClasses.end() ? S_OK : SetStream(static_cast<int>(it - m_samiClasses.begin()));
 }
 
 [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP_(bool) CRenderedTextSubtitle::IsColorTypeSupported(const int type)

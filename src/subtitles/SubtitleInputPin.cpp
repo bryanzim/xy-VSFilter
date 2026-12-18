@@ -155,13 +155,67 @@ CTextSubtitleInputPinHepler::CTextSubtitleInputPinHepler(CRenderedTextSubtitle* 
     return __super::NewSegment(tStart, tStop, dRate);
 }
 
+// The five-byte signature leaves tags, times and UTF-16 strings unaligned.
+static void ReadGabSample(CRenderedTextSubtitle& subtitles, BYTE* pData, const int len, const bool gab1)
+{
+    auto readUnicode = [](const BYTE* data, const int bytes) {
+        CStringW text;
+        std::memcpy(text.GetBufferSetLength(bytes / static_cast<int>(sizeof(WCHAR))), data, static_cast<std::size_t>(bytes));
+        text.ReleaseBuffer();
+        return text;
+    };
+
+    const std::size_t sizeBytes = gab1 ? sizeof(WORD) : sizeof(DWORD);
+    BYTE* ptr = pData + sizeof(__GAB1__);
+    const BYTE* end = pData + len;
+    while (static_cast<std::size_t>(end - ptr) >= (sizeof(WORD) + sizeBytes))
+    {
+        WORD tag = 0;
+        DWORD size = 0;
+        std::memcpy(&tag, ptr, sizeof(tag));
+        ptr += sizeof(tag);
+        std::memcpy(&size, ptr, sizeBytes);
+        ptr += sizeBytes;
+        if (size > static_cast<std::size_t>(end - ptr))
+        {
+            break;
+        }
+        const int bytes = static_cast<int>(size);
+
+        if ((tag == __GAB1_LANGUAGE_UNICODE__) && ((size % sizeof(WCHAR)) == 0))
+        {
+            subtitles.m_name = readUnicode(ptr, bytes);
+        }
+        else if (!gab1 && (tag == __GAB1_RAWTEXTSUBTITLE__))
+        {
+            static_cast<void>(subtitles.Open(ptr, bytes, DEFAULT_CHARSET, subtitles.m_name));
+        }
+        else if (gab1 && (tag == __GAB1_LANGUAGE__))
+        {
+            const CStringA name(reinterpret_cast<LPCSTR>(ptr), bytes);
+            subtitles.m_name = CString(name.GetString());
+        }
+        else if (gab1 && ((tag == __GAB1_ENTRY__) || (tag == __GAB1_ENTRY_UNICODE__)) && (size >= 8))
+        {
+            int times[2];
+            std::memcpy(times, ptr, sizeof(times));
+            const int textBytes = bytes - static_cast<int>(sizeof(times));
+            if (tag == __GAB1_ENTRY__)
+            {
+                const CStringA text(reinterpret_cast<LPCSTR>(ptr) + sizeof(times), textBytes);
+                subtitles.Add(static_cast<LPWSTR>(CA2WEX<>(text)), false, MS2RT(times[0]), MS2RT(times[1]));
+            }
+            else if ((textBytes % static_cast<int>(sizeof(WCHAR))) == 0)
+            {
+                subtitles.Add(readUnicode(ptr + sizeof(times), textBytes), true, MS2RT(times[0]), MS2RT(times[1]));
+            }
+        }
+        ptr += size;
+    }
+}
+
 [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP CTextSubtitleInputPinHepler::Receive(IMediaSample* pSample)
 {
-    REFERENCE_TIME tStart, tStop;
-    pSample->GetTime(&tStart, &tStop);
-    tStart += m_tStart;
-    tStop += m_tStart;
-
     BYTE* pData{ nullptr };
     HRESULT hr{ pSample->GetPointer(&pData) };
     if (FAILED(hr) || (pData == nullptr))
@@ -171,65 +225,29 @@ CTextSubtitleInputPinHepler::CTextSubtitleInputPinHepler(CRenderedTextSubtitle* 
 
     int len{ pSample->GetActualDataLength() };
 
+    // GAB carries its own entry times or a complete subtitle file.
+    if ((m_mt.majortype == MEDIATYPE_Text) && (len >= static_cast<int>(sizeof(__GAB1__))))
+    {
+        const bool gab1 = !std::memcmp(pData, __GAB1__, sizeof(__GAB1__));
+        const bool gab2 = !std::memcmp(pData, __GAB2__, sizeof(__GAB2__));
+        if (gab1 || gab2)
+        {
+            ReadGabSample(*m_pRTS, pData, len, gab1);
+            return S_OK;
+        }
+    }
+
+    REFERENCE_TIME tStart, tStop;
+    if (FAILED(pSample->GetTime(&tStart, &tStop)))
+    {
+        return S_FALSE;
+    }
+    tStart += m_tStart;
+    tStop += m_tStart;
+
     if (m_mt.majortype == MEDIATYPE_Text)
     {
-        if (!std::strncmp(reinterpret_cast<char*>(pData), __GAB1__, std::strlen(__GAB1__)))
-        {
-            char* ptr{ reinterpret_cast<char*>(&pData[std::strlen(__GAB1__) + 1]) };
-            char* end{ reinterpret_cast<char*>(&pData[len]) };
-
-            while (ptr < end)
-            {
-                WORD tag{ *(reinterpret_cast<WORD*>((ptr))) };
-                ptr += 2;
-                WORD size{ *(reinterpret_cast<WORD*>((ptr))) };
-                ptr += 2;
-
-                if (tag == __GAB1_LANGUAGE__)
-                {
-                    m_pRTS->m_name = CString(ptr);
-                }
-                else if (tag == __GAB1_ENTRY__)
-                {
-                    m_pRTS->Add(static_cast<LPWSTR>(CA2WEX<>(ptr)), false, MS2RT(*reinterpret_cast<int*>(ptr)), MS2RT(*reinterpret_cast<int*>((ptr + 4))));
-                }
-                else if (tag == __GAB1_LANGUAGE_UNICODE__)
-                {
-                    m_pRTS->m_name = reinterpret_cast<WCHAR*>(ptr);
-                }
-                else if (tag == __GAB1_ENTRY_UNICODE__)
-                {
-                    m_pRTS->Add(reinterpret_cast<WCHAR*>((ptr + 8)), true, MS2RT(*reinterpret_cast<int*>(ptr)), MS2RT(*reinterpret_cast<int*>((ptr + 4))));
-                }
-
-                ptr += size;
-            }
-        }
-        else if (!std::strncmp(reinterpret_cast<char*>(pData), __GAB2__, std::strlen(__GAB2__)))
-        {
-            char* ptr{ reinterpret_cast<char*>(&pData[std::strlen(__GAB2__) + 1]) };
-            char* end{ reinterpret_cast<char*>(&pData[len]) };
-
-            while (ptr < end)
-            {
-                WORD tag{ *(reinterpret_cast<WORD*>((ptr))) };
-                ptr += 2;
-                DWORD size{ *(reinterpret_cast<DWORD*>((ptr))) };
-                ptr += 4;
-
-                if (tag == __GAB1_LANGUAGE_UNICODE__)
-                {
-                    m_pRTS->m_name = reinterpret_cast<WCHAR*>(ptr);
-                }
-                else if (tag == __GAB1_RAWTEXTSUBTITLE__)
-                {
-                    static_cast<void>(m_pRTS->Open(reinterpret_cast<BYTE*>(ptr), size, DEFAULT_CHARSET, m_pRTS->m_name));
-                }
-
-                ptr += size;
-            }
-        }
-        else if ((pData != 0) && (len > 1) && (*pData != 0))
+        if ((len > 1) && (*pData != 0))
         {
             CStringA str(reinterpret_cast<char*>(pData), len);
 
@@ -551,8 +569,12 @@ CSubtitleInputPin::CSubtitleInputPin(CBaseFilter* pFilter, CCritSec* pLock, CCri
         else if (mt.subtype == MEDIASUBTYPE_VOBSUB)
         {
             XY_LOG_INFO("Create CVobsubInputPinHepler");
+            if ((!mt.pbFormat && mt.cbFormat) || (dwOffset > mt.cbFormat) || ((mt.cbFormat - dwOffset) > static_cast<ULONG>(INT_MAX)))
+            {
+                return nullptr;
+            }
             CVobSubStream* pVSS{ DEBUG_NEW CVobSubStream(m_pSubLock) };
-            pVSS->Open(name, mt.pbFormat + dwOffset, mt.cbFormat - dwOffset);
+            pVSS->Open(name, mt.pbFormat ? mt.pbFormat + dwOffset : nullptr, mt.cbFormat - dwOffset);
             ret = DEBUG_NEW CVobsubInputPinHepler{ pVSS, m_mt };
         }
         else if (IsHdmvSub(&mt))
@@ -623,24 +645,40 @@ IMpeg2DemultiplexerTesting : public IUnknown
 [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP CSubtitleInputPin::Receive(IMediaSample* pSample)
 {
     TRACE_SAMPLE_TIMING(__FUNCTIONW__);
-    HRESULT hr;
-    REFERENCE_TIME tStart, tStop;
-    hr = pSample->GetTime(&tStart, &tStop);
-    ASSERT(SUCCEEDED(hr));
-    tStart += m_tStart;
+    HRESULT hr{ __super::Receive(pSample) };
+    if (hr != S_OK)
+    {
+        return hr;
+    }
 
-    hr = __super::Receive(pSample);
+    REFERENCE_TIME tStart, tStop;
+    if (SUCCEEDED(pSample->GetTime(&tStart, &tStop)))
+    {
+        tStart += m_tStart;
+    }
+    else if (IsHdmvSub(&m_mt) || (m_mt.majortype == MEDIATYPE_Text))
+    {
+        // Bitmap continuations and self-timed GAB payloads need no sample time.
+        tStart = -1;
+    }
+    else
+    {
+        return S_OK;
+    }
 
     CAutoLock cAutoLock{ m_pSubLock };
     if (m_helper)
     {
         hr = m_helper->Receive(pSample);
+        if ((hr == S_FALSE) && (m_mt.majortype == MEDIATYPE_Text))
+        {
+            return S_OK;
+        }
         TRACE_SAMPLE("InvalidateSubtitle :" << ReftimeToCString(tStart));
         InvalidateSubtitle(tStart, m_helper->GetSubStream());
     }
 
-    hr = S_OK;
-    return hr;
+    return S_OK;
 }
 
 [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP CSubtitleInputPin::EndOfStream()

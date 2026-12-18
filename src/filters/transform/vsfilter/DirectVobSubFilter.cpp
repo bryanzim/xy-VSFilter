@@ -374,13 +374,10 @@ void CDirectVobSubFilter::GetOutputSize(int& w, int& h, int& arx, int& ary)
     static_cast<void>(CopyHDRMediaSideData(pIn, pOut));
     //
 
-    BITMAPINFOHEADER bihOut;
-    static_cast<void>(ExtractBIH(&m_pOutput->CurrentMediaType(), &bihOut));
-
     bool fInputFlipped{ (bihIn.biHeight >= 0) && (bihIn.biCompression <= 3) };
-    bool fOutputFlipped{ (bihOut.biHeight >= 0) && (bihOut.biCompression <= 3) };
 
-    bool fFlip{ fInputFlipped != fOutputFlipped };
+    // CopyBuffer orients the rows for the output itself; fFlip only describes the source.
+    bool fFlip{ fInputFlipped };
     if (m_xy_bool_opt[BOOL_FLIP_PICTURE])
     {
         fFlip = !fFlip;
@@ -390,11 +387,7 @@ void CDirectVobSubFilter::GetOutputSize(int& w, int& h, int& arx, int& ary)
         fFlip = !fFlip;
     }
 
-    bool fFlipSub{ fOutputFlipped };
-    if (m_xy_bool_opt[BOOL_FLIP_SUBTITLE])
-    {
-        fFlipSub = !fFlipSub;
-    }
+    bool fFlipSub{ m_xy_bool_opt[BOOL_FLIP_SUBTITLE] };
 
     //
 
@@ -1630,6 +1623,18 @@ CDirectVobSubFilter2::CDirectVobSubFilter2(LPUNKNOWN punk, HRESULT* phr, const G
     return NOERROR;
 }
 
+HRESULT CDirectVobSubFilter2::CompleteConnect(PIN_DIRECTION dir, IPin* pReceivePin)
+{
+    HRESULT hr{ __super::CompleteConnect(dir, pReceivePin) };
+    // CBaseVideoOutputPin calls this after its allocator negotiation, so the decoder -> DirectVobSub ->
+    // renderer chain is complete here and will not be rolled back by the output connection.
+    if (SUCCEEDED(hr) && (dir == PINDIR_OUTPUT))
+    {
+        ConnectPotPlayerSubtitlePins();
+    }
+    return hr;
+}
+
 [[nodiscard]] bool CDirectVobSubFilter2::IsAppBlackListed()
 {
     // all entries must be lowercase!
@@ -1710,6 +1715,14 @@ CDirectVobSubFilter2::CDirectVobSubFilter2(LPUNKNOWN punk, HRESULT* phr, const G
         EndEnumPins
     }
 
+    // The known source filter list only has PotPlayer's MKV source, and an existing user's list is
+    // persisted in the registry, so detect embedded subtitles of PotPlayer's other built-in splitters
+    // (MP4, MPEG-TS, ...) by their subtitle output pins.
+    if (!fRet && m_fEmbeddedLoad && IsPotPlayerProcess())
+    {
+        fRet = HasSubtitleOutputPin(pGraph);
+    }
+
     // find file name
 
     CStringW fn;
@@ -1766,6 +1779,49 @@ void CDirectVobSubFilter2::GetRidOfInternalScriptRenderer()
             break;
         }
     }
+}
+
+// PotPlayer's built-in splitters expose embedded subtitles on output pins. With a third-party video
+// decoder PotPlayer connects those pins to DirectVobSub after building the video chain, but with its
+// built-in video codec it leaves them unconnected and renders the subtitles itself, so DirectVobSub
+// never receives them. Connect the pins that have no other consumer once the video chain is complete.
+void CDirectVobSubFilter2::ConnectPotPlayerSubtitlePins()
+{
+    if (!IsPotPlayerProcess() || !IsEmbeddedLoadEnabled())
+    {
+        return;
+    }
+
+    BeginEnumFilters(m_pGraph, pEF, pBF)
+    {
+        BeginEnumPins(pBF, pEP, pPin)
+        {
+            CComPtr<IPin> pPinTo;
+            if (!IsSubtitleOutputPin(pPin) || SUCCEEDED(pPin->ConnectedTo(&pPinTo)))
+            {
+                continue;
+            }
+
+            // AddSubStream keeps at least one text input pin free, but after a disconnect it is not
+            // necessarily the last one.
+            CTextInputPin* pFreeInput{ nullptr };
+            for (std::size_t i{ 0U }; (i < m_pTextInput.GetCount()) && !pFreeInput; ++i)
+            {
+                if (!m_pTextInput[i]->IsConnected())
+                {
+                    pFreeInput = m_pTextInput[i];
+                }
+            }
+            ASSERT(pFreeInput);
+            if (pFreeInput)
+            {
+                [[maybe_unused]] const HRESULT hr{ m_pGraph->ConnectDirect(pPin, pFreeInput, nullptr) };
+                XY_LOG_INFO("Connect PotPlayer subtitle pin " << GetPinName(pPin).GetString() << XY_LOG_VAR_2_STR(hr));
+            }
+        }
+        EndEnumPins
+    }
+    EndEnumFilters
 }
 
 ///////////////////////////////////////////////////////////////////////////////

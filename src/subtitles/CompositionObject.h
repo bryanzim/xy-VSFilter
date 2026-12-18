@@ -69,41 +69,32 @@ public:
     short m_cropping_width;
     short m_cropping_height;
 
-    explicit CompositionObject();
+    CompositionObject();
     ~CompositionObject();
 
+    void ClearRLEData();
     void SetRLEData(const BYTE* pBuffer, int nSize, int nTotalSize);
     void AppendRLEData(const BYTE* pBuffer, int nSize);
-    [[nodiscard]] const BYTE* GetRLEData() { return m_pRLEData; }
-    [[nodiscard]] int GetRLEDataSize() { return m_nRLEDataSize; }
-    [[nodiscard]] bool IsRLEComplete() { return m_nRLEPos >= m_nRLEDataSize; }
+    const BYTE* GetRLEData() { return m_pRLEData; }
+    int GetRLEDataSize() { return m_nRLEDataSize; }
+    bool IsRLEComplete() const { return m_nRLEDataSize > 0 && m_nRLEPos == m_nRLEDataSize; }
     void RenderHdmv(SubPicDesc& spd);
-    void RenderDvb(SubPicDesc& spd, short nX, short nY, RECT* dirtyRect = nullptr /* in-out */);
+    void RenderDvb(SubPicDesc& spd, int nX, int nY, BYTE depth, RECT* dirtyRect = nullptr /* in-out */);
     void WriteSeg(SubPicDesc& spd, short nX, short nY, short nCount, short nPaletteIndex);
-    void InitColor(const SubPicDesc& spd);
+    void InitColor(const SubPicDesc& spd, BYTE dvbDepth = 0);
     void SetPalette(int nNbEntry, HDMV_PALETTE* pPalette, ColorType color_type, YuvRangeType yuv_range);
     void SetPalette(int nNbEntry, DWORD* dwColors);
-    [[nodiscard]] bool HavePalette()
+    bool HavePalette()
     {
         return !m_Palette.IsEmpty();
     }
 
-    [[nodiscard]] CompositionObject* Copy()
+    CompositionObject* Copy()
     {
-        CompositionObject* pCompositionObject{ DEBUG_NEW CompositionObject() };
+        CompositionObject* pCompositionObject = DEBUG_NEW CompositionObject();
 
-        pCompositionObject->m_Palette.SetCount(m_Palette.GetCount());
-        for (int i{ 0 }, n{ static_cast<int>(m_Palette.GetCount()) }; i < n; ++i)
-        {
-            pCompositionObject->m_Palette[i] = m_Palette[i];
-        }
-        pCompositionObject->m_OriginalColorType = m_OriginalColorType;
-        pCompositionObject->m_OriginalYuvRangeType = m_OriginalYuvRangeType;
-
-        std::memcpy(pCompositionObject->m_Colors, m_Colors, sizeof(m_Colors));
-        pCompositionObject->m_colorType = m_colorType;
-
-        pCompositionObject->m_pRLEData = nullptr;
+        pCompositionObject->m_object_id_ref = m_object_id_ref;
+        pCompositionObject->m_version_number = m_version_number;
         pCompositionObject->SetRLEData(m_pRLEData, m_nRLEDataSize, m_nRLEDataSize);
 
         return pCompositionObject;
@@ -120,11 +111,11 @@ private:
     ColorType m_OriginalColorType;
     YuvRangeType m_OriginalYuvRangeType;
 
-    DWORD m_Colors[256U];
+    DWORD m_Colors[256];
     int m_colorType;
 
-    void DvbRenderField(SubPicDesc& spd, CGolombBuffer& gb, short nXStart, short nYStart, short nLength, RECT* dirtyRect = nullptr);
-    void Dvb2PixelsCodeString(SubPicDesc& spd, CGolombBuffer& gb, short& nX, short& nY, RECT* dirtyRect = nullptr);
-    void Dvb4PixelsCodeString(SubPicDesc& spd, CGolombBuffer& gb, short& nX, short& nY, RECT* dirtyRect = nullptr);
-    void Dvb8PixelsCodeString(SubPicDesc& spd, CGolombBuffer& gb, short& nX, short& nY, RECT* dirtyRect = nullptr);
+    void DvbRenderField(SubPicDesc& spd, CGolombBuffer& gb, int nXStart, int nYStart, int nYEnd, BYTE depth, RECT* dirtyRect = nullptr);
+    void Dvb2PixelsCodeString(SubPicDesc& spd, CGolombBuffer& gb, int& nX, int nY, int nXEnd, const BYTE* map, RECT* dirtyRect = nullptr);
+    void Dvb4PixelsCodeString(SubPicDesc& spd, CGolombBuffer& gb, int& nX, int nY, int nXEnd, const BYTE* map, RECT* dirtyRect = nullptr);
+    void Dvb8PixelsCodeString(SubPicDesc& spd, CGolombBuffer& gb, int& nX, int nY, int nXEnd, RECT* dirtyRect = nullptr);
 };

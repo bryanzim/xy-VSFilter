@@ -206,6 +206,7 @@ class __declspec(uuid("9852A670-F845-491b-9BE6-EBD841B8A613")) CDirectVobSubFilt
     [[nodiscard]] bool IsAppBlackListed();
     [[nodiscard]] bool ShouldWeAutoload(IFilterGraph* pGraph);
     void GetRidOfInternalScriptRenderer();
+    void ConnectPotPlayerSubtitlePins();
 
 public:
     CDirectVobSubFilter2(LPUNKNOWN punk, HRESULT* phr, const GUID& clsid = __uuidof(CDirectVobSubFilter2));
@@ -213,4 +214,5 @@ public:
     [[nodiscard]] HRESULT CheckConnect(PIN_DIRECTION dir, IPin* pPin);
     [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP JoinFilterGraph(IFilterGraph* pGraph, LPCWSTR pName);
     [[nodiscard]] HRESULT CheckInputType(const CMediaType* mtIn);
+    HRESULT CompleteConnect(PIN_DIRECTION dir, IPin* pReceivePin);
 };

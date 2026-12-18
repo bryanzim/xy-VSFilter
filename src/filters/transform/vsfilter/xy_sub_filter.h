@@ -41,6 +41,7 @@ public:
     [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP QueryFilterInfo(FILTER_INFO* pInfo);
 
     DECLSPEC_NOTHROW STDMETHODIMP Pause();
+    DECLSPEC_NOTHROW STDMETHODIMP Run(REFERENCE_TIME tStart);
 
     // XyOptionsImpl
     [[nodiscard]] virtual HRESULT OnOptionChanged(unsigned field);
@@ -101,8 +102,11 @@ private:
 
     HRESULT GetRidOfVSFilter();
     HRESULT StartStreaming();
+    void UpdateSegment();
 
     [[nodiscard]] HRESULT FindAndConnectConsumer(IFilterGraph* pGraph);
+    void ConnectPotPlayerSubtitlePins();
+    void ConnectPotPlayerSubtitlePin(IPin* output);
 
     void UpdateLanguageCount();
 
@@ -154,6 +158,13 @@ private:
     ULONGLONG m_context_id;
 
     REFERENCE_TIME m_last_requested;
+
+    // Renderers stamp frames with segment start + scaled stream time; external
+    // subtitles are timed in media time, so remember the segment to map back.
+    REFERENCE_TIME m_segment_start;
+    double m_playback_rate;
+    bool m_external_subtitle;
+    REFERENCE_TIME m_paused_stream_time;
 
     bool m_workaround_mpc_hc; // enable workaround for MPC-HC to prevent be removed from the graph
 

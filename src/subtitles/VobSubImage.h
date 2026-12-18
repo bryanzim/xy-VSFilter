@@ -32,7 +32,7 @@ struct COutline
         pa.RemoveAll();
         da.RemoveAll();
     }
-    void Add(CPoint p, const int d)
+    void Add(CPoint p, int d)
     {
         pa.Add(p);
         da.Add(d);
@@ -48,53 +48,57 @@ private:
     RGBQUAD* lpTemp1;
     RGBQUAD* lpTemp2;
 
-    std::size_t nOffset[2U], nPlane;
+    size_t nOffset[2];
     bool fCustomPal;
-    bool fAligned;
     int tridx;
     RGBQUAD *orgpal /*[16]*/, *cuspal /*[4]*/;
 
-    [[nodiscard]] bool Alloc(int w, int h);
+    bool Alloc(int w, int h);
     void Free();
 
-    [[nodiscard]] BYTE GetNibble(const BYTE* lpData);
-    void DrawPixels(CPoint p, int length, std::size_t colorId);
+    void DrawPixels(CPoint p, int length, size_t colorId);
     void TrimSubImage();
 
 public:
-    std::size_t iLang, iIdx;
+    size_t iLang, iIdx;
     bool fForced, fAnimated;
     int tCurrent;
-    __int64 start, delay;
+    int displayOffset = 0; // ms from SPU packet time to first display command
+    int stopOffset = -1;   // ms from packet time, or -1 when no stop was signalled
     CRect rect;
     struct SubPal
     {
         BYTE pal : 4, tr : 4;
     };
-    SubPal pal[4U];
+    SubPal pal[4];
     RGBQUAD* lpPixels;
 
-    explicit CVobSubImage();
+    CVobSubImage();
+    CVobSubImage(const CVobSubImage&) = delete;
+    CVobSubImage& operator=(const CVobSubImage&) = delete;
     virtual ~CVobSubImage();
 
-    void Invalidate() { iLang = iIdx = static_cast<std::size_t>(-1); }
+    void Invalidate()
+    {
+        iLang = iIdx = static_cast<size_t>(-1);
+    }
 
-    void GetPacketInfo(const BYTE* lpData, std::size_t packetSize, std::size_t dataSize, int t = INT_MAX);
-    [[nodiscard]] bool Decode(BYTE* lpData, std::size_t packetSize, std::size_t dataSize, int t,
-                              bool useCustomPal,
-                              int transparencyIndex,
-                              RGBQUAD* originalPal /*[16]*/, RGBQUAD* cuspal /*[4]*/,
-                              bool fTrim);
+    bool GetPacketInfo(const BYTE* lpData, size_t packetSize, size_t dataSize, int t = INT_MAX);
+    bool Decode(BYTE* lpData, size_t packetSize, size_t dataSize, int t,
+                bool fCustomPal,
+                int tridx,
+                RGBQUAD* orgpal /*[16]*/, RGBQUAD* cuspal /*[4]*/,
+                bool fTrim);
 
 private:
     CAutoPtrList<COutline>* GetOutlineList(CPoint& topleft);
-    [[nodiscard]] int GrabSegment(int segmentStart, const COutline& o, COutline& ret);
+    int GrabSegment(int start, const COutline& o, COutline& ret);
     void SplitOutline(const COutline& o, COutline& o1, COutline& o2);
     void AddSegment(COutline& o, CAtlArray<BYTE>& pathTypes, CAtlArray<CPoint>& pathPoints);
 
 public:
     bool Polygonize(CAtlArray<BYTE>& pathTypes, CAtlArray<CPoint>& pathPoints, bool fSmooth, int scale);
-    [[nodiscard]] bool Polygonize(CStringW& assstr, bool fSmooth = true, int scale = 3);
+    bool Polygonize(CStringW& assstr, bool fSmooth = true, int scale = 3);
 
     void Scale2x();
 };

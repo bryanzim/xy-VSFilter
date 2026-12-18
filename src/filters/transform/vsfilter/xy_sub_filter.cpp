@@ -52,7 +52,7 @@ const SubRenderOptionsImpl::OptionMap options[] = {
 
 XySubFilter::XySubFilter(LPUNKNOWN punk,
                          HRESULT* phr, const GUID& clsid /*= __uuidof(XySubFilter)*/)
-    : CBaseFilter(NAME("XySubFilter"), punk, &m_csFilter, clsid), CDVS4XySubFilter(XyVobFilterOptions, &m_csFilter), SubRenderOptionsImpl(::options, this), m_curSubStream(nullptr), m_not_first_pause(false), m_hSystrayThread(0), m_context_id(0), m_last_requested(-1), m_workaround_mpc_hc(false), m_disconnect_entered(false)
+    : CBaseFilter(NAME("XySubFilter"), punk, &m_csFilter, clsid), CDVS4XySubFilter(XyVobFilterOptions, &m_csFilter), SubRenderOptionsImpl(::options, this), m_curSubStream(nullptr), m_not_first_pause(false), m_hSystrayThread(0), m_context_id(0), m_last_requested(-1), m_segment_start(0), m_playback_rate(1.0), m_external_subtitle(false), m_paused_stream_time(0), m_workaround_mpc_hc(false), m_disconnect_entered(false)
 {
     AFX_MANAGE_STATE(AfxGetStaticModuleState());
 
@@ -318,21 +318,53 @@ XySubFilter::~XySubFilter()
     return hr;
 }
 
+[[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP XySubFilter::Run(REFERENCE_TIME tStart)
+{
+    HRESULT hr{ CBaseFilter::Run(tStart) };
+    // On a plain resume stream time continues from where it paused; after a seek
+    // or rate change, even one done while paused, it restarts from zero.
+    CRefTime now;
+    if (SUCCEEDED(hr) && SUCCEEDED(StreamTime(now)) && ((now <= 0) || (now < (m_paused_stream_time - 1000000))))
+    {
+        UpdateSegment();
+    }
+    return hr;
+}
+
 [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP XySubFilter::Pause()
 {
     XY_LOG_INFO(XY_LOG_VAR_2_STR(this));
+    // Players stop the graph to seek or change the rate; frames are requested
+    // before Run, so pick up the new segment here.
+    CRefTime now;
+    if (m_State == State_Stopped)
+    {
+        UpdateSegment();
+    }
+    else if ((m_State == State_Running) && SUCCEEDED(StreamTime(now)))
+    {
+        m_paused_stream_time = now;
+    }
     HRESULT hr{ NOERROR };
     CAutoLock lck(&m_csFilter);
     if (!m_not_first_pause)
     {
         m_not_first_pause = true;
-        if ((m_pSubStreams.GetCount() > 0) || (m_xy_int_opt[INT_LOAD_SETTINGS_LEVEL] == LOADLEVEL_ALWAYS))
+        // An embedded-only file may have no streams here yet. Leave PotPlayer's subtitles
+        // alone unless we have a consumer that can display them.
+        const bool loadEmbedded{ DirectVobSubImpl::IsPotPlayerProcess() && IsEmbeddedLoadEnabled() };
+        if ((m_pSubStreams.GetCount() > 0) || (m_xy_int_opt[INT_LOAD_SETTINGS_LEVEL] == LOADLEVEL_ALWAYS) ||
+            (loadEmbedded && DirectVobSubImpl::HasSubtitleOutputPin(m_pGraph)))
         {
             hr = FindAndConnectConsumer(m_pGraph);
             if (FAILED(hr) || !m_consumer)
             {
                 m_filter_info_string.Format(L"%s (=> !!!)", m_xy_str_opt[STRING_NAME].GetString());
                 XY_LOG_ERROR("Failed when find and connect consumer");
+            }
+            else if (loadEmbedded)
+            {
+                ConnectPotPlayerSubtitlePins();
             }
         }
         if (SUCCEEDED(hr))
@@ -346,6 +378,24 @@ XySubFilter::~XySubFilter()
         }
     }
     return CBaseFilter::Pause();
+}
+
+// Only valid while stream time is zero, i.e. at the start of a segment.
+void XySubFilter::UpdateSegment()
+{
+    // Query the graph without holding m_csFilter: it may call into the renderer,
+    // whose threads take m_csFilter in RequestFrame.
+    CComQIPtr<IMediaSeeking> seeking{ m_pGraph };
+    LONGLONG pos;
+    double rate;
+    if (!seeking || FAILED(seeking->GetRate(&rate)) || (rate <= 0) || FAILED(seeking->GetCurrentPosition(&pos)))
+    {
+        return;
+    }
+    CAutoLock lock(&m_csFilter);
+    m_segment_start = pos;
+    m_playback_rate = rate;
+    m_paused_stream_time = 0;
 }
 
 //
@@ -1253,8 +1303,15 @@ void XySubFilter::SetupFRD(CStringArray& paths, CAtlArray<HANDLE>& handles)
         // no, it won't overflow even without normalizing if we use normal parameters
         // (__int64 is enough for about 2000 hours if we multiply it by the max: 65536 as m_SubtitleSpeedMul)
         // anyway, m_SubtitleSpeed and m_SubtitleSpeedDiv parameters are normalized upon read
-        start = (start - 10000i64 * m_SubtitleDelay) * m_SubtitleSpeedNormalizedMul / m_SubtitleSpeedNormalizedDiv;
-        stop = (stop - 10000i64 * m_SubtitleDelay) * m_SubtitleSpeedNormalizedMul / m_SubtitleSpeedNormalizedDiv;
+        REFERENCE_TIME media_start{ start };
+        REFERENCE_TIME media_stop{ stop };
+        if (m_external_subtitle && (m_playback_rate != 1.0))
+        {
+            media_start = m_segment_start + static_cast<REFERENCE_TIME>((start - m_segment_start) * m_playback_rate);
+            media_stop = m_segment_start + static_cast<REFERENCE_TIME>((stop - m_segment_start) * m_playback_rate);
+        }
+        start = (media_start - 10000i64 * m_SubtitleDelay) * m_SubtitleSpeedNormalizedMul / m_SubtitleSpeedNormalizedDiv;
+        stop = (media_stop - 10000i64 * m_SubtitleDelay) * m_SubtitleSpeedNormalizedMul / m_SubtitleSpeedNormalizedDiv;
 
         REFERENCE_TIME now{ start }; // NOTE: It seems that the physically right way is (start + stop) / 2, but...
         m_last_requested = now;
@@ -1958,6 +2015,18 @@ void XySubFilter::SetSubtitle(ISubStream* pSubStream, const bool fApplyDefStyle 
     }
 
     m_curSubStream = pSubStream;
+    m_external_subtitle = false;
+    POSITION embeddedPos{ m_pSubStreams.GetHeadPosition() };
+    POSITION embeddedFlag{ m_fIsSubStreamEmbeded.GetHeadPosition() };
+    while (embeddedPos != nullptr)
+    {
+        const bool embedded{ m_fIsSubStreamEmbeded.GetNext(embeddedFlag) };
+        if (m_pSubStreams.GetNext(embeddedPos) == pSubStream)
+        {
+            m_external_subtitle = !embedded;
+            break;
+        }
+    }
 
     SetYuvMatrix();
     SetRgbOutputLevel();
@@ -2104,6 +2173,10 @@ void XySubFilter::InvalidateSubtitle(const REFERENCE_TIME rtInvalidate /*= -1*/,
     // fix me: is it right?
     // fix me: use REFERENCE_TIME instead?
     double fps{ 10000000.0 / rt_fps };
+    if (m_external_subtitle)
+    {
+        fps /= m_playback_rate; // external subtitles advance rate * frame duration per frame
+    }
     bool update_subtitle{ false };
     // bool clear_consumer = false;
 
@@ -2460,6 +2533,109 @@ void XySubFilter::RemoveSubStream(ISubStream* pSubStream)
     return hr;
 }
 
+// With a third-party video decoder PotPlayer routes all embedded subtitles to XySubFilter.
+// With its built-in decoder it routes them to the decoder's Caption Input pins instead.
+// Once we have a consumer, take subtitle streams XySubFilter can render. A stream it cannot
+// render stays where it is.
+void XySubFilter::ConnectPotPlayerSubtitlePins()
+{
+    BeginEnumFilters(m_pGraph, pEF, pBF)
+    {
+        BeginEnumPins(pBF, pEP, pPin)
+        {
+            if (DirectVobSubImpl::IsSubtitleOutputPin(pPin))
+            {
+                ConnectPotPlayerSubtitlePin(pPin);
+            }
+        }
+        EndEnumPins
+    }
+    EndEnumFilters
+}
+
+static bool IsFilterStopped(IPin* pin)
+{
+    IBaseFilter* filter{ GetFilterFromPin(pin) };
+    FILTER_STATE state;
+    return filter && (filter->GetState(0, &state) == S_OK) && (state == State_Stopped);
+}
+
+void XySubFilter::ConnectPotPlayerSubtitlePin(IPin* output)
+{
+    CComPtr<IPin> peer;
+    HRESULT hr{ output->ConnectedTo(&peer) };
+    if ((hr != S_OK) && (hr != VFW_E_NOT_CONNECTED))
+    {
+        XY_LOG_WARN("Cannot query subtitle connection " << GetPinName(output).GetString() << XY_LOG_VAR_2_STR(hr));
+        return;
+    }
+    if (peer && (GetFilterFromPin(peer) == this))
+    {
+        return;
+    }
+
+    IPin* input{ GetFirstDisconnectedPin(this, PINDIR_INPUT) };
+    if (!input)
+    {
+        XY_LOG_ERROR("No free subtitle input");
+        return;
+    }
+
+    CMediaType originalType;
+    if (peer)
+    {
+        hr = output->ConnectionMediaType(&originalType);
+        if (FAILED(hr))
+        {
+            XY_LOG_WARN("Cannot save subtitle media type " << GetPinName(output).GetString() << XY_LOG_VAR_2_STR(hr));
+            return;
+        }
+        // The pin may offer subtitle types but carry something else.
+        if ((originalType.majortype != MEDIATYPE_Text) && (originalType.majortype != MEDIATYPE_Subtitle))
+        {
+            return;
+        }
+        if (input->QueryAccept(&originalType) != S_OK)
+        {
+            XY_LOG_INFO("Leave unsupported subtitle stream " << GetPinName(output).GetString());
+            return;
+        }
+        // Pins can only be disconnected while their filters are stopped.
+        if (!IsFilterStopped(output) || !IsFilterStopped(peer))
+        {
+            XY_LOG_WARN("Subtitle stream is not stopped " << GetPinName(output).GetString());
+            return;
+        }
+        hr = m_pGraph->Disconnect(peer);
+        if (FAILED(hr))
+        {
+            XY_LOG_WARN("Cannot disconnect subtitle input " << GetPinName(peer).GetString() << XY_LOG_VAR_2_STR(hr));
+            return;
+        }
+        hr = m_pGraph->Disconnect(output);
+        if (FAILED(hr))
+        {
+            // The output still holds its connection. Restore only the input side.
+            [[maybe_unused]] const HRESULT restoreHr{ peer->ReceiveConnection(output, &originalType) };
+            XY_LOG_WARN("Cannot disconnect subtitle output " << GetPinName(output).GetString()
+                                                             << XY_LOG_VAR_2_STR(hr) << XY_LOG_VAR_2_STR(restoreHr));
+            return;
+        }
+    }
+
+    hr = m_pGraph->ConnectDirect(output, input, peer ? &originalType : nullptr);
+    if (FAILED(hr) && peer)
+    {
+        [[maybe_unused]] const HRESULT restoreHr{ m_pGraph->ConnectDirect(output, peer, &originalType) };
+        XY_LOG_WARN("Cannot take subtitle pin " << GetPinName(output).GetString()
+                                                << XY_LOG_VAR_2_STR(hr) << XY_LOG_VAR_2_STR(restoreHr));
+    }
+    else
+    {
+        XY_LOG_INFO("Connect subtitle pin " << GetPinName(output).GetString() << XY_LOG_VAR_2_STR(hr));
+    }
+}
+
 [[nodiscard]] HRESULT XySubFilter::GetRidOfVSFilter()
 {
     XY_LOG_INFO("Remove VSFilter from the graph.");
@@ -2587,7 +2763,7 @@ void XySubFilter::RemoveSubStream(ISubStream* pSubStream)
                     HRESULT hr2{ new_consumer->GetMerit(&new_meric) };
                     if (SUCCEEDED(hr2))
                     {
-                        if (meric < new_meric)
+                        if (!consumer || (meric < new_meric))
                         {
                             consumer = new_consumer;
                             meric = new_meric;

@@ -30,6 +30,7 @@
 #include "CAutoTiming.h"
 
 #include <algorithm>
+#include <map>
 #include <vector>
 #include "xy_logger.h"
 #include <regex>
@@ -1786,12 +1787,12 @@ static CStringW SMI2SSA(CStringW str, int CharSet)
 
         int chars_inserted = 0;
 
-        int l = 1;
-        for (; (k + l < j) && (lstr[k + l] != '>'); ++l)
+        const int end = lstr.Find('>', k + 1);
+        if (end < 0)
         {
-            ;
+            break;
         }
-        ++l;
+        const int l = end - k + 1;
 
         // Modified by Cookie Monster
         if (lstr.Find(L"<font ", k) == k)
@@ -1902,97 +1903,293 @@ static CStringW SMI2SSA(CStringW str, int CharSet)
     return (str);
 }
 
-static bool OpenSami(CTextFile* file, CSimpleTextSubtitle& ret, int CharSet)
+// The caller passes an upper-case tag. Match whole attribute names and skip
+// quoted values so an unrelated ID or title cannot supply the time or class.
+static CStringW SamiAttribute(const CStringW& tag, const wchar_t* name)
 {
-    CStringW buff, caption;
-
-    ULONGLONG pos = file->GetPosition();
-
-    bool fSAMI = false;
-
-    while (file->ReadString(buff) && !fSAMI)
+    const wchar_t* p = tag.GetString() + 1;
+    while (*p && !std::iswspace(*p))
     {
-        if (buff.MakeUpper().Find(L"<SAMI>") >= 0)
+        ++p;
+    }
+    while (*p && (*p != '>'))
+    {
+        while (std::iswspace(*p))
         {
-            fSAMI = true;
+            ++p;
         }
-    }
-
-    if (!fSAMI)
-    {
-        return (false);
-    }
-
-    static_cast<void>(file->Seek(pos, CFile::begin));
-
-    bool fComment = false;
-
-    int start_time = 0;
-
-    while (file->ReadString(buff))
-    {
-        static_cast<void>(FastTrim(buff));
-        if (buff.IsEmpty())
+        const wchar_t* key = p;
+        while (*p && !std::iswspace(*p) && (*p != '=') && (*p != '>'))
+        {
+            ++p;
+        }
+        const bool match = (static_cast<std::size_t>(p - key) == std::wcslen(name)) && !std::wcsncmp(key, name, static_cast<std::size_t>(p - key));
+        while (std::iswspace(*p))
+        {
+            ++p;
+        }
+        if (*p != '=')
         {
             continue;
         }
-
-        CStringW ubuff = buff;
-        ubuff.MakeUpper();
-
-        if ((ubuff.Find(L"<!--") >= 0) || (ubuff.Find(L"<TITLE>") >= 0))
+        ++p;
+        while (std::iswspace(*p))
         {
-            fComment = true;
+            ++p;
+        }
+        const wchar_t quote = ((*p == '"') || (*p == '\'')) ? *p++ : 0;
+        const wchar_t* value = p;
+        while (*p && (quote ? (*p != quote) : (!std::iswspace(*p) && (*p != '>'))))
+        {
+            ++p;
+        }
+        if (quote && !*p)
+        {
+            return CStringW();
+        }
+        if (match)
+        {
+            return CStringW(value, static_cast<int>(p - value)).Trim();
+        }
+        if (quote)
+        {
+            ++p;
+        }
+    }
+    return CStringW();
+}
+
+static bool ParseSamiStart(const CStringW& tag, int& time)
+{
+    CStringW value = SamiAttribute(tag, L"START");
+    if (value.Right(2) == L"MS")
+    {
+        value.Truncate(value.GetLength() - 2);
+    }
+    if (value.IsEmpty() || (value[0] < '0') || (value[0] > '9'))
+    {
+        return false;
+    }
+
+    wchar_t* end = nullptr;
+    const unsigned long start = std::wcstoul(value, &end, 10);
+    if (*end || (start > static_cast<unsigned long>(INT_MAX)))
+    {
+        return false;
+    }
+    time = static_cast<int>(start);
+    return true;
+}
+
+using SamiParagraphs = std::map<CStringW, CStringW>;
+using SamiTimeline = std::map<int, SamiParagraphs>;
+
+// Preserve track order from the file, even when languages restart the timestamps.
+static SamiTimeline ReadSamiTimeline(CTextFile* file, const int CharSet, std::vector<CStringW>& classes)
+{
+    SamiTimeline timeline;
+    CStringW buff, caption;
+    CStringW skipUntil, pendingTag;
+    int start = -1;
+    bool collecting = false;
+    CStringW currentClass;
+    bool hasParagraph = false;
+    bool cueHasContent = false;
+
+    auto finishParagraph = [&]() {
+        CStringW text = SMI2SSA(caption, CharSet);
+        caption.Empty();
+        static_cast<void>(FastTrim(text));
+        if (!hasParagraph && text.IsEmpty())
+        {
+            return;
         }
 
-        if (!fComment)
+        // An empty paragraph clears its own language without introducing a new track.
+        if (!currentClass.IsEmpty() && !text.IsEmpty() && (std::find(classes.begin(), classes.end(), currentClass) == classes.end()))
         {
-            int i;
-
-            if ((i = ubuff.Find(L"<SYNC START=")) >= 0)
+            classes.push_back(currentClass);
+        }
+        cueHasContent = true;
+        CStringW& lines = timeline[start][currentClass];
+        if (!lines.IsEmpty() && !text.IsEmpty())
+        {
+            lines += L"\\N";
+        }
+        lines += text;
+        currentClass.Empty();
+        hasParagraph = false;
+    };
+    auto finishSync = [&]() {
+        if (start < 0)
+        {
+            return;
+        }
+        finishParagraph();
+        // Preserve a global clear even if another language starts at this timestamp.
+        if (!cueHasContent)
+        {
+            static_cast<void>(timeline[start].emplace(CStringW(), CStringW()));
+        }
+        cueHasContent = false;
+    };
+    while (file->ReadString(buff))
+    {
+        static_cast<void>(FastTrim(buff));
+        if (collecting && !caption.IsEmpty() && pendingTag.IsEmpty() && skipUntil.IsEmpty() && !buff.IsEmpty() && (caption.Right(1) != L" ") && caption.Right(4).CompareNoCase(L"<br>"))
+        {
+            caption += L' ';
+        }
+        if (!pendingTag.IsEmpty())
+        {
+            buff = pendingTag + L" " + buff;
+            pendingTag.Empty();
+        }
+        CStringW upper = buff;
+        upper.MakeUpper();
+        int cursor = 0;
+        while (cursor < buff.GetLength())
+        {
+            if (!skipUntil.IsEmpty())
             {
-                int time = 0;
-
-                for (i = 12; i < ubuff.GetLength(); ++i)
+                const int close = upper.Find(skipUntil, cursor);
+                if (close < 0)
                 {
-                    if ((ubuff[i] != '>') && (ubuff[i] != 'M'))
-                    {
-                        if (iswdigit(ubuff[i]))
-                        {
-                            time *= 10;
-                            time += ubuff[i] - 0x30;
-                        }
-                    }
-                    else
-                    {
-                        break;
-                    }
+                    break;
                 }
-
-                ret.Add(
-                    SMI2SSA(caption, CharSet),
-                    file->IsUnicode(),
-                    MS2RT(start_time), MS2RT(time));
-
-                start_time = time;
-                caption.Empty();
+                cursor = close + skipUntil.GetLength();
+                skipUntil.Empty();
+                continue;
             }
 
-            caption += buff;
-        }
+            const int begin = upper.Find('<', cursor);
+            if (begin < 0)
+            {
+                if (collecting)
+                {
+                    caption += buff.Mid(cursor);
+                }
+                break;
+            }
+            if (collecting)
+            {
+                caption += buff.Mid(cursor, begin - cursor);
+            }
+            if (upper.Mid(begin, 4) == L"<!--")
+            {
+                skipUntil = L"-->";
+                cursor = begin + 4;
+                continue;
+            }
 
-        if ((ubuff.Find(L"-->") >= 0) || (ubuff.Find(L"</TITLE>") >= 0))
-        {
-            fComment = false;
+            const wchar_t* end = std::wcspbrk(upper.GetString() + begin + 1, L"<>");
+            if (!end)
+            {
+                // Carry a split tag across lines without buffering an unclosed tag indefinitely.
+                if ((buff.GetLength() - begin) <= 4096)
+                {
+                    pendingTag = buff.Mid(begin);
+                }
+                break;
+            }
+            cursor = static_cast<int>(end - upper.GetString());
+            if (*end == '<')
+            {
+                continue;
+            }
+            ++cursor;
+            const CStringW tag = upper.Mid(begin, cursor - begin);
+            if (tag == L"<TITLE>")
+            {
+                skipUntil = L"</TITLE>";
+            }
+            else if ((tag.Left(5) == L"<SYNC") && std::iswspace(tag[5]))
+            {
+                int time = 0;
+                collecting = ParseSamiStart(tag, time);
+                if (!collecting)
+                {
+                    continue;
+                }
+                finishSync();
+                start = time;
+            }
+            else if (collecting && ((tag == L"<P>") || ((tag.Left(2) == L"<P") && std::iswspace(tag[2]))))
+            {
+                finishParagraph();
+                currentClass = SamiAttribute(tag, L"CLASS");
+                hasParagraph = true;
+            }
+            else if (collecting && (tag == L"</P>"))
+            {
+                finishParagraph();
+            }
+            else if (collecting)
+            {
+                caption += buff.Mid(begin, cursor - begin);
+            }
         }
     }
 
-    ret.Add(
-        SMI2SSA(caption, CharSet),
-        file->IsUnicode(),
-        MS2RT(start_time), LONGLONG_MAX);
+    finishSync();
+    return timeline;
+}
 
-    return (true);
+bool OpenSami(CTextFile* file, CSimpleTextSubtitle& ret, int CharSet)
+{
+    CStringW buff;
+    const ULONGLONG pos = file->GetPosition();
+    while (file->ReadString(buff))
+    {
+        if (buff.MakeUpper().Find(L"<SAMI>") >= 0)
+        {
+            break;
+        }
+    }
+    if (buff.Find(L"<SAMI>") < 0)
+    {
+        return false;
+    }
+    static_cast<void>(file->Seek(pos, CFile::begin));
+
+    const SamiTimeline timeline = ReadSamiTimeline(file, CharSet, ret.m_samiClasses);
+    std::map<CStringW, std::size_t> active;
+    for (const auto& cue : timeline)
+    {
+        const int time = cue.first;
+        const SamiParagraphs& paragraphs = cue.second;
+        // Languages can have interleaved SYNC times. Only a shared paragraph
+        // or an empty SYNC ends every language at once.
+        const bool clearAll = paragraphs.count(CStringW()) != 0;
+        for (auto it = active.begin(); it != active.end();)
+        {
+            if (clearAll || it->first.IsEmpty() || paragraphs.count(it->first))
+            {
+                ret.m_entries[it->second].end = MS2RT(time);
+                it = active.erase(it);
+            }
+            else
+            {
+                ++it;
+            }
+        }
+        for (const auto& item : paragraphs)
+        {
+            if (item.second.IsEmpty())
+            {
+                continue;
+            }
+            const std::size_t index = ret.m_entries.GetCount();
+            ret.AddSTSEntryOnly(item.second, file->IsUnicode(), MS2RT(time), LONGLONG_MAX);
+            if ((ret.m_entries.GetCount() > index) && !item.first.IsEmpty())
+            {
+                const std::vector<CStringW>& classes = ret.m_samiClasses;
+                ret.m_entries[index].samiClass = static_cast<int>(std::find(classes.begin(), classes.end(), item.first) - classes.begin());
+            }
+            active[item.first] = index;
+        }
+    }
+    return true;
 }
 
 static bool OpenVPlayer(CTextFile* file, CSimpleTextSubtitle& ret, int CharSet)
@@ -3043,6 +3240,8 @@ void CSimpleTextSubtitle::Copy(CSimpleTextSubtitle& sts)
     m_defaultStyle = sts.m_defaultStyle;
     m_fForcedDefaultStyle = sts.m_fForcedDefaultStyle;
     CopyStyles(sts.m_styles);
+    m_samiClasses = sts.m_samiClasses;
+    m_samiStream = sts.m_samiStream;
     m_segments.Copy(sts.m_segments);
     m_entries.Copy(sts.m_entries);
 }
@@ -3095,6 +3294,8 @@ void CSimpleTextSubtitle::Empty()
     m_styles.Free();
     m_segments.RemoveAll();
     m_entries.RemoveAll();
+    m_samiClasses.clear();
+    m_samiStream = 0;
 }
 
 static bool SegmentCompStart(const STSSegment& segment, REFERENCE_TIME start)
@@ -3149,6 +3350,7 @@ void CSimpleTextSubtitle::Add(CStringW str, bool fUnicode, REFERENCE_TIME start,
     sub.start = start;
     sub.end = end;
     sub.readorder = readorder < 0 ? static_cast<int>(m_entries.GetCount()) : readorder;
+    sub.samiClass = -1;
 
     int n = static_cast<int>(m_entries.GetCount());
 
@@ -3292,6 +3494,7 @@ void CSimpleTextSubtitle::AddSTSEntryOnly(CStringW str, bool fUnicode, REFERENCE
     sub.start = start;
     sub.end = end;
     sub.readorder = readorder < 0 ? m_entries.GetCount() : readorder;
+    sub.samiClass = -1;
     m_entries.Add(sub);
     return;
 }
@@ -3843,24 +4046,26 @@ void CSimpleTextSubtitle::CreateSegments()
         std::size_t start, mid, end;
         CAtlArray<STSSegment> tempSegments; // if add to m_segments directly, then remove empty entities can be a
                                             // complex operation when having large segmentCount and lots of empty entities
-        std::vector<REFERENCE_TIME> breakpoints(2 * m_entries.GetCount());
+        std::vector<REFERENCE_TIME> breakpoints;
+        breakpoints.reserve(2 * m_entries.GetCount());
         for (std::size_t i{ 0U }; i < m_entries.GetCount(); ++i)
         {
-            STSEntry& stse = m_entries.GetAt(i);
-            breakpoints[2 * i] = stse.start;
-            breakpoints[2 * i + 1] = stse.end;
+            const STSEntry& stse = m_entries.GetAt(i);
+            if (!stse.AppliesToStream(m_samiStream))
+            {
+                continue;
+            }
+            breakpoints.push_back(stse.start);
+            breakpoints.push_back(stse.end);
         }
 
         std::sort(breakpoints.begin(), breakpoints.end());
 
-        int ptr = 1;
-        REFERENCE_TIME prev = breakpoints[0U];
-        for (std::size_t i{ breakpoints.size() - 1U }; i > 0; --i, ++ptr)
+        for (std::size_t i{ 1U }; i < breakpoints.size(); ++i)
         {
-            if (breakpoints[ptr] != prev)
+            if (breakpoints[i - 1U] != breakpoints[i])
             {
-                tempSegments.Add(STSSegment(prev, breakpoints[ptr]));
-                prev = breakpoints[ptr];
+                tempSegments.Add(STSSegment(breakpoints[i - 1U], breakpoints[i]));
             }
         }
 
@@ -3869,6 +4074,10 @@ void CSimpleTextSubtitle::CreateSegments()
         for (std::size_t i{ 0U }; i < m_entries.GetCount(); ++i)
         {
             STSEntry& stse = m_entries.GetAt(i);
+            if (!stse.AppliesToStream(m_samiStream))
+            {
+                continue;
+            }
             start = 0;
             end = segmentCount;
             while (start < end)
@@ -4197,6 +4406,11 @@ bool CSimpleTextSubtitle::SaveAs(CString fn, exttype et, double fps, CTextFile::
     for (int i{ 0 }, j{ static_cast<int>(m_entries.GetCount()) }, k{ 0 }; i < j; ++i)
     {
         STSEntry& stse = m_entries.GetAt(i);
+        if (!stse.AppliesToStream(m_samiStream))
+        {
+            ++k;
+            continue;
+        }
 
         const int delay = 0;
 

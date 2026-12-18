@@ -45,14 +45,10 @@
     f.Read(&(reinterpret_cast<BYTE*>(&var))[1U], 1); \
     f.Read(&(reinterpret_cast<BYTE*>(&var))[0U], 1);
 
-[[nodiscard]] extern CString FindLangFromId(WORD id);
+extern CString FindLangFromId(WORD id);
 
-class CVobSubSettings
+struct VobSubOptions
 {
-protected:
-    HRESULT Render(SubPicDesc& spd, RECT& bbox);
-
-public:
     CSize m_size;
     int m_x, m_y;
     CPoint m_org;
@@ -66,14 +62,21 @@ public:
     bool m_fOnlyShowForcedSubs;
     bool m_fCustomPal;
     int m_tridx;
-    RGBQUAD m_orgpal[16U], m_cuspal[4U];
+    RGBQUAD m_orgpal[16], m_cuspal[4];
+};
 
+class CVobSubSettings : public VobSubOptions
+{
+protected:
+    HRESULT Render(SubPicDesc& spd, RECT& bbox);
+
+public:
     CVobSubImage m_img;
 
-    explicit CVobSubSettings() { InitSettings(); }
+    CVobSubSettings() { InitSettings(); }
     void InitSettings();
 
-    [[nodiscard]] bool GetCustomPal(RGBQUAD* cuspal, int& tridx);
+    bool GetCustomPal(RGBQUAD* cuspal, int& tridx);
     void SetCustomPal(const RGBQUAD* cuspal, int tridx);
 
     void GetDestrect(CRect& r);               // destrect of m_img, considering the current alignment mode
@@ -91,8 +94,10 @@ public:
     struct SubPos
     {
         __int64 filepos;
-        __int64 start;
+        __int64 start; // Packet time, also used when writing an IDX file.
         __int64 stop;
+        int displayOffset = 0;
+        __int64 DisplayStart() const { return start + displayOffset; }
         bool fForced;
         bool fAnimated;
         char vobid;
@@ -117,25 +122,25 @@ protected:
 
     CMemFile m_sub;
 
-    [[nodiscard]] BYTE* GetPacket(std::size_t idx, std::size_t& packetSize, std::size_t& dataSize, std::size_t nLang = -1);
-    [[nodiscard]] const SubPos* GetFrameInfo(std::size_t idx, std::size_t nLang = -1) const;
-    [[nodiscard]] bool GetFrame(std::size_t idx, std::size_t nLang = -1, REFERENCE_TIME rt = -1);
-    [[nodiscard]] bool GetFrameByTimeStamp(__int64 time);
-    [[nodiscard]] std::size_t GetFrameIdxByTimeStamp(__int64 time);
+    BYTE* GetPacket(size_t idx, size_t& packetSize, size_t& dataSize, size_t nLang, CMemFile* sectorCopy = nullptr);
+    const SubPos* GetFrameInfo(size_t idx) const;
+    bool GetFrame(size_t idx, REFERENCE_TIME rt = -1);
+    bool GetFrameByTimeStamp(__int64 time);
+    size_t GetFrameIdxByTimeStamp(__int64 time);
 
-    [[nodiscard]] bool SaveVobSub(CString fn, int delay);
-    [[nodiscard]] bool SaveWinSubMux(CString fn, int delay);
-    [[nodiscard]] bool SaveScenarist(CString fn, int delay);
-    [[nodiscard]] bool SaveMaestro(CString fn, int delay);
+    bool SaveVobSub(CString fn, int delay);
+    bool SaveWinSubMux(CString fn, int delay);
+    bool SaveScenarist(CString fn, int delay);
+    bool SaveMaestro(CString fn, int delay);
 
 public:
-    std::size_t m_iLang;
+    size_t m_iLang;
     std::array<SubLang, 32> m_langs;
 
     CVobSubFile(CCritSec* pLock);
     virtual ~CVobSubFile();
 
-    [[nodiscard]] bool Copy(CVobSubFile& vsf);
+    bool Copy(CVobSubFile& vsf);
 
     enum SubFormat
     {
@@ -146,15 +151,14 @@ public:
         Maestro
     };
 
-    [[nodiscard]] bool Open(CString fn);
-    [[nodiscard]] bool Save(CString fn, int delay = 0, SubFormat sf = VobSub);
+    bool Open(CString fn);
+    bool Save(CString fn, int delay = 0, SubFormat sf = VobSub);
     void Close();
 
-    [[nodiscard]] CString GetTitle() { return m_title; }
+    CString GetTitle() { return m_title; }
 
-    [[nodiscard]] DECLARE_IUNKNOWN
-        DECLSPEC_NOTHROW STDMETHODIMP
-        NonDelegatingQueryInterface(REFIID riid, void** ppv);
+    DECLARE_IUNKNOWN
+    [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv);
 
     // ISubPicProvider
     [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP_(POSITION) GetStartPosition(REFERENCE_TIME rt, double fps);
@@ -185,7 +189,7 @@ CVobSubStream : public CVobSubSettings,
     CCritSec m_csSubPics;
     struct SubPic
     {
-        REFERENCE_TIME tStart, tStop;
+        REFERENCE_TIME packetTime, tStart, tStop;
         bool fAnimated;
         CAtlArray<BYTE> pData;
     };
@@ -200,9 +204,8 @@ public:
     void Add(REFERENCE_TIME tStart, REFERENCE_TIME tStop, BYTE* pData, int len);
     void RemoveAll();
 
-    [[nodiscard]] DECLARE_IUNKNOWN
-        DECLSPEC_NOTHROW STDMETHODIMP
-        NonDelegatingQueryInterface(REFIID riid, void** ppv);
+    DECLARE_IUNKNOWN
+    [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv);
 
     // ISubPicProvider
     [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP_(POSITION) GetStartPosition(REFERENCE_TIME rt, double fps);

@@ -28,7 +28,7 @@ class RSCoder16
     void InvertDecoderMatrix();
 
 #ifdef USE_SSE
-#if defined(__GNUC__) || defined(__clang__)
+#ifdef __GNUC__
     __attribute__((target("ssse3")))
 #endif
     bool SSE_UpdateECC(uint DataNum, uint ECCNum, const byte *Data, byte *ECC, size_t BlockSize);

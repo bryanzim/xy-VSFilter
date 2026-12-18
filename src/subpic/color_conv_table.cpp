@@ -261,7 +261,7 @@ ConvMatrix::~ConvMatrix()
 void ConvMatrix::InitMatrix(const int in_level, const int in_type, const int out_level, const int out_type)
 {
     int*& out_matrix{ m_matrix[in_level][in_type][out_level][out_type] };
-    if (!out_matrix)
+    if (out_matrix)
     {
         return;
     }

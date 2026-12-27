@@ -1,0 +1,26 @@
+# Ruff lints and formats first-party Python. Vendored libraries and build output stay excluded.
+target-version = "py311"
+line-length = 100
+extend-exclude = [
+    "bin",
+    "build",
+    "dist",
+    "include",
+    "src/thirdparty",
+]
+
+[lint]
+select = [
+    "E",
+    "F",
+    "W",
+    "I",
+    "B",
+    "UP",
+    "SIM",
+]
+
+[format]
+quote-style = "double"
+indent-style = "space"
+line-ending = "auto"

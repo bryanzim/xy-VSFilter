@@ -14,3 +14,6 @@ ipch
 /.vs
 /build
 CMakeUserPresets.json
+__pycache__/
+*.py[cod]
+.ruff_cache/

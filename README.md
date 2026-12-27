@@ -46,6 +46,12 @@ Filter DLLs are written to `build/<preset>/bin/Release`.
 
 The installer script is `installer/xy-vsfilter.iss` (Inno Setup 7). Compile it with Inno Setup 7 after the Clang Win32 and x64 Release builds. XySubFilter and its autoloader are always installed. DirectVobSub and the subtitle consumer are optional.
 
+Python files are checked with Ruff 0.17.8. The `develop` and `master` branches run that check in GitHub Actions.
+
+    python -m pip install -r requirements-dev.txt
+    ruff check .
+    ruff format --check .
+
 # Change log:
 
 ## v4.0.0.2 (20261218)

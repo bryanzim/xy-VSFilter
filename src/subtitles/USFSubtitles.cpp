@@ -45,10 +45,10 @@
     }                  \
     }
 
-#define BeginEnumChildren(pNode, pChild)                                                                               \
-    {                                                                                                                  \
-        CComPtr<IXMLDOMNode> pChild, pNext;                                                                            \
-        for (pNode->get_firstChild(&pChild); pChild; pNext = nullptr, pChild->get_nextSibling(&pNext), pChild = pNext) \
+#define BeginEnumChildren(pNode, pChild)                                                                                             \
+    {                                                                                                                                \
+        CComPtr<IXMLDOMNode> pChild, pChild##Next;                                                                                   \
+        for (pNode->get_firstChild(&pChild); pChild; pChild##Next = nullptr, pChild->get_nextSibling(&pChild##Next), pChild = pChild##Next) \
         {
 
 #define EndEnumChildren \
@@ -485,10 +485,10 @@ CUSFSubtitles::~CUSFSubtitles()
 
         if (t->style.CompareNoCase(L"Default") != 0)
         {
-            POSITION pos{ styles.GetHeadPosition() };
-            while (pos)
+            POSITION stylePos{ styles.GetHeadPosition() };
+            while (stylePos)
             {
-                style_t* const s{ styles.GetNext(pos) };
+                style_t* const s{ styles.GetNext(stylePos) };
                 if ((s->name == t->style) && !s->fontstyle.wrap.IsEmpty())
                 {
                     const int WrapStyle{ !s->fontstyle.wrap.CompareNoCase(L"no") ? 2 : !s->fontstyle.wrap.CompareNoCase(L"auto") ? 1
@@ -524,9 +524,9 @@ CUSFSubtitles::~CUSFSubtitles()
 
         BeginEnumChildren(pNode, pChild)
         {
-            DeclareNameAndValue(pChild, name, val);
+            DeclareNameAndValue(pChild, childName, childVal);
 
-            if (name == L"metadata")
+            if (childName == L"metadata")
             {
                 ParseMetadata(pChild, metadata);
             }
@@ -537,15 +537,15 @@ CUSFSubtitles::~CUSFSubtitles()
 
         BeginEnumChildren(pNode, pChild)
         {
-            DeclareNameAndValue(pChild, name, val);
+            DeclareNameAndValue(pChild, childName, childVal);
 
-            if (name == L"styles")
+            if (childName == L"styles")
             {
                 BeginEnumChildren(pChild, pGrandChild) // :)
                 {
-                    DeclareNameAndValue(pGrandChild, name, val);
+                    DeclareNameAndValue(pGrandChild, grandName, grandVal);
 
-                    if (name == L"style")
+                    if (grandName == L"style")
                     {
                         CAutoPtr<style_t> s(new style_t);
                         if (s)
@@ -564,15 +564,15 @@ CUSFSubtitles::~CUSFSubtitles()
 
         BeginEnumChildren(pNode, pChild)
         {
-            DeclareNameAndValue(pChild, name, val);
+            DeclareNameAndValue(pChild, childName, childVal);
 
-            if (name == L"effects")
+            if (childName == L"effects")
             {
                 BeginEnumChildren(pChild, pGrandChild) // :)
                 {
-                    DeclareNameAndValue(pGrandChild, name, val);
+                    DeclareNameAndValue(pGrandChild, grandName, grandVal);
 
-                    if (name == L"effect")
+                    if (grandName == L"effect")
                     {
                         CAutoPtr<effect_t> e(new effect_t);
                         if (e)
@@ -591,15 +591,15 @@ CUSFSubtitles::~CUSFSubtitles()
 
         BeginEnumChildren(pNode, pChild)
         {
-            DeclareNameAndValue(pChild, name, val);
+            DeclareNameAndValue(pChild, childName, childVal);
 
-            if (name == L"subtitles")
+            if (childName == L"subtitles")
             {
                 BeginEnumChildren(pChild, pGrandChild) // :)
                 {
-                    DeclareNameAndValue(pGrandChild, name, val);
+                    DeclareNameAndValue(pGrandChild, grandName, grandVal);
 
-                    if (name == L"subtitle")
+                    if (grandName == L"subtitle")
                     {
                         const CStringW sstart{ GetAttrib(L"start", pGrandChild) };
                         const CStringW sstop{ GetAttrib(L"stop", pGrandChild) };
@@ -655,17 +655,17 @@ void CUSFSubtitles::ParseMetadata(const CComPtr<IXMLDOMNode> pNode, metadata_t& 
     {
         BeginEnumChildren(pNode, pChild)
         {
-            DeclareNameAndValue(pChild, name, val);
+            DeclareNameAndValue(pChild, childName, childVal);
 
-            if (name == L"name")
+            if (childName == L"name")
             {
                 m.author.name = GetText(pChild);
             }
-            else if (name == L"email")
+            else if (childName == L"email")
             {
                 m.author.email = GetText(pChild);
             }
-            else if (name == L"url")
+            else if (childName == L"url")
             {
                 m.author.url = GetText(pChild);
             }
@@ -758,9 +758,9 @@ void CUSFSubtitles::ParseEffect(const CComPtr<IXMLDOMNode> pNode, effect_t* cons
     {
         BeginEnumChildren(pNode, pChild)
         {
-            DeclareNameAndValue(pChild, name, val);
+            DeclareNameAndValue(pChild, childName, childVal);
 
-            if (name == L"keyframe")
+            if (childName == L"keyframe")
             {
                 CAutoPtr<keyframe_t> k(new keyframe_t);
                 if (k)

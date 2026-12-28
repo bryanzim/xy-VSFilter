@@ -27,7 +27,7 @@
 #include <array>
 
 CVobSubImage::CVobSubImage()
-    : org(CSize(0, 0)), lpTemp1(nullptr), lpTemp2(nullptr), fCustomPal(false), tridx(0), orgpal(nullptr), cuspal(nullptr), iLang(-1), iIdx(-1), fForced(false), fAnimated(false), tCurrent(-1), rect(CRect(0, 0, 0, 0)), lpPixels(nullptr)
+    : org(CSize(0, 0)), lpTemp1(nullptr), lpTemp2(nullptr), fCustomPal(false), tridx(0), orgpal(nullptr), cuspal(nullptr), iLang(static_cast<std::size_t>(-1)), iIdx(static_cast<std::size_t>(-1)), fForced(false), fAnimated(false), tCurrent(-1), rect(CRect(0, 0, 0, 0)), lpPixels(nullptr)
 {
     ZeroMemory(&pal, sizeof(pal));
 }
@@ -89,9 +89,9 @@ void CVobSubImage::Free()
 }
 
 bool CVobSubImage::Decode(BYTE* const lpData, const std::size_t packetSize, const std::size_t dataSize, const int t,
-                          const bool fCustomPal,
-                          const int tridx,
-                          RGBQUAD* const orgpal /*[16]*/, RGBQUAD* const cuspal /*[4]*/,
+                          const bool useCustomPal,
+                          const int transparencyIndex,
+                          RGBQUAD* const originalPal /*[16]*/, RGBQUAD* const customPal /*[4]*/,
                           const bool fTrim)
 {
     Invalidate();
@@ -100,10 +100,10 @@ bool CVobSubImage::Decode(BYTE* const lpData, const std::size_t packetSize, cons
         return false;
     }
 
-    this->fCustomPal = fCustomPal;
-    this->orgpal = orgpal;
-    this->tridx = tridx;
-    this->cuspal = cuspal;
+    this->fCustomPal = useCustomPal;
+    this->orgpal = originalPal;
+    this->tridx = transparencyIndex;
+    this->cuspal = customPal;
 
     std::array<std::size_t, 2U> nibble{ nOffset[0] * 2, nOffset[1] * 2 };
     const std::array<std::size_t, 2U> end{ nOffset[1] * 2, dataSize * 2 };
@@ -164,7 +164,7 @@ bool CVobSubImage::GetPacketInfo(const BYTE* const lpData, const std::size_t pac
     displayOffset = 0;
     stopOffset = -1;
     bool started{ false };
-    WORD pal{ 0U }, tr{ 0U };
+    WORD paletteBits{ 0U }, tr{ 0U };
     WORD nPal{ 0U }, nTr{ 0U };
 
     for (std::size_t block{ dataSize };;)
@@ -214,7 +214,7 @@ bool CVobSubImage::GetPacketInfo(const BYTE* const lpData, const std::size_t pac
                 stopOffset = tCurrent;
                 break;
             case 0x03:
-                pal = (lpData[i] << 8) | lpData[i + 1];
+                paletteBits = (lpData[i] << 8) | lpData[i + 1];
                 i += 2;
                 ++nPal;
                 break;
@@ -255,7 +255,7 @@ bool CVobSubImage::GetPacketInfo(const BYTE* const lpData, const std::size_t pac
     }
     for (std::size_t i{ 0U }; i < 4; ++i)
     {
-        this->pal[i].pal = (pal >> (i << 2)) & 0xf;
+        this->pal[i].pal = (paletteBits >> (i << 2)) & 0xf;
         this->pal[i].tr = (tr >> (i << 2)) & 0xf;
     }
 

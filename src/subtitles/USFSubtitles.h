@@ -41,12 +41,12 @@ using metadata_t = struct
     language_t language, languageext;
 };
 // style
-using posattriblist_t = struct
+using posattriblist_t = struct posattriblist_t
 {
     CStringW alignment, relativeto, horizontal_margin, vertical_margin;
     std::array<CStringW, 3U> rotate{};
 };
-using fontstyle_t = struct
+using fontstyle_t = struct fontstyle_t
 {
     CStringW face, size;
     std::array<CStringW, 4U> color{};

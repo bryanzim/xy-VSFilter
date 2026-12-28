@@ -408,7 +408,7 @@ void CVobSubFile::Close()
     m_title.Empty();
     m_sub.SetLength(0);
     m_img.Invalidate();
-    m_iLang = -1;
+    m_iLang = static_cast<std::size_t>(-1);
     for (int i{ 0 }; i < 32; ++i)
     {
         m_langs[i].id = 0;
@@ -691,7 +691,7 @@ bool CVobSubFile::ReadIdx(const CString fn, int& ver)
             {
                 fError = true;
             }
-            m_iLang = (static_cast<std::size_t>(iLang) >= m_langs.size()) ? -1 : static_cast<std::size_t>(iLang);
+            m_iLang = (static_cast<std::size_t>(iLang) >= m_langs.size()) ? static_cast<std::size_t>(-1) : static_cast<std::size_t>(iLang);
         }
         else if (entry == _T("palette"))
         {
@@ -773,7 +773,7 @@ bool CVobSubFile::ReadIdx(const CString fn, int& ver)
                 fError = true;
                 continue;
             }
-            if (m_iLang == -1)
+            if (m_iLang == static_cast<std::size_t>(-1))
             {
                 m_iLang = static_cast<std::size_t>(id);
             }
@@ -1212,7 +1212,7 @@ bool CVobSubFile::WriteIdx(const CString fn, const int delay)
             continue;
         }
 
-        str.Format(_T("# %s\n"), sl.name);
+        str.Format(_T("# %s\n"), sl.name.GetString());
         f.WriteString(str);
 
         ASSERT(sl.id);
@@ -1225,7 +1225,7 @@ bool CVobSubFile::WriteIdx(const CString fn, const int delay)
 
         str = _T("# Uncomment next line to activate alternative name in DirectVobSub / Windows Media Player 6.x\n");
         f.WriteString(str);
-        str.Format(_T("alt: %s\n"), sl.alt);
+        str.Format(_T("alt: %s\n"), sl.alt.GetString());
         if (sl.name == sl.alt)
         {
             str = _T("# ") + str;
@@ -1426,7 +1426,7 @@ std::size_t CVobSubFile::GetFrameIdxByTimeStamp(const __int64 time)
 {
     if ((m_iLang >= m_langs.size()) || m_langs[m_iLang].subpos.IsEmpty())
     {
-        return -1;
+        return static_cast<std::size_t>(-1);
     }
 
     CAtlArray<SubPos>& sp{ m_langs[m_iLang].subpos };
@@ -1452,7 +1452,7 @@ std::size_t CVobSubFile::GetFrameIdxByTimeStamp(const __int64 time)
             return first;
         }
     }
-    return -1;
+    return static_cast<std::size_t>(-1);
 }
 
 //
@@ -2020,11 +2020,11 @@ bool CVobSubFile::SaveWinSubMux(CString fn, const int delay)
         }
 
         CString bmpfn;
-        bmpfn.Format(_T("%s_%06u.bmp"), fn, i + 1);
+        bmpfn.Format(_T("%s_%06u.bmp"), fn.GetString(), i + 1);
 
         CString str;
         str.Format(_T("%s\t%02d:%02d:%02d:%02d %02d:%02d:%02d:%02d\t%03d %03d %03d %03d %d %d %d %d\n"),
-                   bmpfn,
+                   bmpfn.GetString(),
                    t1 / 1000 / 60 / 60, (t1 / 1000 / 60) % 60, (t1 / 1000) % 60, (t1 % 1000) / 10,
                    t2 / 1000 / 60 / 60, (t2 / 1000 / 60) % 60, (t2 / 1000) % 60, (t2 % 1000) / 10,
                    m_img.rect.Width(), m_img.rect.Height(), m_img.rect.left, m_img.rect.top,
@@ -2108,12 +2108,12 @@ bool CVobSubFile::SaveScenarist(CString fn, const int delay)
     str += _T("BG\t(255 255 255 - - - )\n");
     str += _T("\n");
     str += _T("SP_NUMBER\tSTART\tEND\tFILE_NAME\n");
-    str2.Format(str,
+    str2.Format(str.GetString(),
                 !m_fOnlyShowForcedSubs ? _T("non_forced") : _T("forced"),
                 m_size.cy == 480 ? _T("NTSC") : _T("PAL"),
                 m_size.cy - 3,
-                fullpath,
-                title,
+                fullpath.GetString(),
+                title.GetString(),
                 m_size.cy == 480 ? 479 : 574);
 
     f.WriteString(str2);
@@ -2149,7 +2149,7 @@ bool CVobSubFile::SaveScenarist(CString fn, const int delay)
     BITMAPINFOHEADER ihdr{
         sizeof(BITMAPINFOHEADER),
         720, m_size.cy - 2, 1, 4, 0,
-        360 * (m_size.cy - 2),
+        static_cast<DWORD>(360 * (m_size.cy - 2)),
         0, 0,
         16, 4
     };
@@ -2239,7 +2239,7 @@ bool CVobSubFile::SaveScenarist(CString fn, const int delay)
         }
 
         CString bmpfn;
-        bmpfn.Format(_T("%s_%04u.bmp"), fn, i + 1);
+        bmpfn.Format(_T("%s_%04u.bmp"), fn.GetString(), i + 1);
         title = bmpfn.Mid(bmpfn.ReverseFind('/') + 1);
 
         // E1, E2, P, Bg
@@ -2344,7 +2344,7 @@ bool CVobSubFile::SaveScenarist(CString fn, const int delay)
                    ++k,
                    h1, m1, s1, f1,
                    h2, m2, s2, f2,
-                   title);
+                   title.GetString());
         f.WriteString(str);
 
         CFile bmp;
@@ -2407,12 +2407,12 @@ bool CVobSubFile::SaveMaestro(CString fn, const int delay)
     str += _T("Contrast\t(15 15 15 0)\n");
     str += _T("\n");
     str += _T("SP_NUMBER\tSTART\tEND\tFILE_NAME\n");
-    str2.Format(str,
+    str2.Format(str.GetString(),
                 !m_fOnlyShowForcedSubs ? _T("non_forced") : _T("forced"),
                 m_size.cy == 480 ? _T("NTSC") : _T("PAL"),
                 m_size.cy - 3,
-                fullpath,
-                title,
+                fullpath.GetString(),
+                title.GetString(),
                 m_size.cy == 480 ? 479 : 574);
 
     f.WriteString(str2);
@@ -2429,7 +2429,7 @@ bool CVobSubFile::SaveMaestro(CString fn, const int delay)
     BITMAPINFOHEADER ihdr{
         sizeof(BITMAPINFOHEADER),
         720, m_size.cy - 2, 1, 4, 0,
-        360 * (m_size.cy - 2),
+        static_cast<DWORD>(360 * (m_size.cy - 2)),
         0, 0,
         16, 4
     };
@@ -2513,7 +2513,7 @@ bool CVobSubFile::SaveMaestro(CString fn, const int delay)
         }
 
         CString bmpfn;
-        bmpfn.Format(_T("%s_%04u.bmp"), fn, i + 1);
+        bmpfn.Format(_T("%s_%04u.bmp"), fn.GetString(), i + 1);
         title = bmpfn.Mid(bmpfn.ReverseFind('/') + 1);
 
         // E1, E2, P, Bg
@@ -2616,7 +2616,7 @@ bool CVobSubFile::SaveMaestro(CString fn, const int delay)
                    ++k,
                    h1, m1, s1, f1,
                    h2, m2, s2, f2,
-                   title);
+                   title.GetString());
         f.WriteString(str);
 
         CFile bmp;
@@ -2721,7 +2721,7 @@ void CVobSubStream::Open(CString name, BYTE* pData, const int len)
         }
         else if (key == _T("fade in/out"))
         {
-            _stscanf_s(value, _T("%d%, %d%"), &m_fadein, &m_fadeout);
+            _stscanf_s(value, _T("%d, %d"), &m_fadein, &m_fadeout);
         }
         else if (key == _T("time offset"))
         {
@@ -2806,7 +2806,7 @@ void CVobSubStream::Add(const REFERENCE_TIME tStart, const REFERENCE_TIME tStop,
     while (m_subpics.GetCount() && (m_subpics.GetTail()->tStart >= p->tStart))
     {
         m_subpics.RemoveTail();
-        m_img.iIdx = -1;
+        m_img.iIdx = static_cast<std::size_t>(-1);
     }
 
     // Match the external IDX path: switch at the visible start, not packet arrival.
@@ -2829,7 +2829,7 @@ void CVobSubStream::RemoveAll()
 {
     CAutoLock cAutoLock(&m_csSubPics);
     m_subpics.RemoveAll();
-    m_img.iIdx = -1;
+    m_img.iIdx = static_cast<std::size_t>(-1);
 }
 
 DECLSPEC_NOTHROW STDMETHODIMP CVobSubStream::NonDelegatingQueryInterface(REFIID riid, void** ppv)

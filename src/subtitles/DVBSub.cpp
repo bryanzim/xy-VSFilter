@@ -482,7 +482,7 @@ POSITION CDVBSub::GetStartPosition(const REFERENCE_TIME rt, double fps /* = 0 */
 
     while (pos)
     {
-        DVB_PAGE* const pPage{ m_Pages.GetAt(pos) };
+        pPage = m_Pages.GetAt(pos);
 
         if ((rt >= pPage->rtStart) && (rt < pPage->rtStop))
         {

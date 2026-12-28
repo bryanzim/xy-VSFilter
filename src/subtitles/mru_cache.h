@@ -72,7 +72,7 @@ public:
         _Out_ VOUTARGTYPE value) const;
     [[nodiscard]] const CPair* Lookup(/* _In_ */ KINARGTYPE key) const throw();
     [[nodiscard]] CPair* Lookup(/* _In_ */ KINARGTYPE key) throw();
-    V& operator[](/* _In_ */ KINARGTYPE key) throw(...);
+    V& operator[](/* _In_ */ KINARGTYPE key);
 
     [[nodiscard]] POSITION SetAtIfNotExists(
         /* _In_ */ KINARGTYPE key,
@@ -159,7 +159,7 @@ private:
     [[nodiscard]] CNode* CreateNode(
         /* _In_ */ KINARGTYPE key,
         _In_ const UINT iBin,
-        _In_ const UINT nHash) throw(...);
+        _In_ const UINT nHash);
     void RemoveNode(
         _In_ CNode* pNode,
         _In_opt_ CNode* pPrev) throw();
@@ -189,7 +189,7 @@ inline bool XyAtlMap<K, V, KTraits, VTraits>::IsEmpty() const throw()
 }
 
 template <typename K, typename V, class KTraits, class VTraits>
-inline V& XyAtlMap<K, V, KTraits, VTraits>::operator[](/* _In_ */ KINARGTYPE key) throw(...)
+inline V& XyAtlMap<K, V, KTraits, VTraits>::operator[](/* _In_ */ KINARGTYPE key)
 {
     CNode* pNode;
     UINT iBin;
@@ -329,7 +329,7 @@ template <typename K, typename V, class KTraits, class VTraits>
 typename XyAtlMap<K, V, KTraits, VTraits>::CNode* XyAtlMap<K, V, KTraits, VTraits>::CreateNode(
     /* _In_ */ KINARGTYPE key,
     _In_ const UINT iBin,
-    _In_ const UINT nHash) throw(...)
+    _In_ const UINT nHash)
 {
     CNode* pNode;
 

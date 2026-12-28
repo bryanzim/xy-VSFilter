@@ -105,7 +105,7 @@ POSITION CHdmvSub::GetStartPosition(const REFERENCE_TIME rt, const double fps, c
 
     while (pos)
     {
-        HDMV_PRESENTATION_SEGMENT* const pPresentationSegment{ m_pPresentationSegments.GetAt(pos) };
+        pPresentationSegment = m_pPresentationSegments.GetAt(pos);
 
         if ((rt >= pPresentationSegment->rtStart) && (rt < pPresentationSegment->rtStop))
         {

@@ -82,7 +82,7 @@ namespace
             return CMediaSample::Release();
         }
 
-        DECLSPEC_NOTHROW STDMETHODIMP SetSideData(GUID guidType, const BYTE* data, const std::size_t size)
+        DECLSPEC_NOTHROW STDMETHODIMP SetSideData(GUID guidType, const BYTE* data, std::size_t size)
         {
             if ((data == nullptr) || (size == 0U))
             {

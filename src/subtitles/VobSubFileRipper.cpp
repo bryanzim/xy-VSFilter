@@ -400,7 +400,7 @@ bool CVobSubFileRipper::LoadVob(const CString fn)
 
     if (vobs.GetCount() <= 0)
     {
-        Log(LOG_ERROR, _T("Nothing found! (%s*.vob)"), fn);
+        Log(LOG_ERROR, _T("Nothing found! (%s*.vob)"), fn.GetString());
         return false;
     }
 
@@ -476,7 +476,7 @@ DWORD CVobSubFileRipper::ThreadProc()
 
         default:
             Reply(static_cast<DWORD>(E_FAIL));
-            return -1;
+            return static_cast<DWORD>(-1);
         }
 
         m_bBreakThread = false;
@@ -860,7 +860,7 @@ bool CVobSubFileRipper::Create()
 
     for (std::size_t i{ 0U }; i < m_langs.size(); ++i)
     {
-        if ((m_iLang == -1) && !m_langs[i].subpos.IsEmpty())
+        if ((m_iLang == static_cast<std::size_t>(-1)) && !m_langs[i].subpos.IsEmpty())
         {
             m_iLang = i;
         }
@@ -894,7 +894,7 @@ bool CVobSubFileRipper::Create()
 
     Log(LOG_INFO, _T("Saving files..."));
 
-    if (m_iLang != -1)
+    if (m_iLang != static_cast<std::size_t>(-1))
     {
         if (!Save(m_title))
         {

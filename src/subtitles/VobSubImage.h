@@ -86,9 +86,9 @@ public:
 
     [[nodiscard]] bool GetPacketInfo(const BYTE* const lpData, const std::size_t packetSize, const std::size_t dataSize, const int t = INT_MAX);
     bool Decode(BYTE* const lpData, const std::size_t packetSize, const std::size_t dataSize, const int t,
-                const bool fCustomPal,
-                const int tridx,
-                RGBQUAD* const orgpal /*[16]*/, RGBQUAD* const cuspal /*[4]*/,
+                const bool useCustomPal,
+                const int transparencyIndex,
+                RGBQUAD* const originalPal /*[16]*/, RGBQUAD* const customPal /*[4]*/,
                 const bool fTrim);
 
 private:

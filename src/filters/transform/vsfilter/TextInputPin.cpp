@@ -24,7 +24,7 @@
 #include "TextInputPin.h"
 #include "..\..\..\dsutil\DSUtil.h"
 
-CTextInputPin::CTextInputPin(CDirectVobSubFilter* pFilter, CCritSec* pLock, CCritSec* pSubLock, HRESULT* phr)
+CTextInputPin::CTextInputPin(CDirectVobSubFilter* const pFilter, CCritSec* const pLock, CCritSec* const pSubLock, HRESULT* const phr)
     : CSubtitleInputPin(pFilter, pLock, pSubLock, phr), m_pDVS(pFilter)
 {
 }

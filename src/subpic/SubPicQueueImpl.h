@@ -25,6 +25,7 @@
 
 #include "ISubPic.h"
 #include "ISimpleSubPic.h"
+#include <array>
 
 
 class CSubPicQueueImpl : public CUnknown, public ISubPicQueue, public ISimpleSubPicProvider
@@ -41,13 +42,13 @@ protected:
 
     CComPtr<ISubPicExAllocator> m_pAllocator;
 
-    [[nodiscard]] HRESULT RenderTo(ISubPicEx* pSubPic, REFERENCE_TIME rtStart, REFERENCE_TIME rtStop, double fps, BOOL bIsAnimated);
+    [[nodiscard]] HRESULT RenderTo(ISubPicEx* const pSubPic, REFERENCE_TIME rtStart, REFERENCE_TIME rtStop, const double fps, const BOOL bIsAnimated);
 
-    [[nodiscard]] HRESULT SetSubPicProviderEx(ISubPicProviderEx* pSubPicProviderEx);
+    [[nodiscard]] HRESULT SetSubPicProviderEx(ISubPicProviderEx* const pSubPicProviderEx);
     [[nodiscard]] HRESULT GetSubPicProviderEx(ISubPicProviderEx** pSubPicProviderEx);
 
 public:
-    CSubPicQueueImpl(ISubPicExAllocator* pAllocator, HRESULT* phr, const int* prefered_colortype = nullptr, int prefered_colortype_num = 0);
+    CSubPicQueueImpl(ISubPicExAllocator* const pAllocator, HRESULT* phr, const int* const prefered_colortype = nullptr, const int prefered_colortype_num = 0);
     virtual ~CSubPicQueueImpl();
 
     DECLARE_IUNKNOWN
@@ -86,7 +87,7 @@ class CSubPicQueue : public CSubPicQueueImpl, private CAMThread
 
 
     REFERENCE_TIME UpdateQueue();
-    void AppendQueue(ISubPic* pSubPic);
+    void AppendQueue(ISubPic* const pSubPic);
     [[nodiscard]] int GetQueueCount();
 
     REFERENCE_TIME m_rtQueueStart, m_rtInvalidate;
@@ -100,18 +101,18 @@ class CSubPicQueue : public CSubPicQueueImpl, private CAMThread
         EVENT_TIME,
         EVENT_COUNT
     }; // IMPORTANT: _EXIT must come before _TIME if we want to exit fast from the destructor
-    HANDLE m_ThreadEvents[EVENT_COUNT];
+    std::array<HANDLE, EVENT_COUNT> m_ThreadEvents{};
     enum
     {
         QueueEvents_NOTEMPTY,
         QueueEvents_NOTFULL,
         QueueEvents_COUNT
     };
-    HANDLE m_QueueEvents[QueueEvents_COUNT];
+    std::array<HANDLE, QueueEvents_COUNT> m_QueueEvents{};
     DWORD ThreadProc();
 
 public:
-    CSubPicQueue(int nMaxSubPic, BOOL bDisableAnim, ISubPicExAllocator* pAllocator, HRESULT* phr);
+    CSubPicQueue(const int nMaxSubPic, const BOOL bDisableAnim, ISubPicExAllocator* const pAllocator, HRESULT* phr);
     virtual ~CSubPicQueue();
 
     // ISubPicQueue
@@ -136,10 +137,10 @@ class CSubPicQueueNoThread : public CSubPicQueueImpl
 
     CAtlList<int> m_prefered_colortype;
 
-    [[nodiscard]] bool LookupSubPicEx(REFERENCE_TIME rtNow, ISubPicEx** ppSubPic);
+    [[nodiscard]] bool LookupSubPicEx(const REFERENCE_TIME rtNow, ISubPicEx** ppSubPic);
 
 public:
-    CSubPicQueueNoThread(ISubPicExAllocator* pAllocator, HRESULT* phr, const int* prefered_colortype = nullptr, int prefered_colortype_num = 0);
+    CSubPicQueueNoThread(ISubPicExAllocator* const pAllocator, HRESULT* const phr, const int* const prefered_colortype = nullptr, const int prefered_colortype_num = 0);
     virtual ~CSubPicQueueNoThread();
 
     // ISubPicQueue

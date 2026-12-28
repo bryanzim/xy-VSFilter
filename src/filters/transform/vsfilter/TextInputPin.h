@@ -32,8 +32,8 @@ class CTextInputPin : public CSubtitleInputPin
 protected:
     void AddSubStream(ISubStream* pSubStream);
     void RemoveSubStream(ISubStream* pSubStream);
-    void InvalidateSubtitle(REFERENCE_TIME rtStart, ISubStream* pSubStream);
+    void InvalidateSubtitle(const REFERENCE_TIME rtStart, ISubStream* pSubStream);
 
 public:
-    CTextInputPin(CDirectVobSubFilter* pFilter, CCritSec* pLock, CCritSec* pSubLock, HRESULT* phr);
+    CTextInputPin(CDirectVobSubFilter* const pFilter, CCritSec* const pLock, CCritSec* const pSubLock, HRESULT* const phr);
 };

@@ -27,7 +27,7 @@ public:
     };
 
 public:
-    SubRenderOptionsImpl(const OptionMap* optionMap, IXyOptions* impl) : _impl(impl), _optionMap(optionMap) {}
+    SubRenderOptionsImpl(const OptionMap* const optionMap, IXyOptions* const impl) : _impl(impl), _optionMap(optionMap) {}
     virtual ~SubRenderOptionsImpl(void) {}
 
     // ISubRenderOptions
@@ -50,7 +50,7 @@ public:
     [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP SetBin(LPCSTR field, LPVOID value, int size);
 
 private:
-    int GetIFiled(LPCSTR field, OptionType type);
+    int GetIFiled(const LPCSTR field, const OptionType type);
 
     IXyOptions* _impl;
     const OptionMap* _optionMap;

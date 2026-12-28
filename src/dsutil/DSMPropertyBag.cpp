@@ -24,7 +24,7 @@ IDSMPropertyBagImpl::~IDSMPropertyBagImpl()
     {
         return E_INVALIDARG;
     }
-    CStringW value{ Lookup(pszPropName) };
+    const CStringW value{ Lookup(pszPropName) };
     if (value.IsEmpty())
     {
         return E_FAIL;
@@ -76,7 +76,7 @@ IDSMPropertyBagImpl::~IDSMPropertyBagImpl()
     CheckPointer(pcProperties, E_POINTER);
     for (ULONG i{ 0U }; i < cProperties; ++i, ++iProperty, ++(*pcProperties))
     {
-        CStringW key{ GetKeyAt(iProperty) };
+        const CStringW key{ GetKeyAt(iProperty) };
         pPropBag[i].pstrName = static_cast<BSTR>(CoTaskMemAlloc((key.GetLength() + 1) * sizeof(WCHAR)));
         if (!pPropBag[i].pstrName)
         {
@@ -125,7 +125,7 @@ IDSMPropertyBagImpl::~IDSMPropertyBagImpl()
 {
     CheckPointer(key, E_POINTER);
     CheckPointer(value, E_POINTER);
-    int i{ FindKey(key) };
+    const int i{ FindKey(key) };
     if (i < 0)
     {
         return E_FAIL;
@@ -167,7 +167,7 @@ CDSMResource::CDSMResource(const CDSMResource& r)
     m_resources.SetAt(reinterpret_cast<DWORD_PTR>(this), this);
 }
 
-CDSMResource::CDSMResource(LPCWSTR name, LPCWSTR desc, LPCWSTR mime, BYTE* pData, int len, DWORD_PTR tag)
+CDSMResource::CDSMResource(const LPCWSTR name, const LPCWSTR desc, const LPCWSTR mime, BYTE* const pData, const int len, const DWORD_PTR tag)
 {
     this->name = name;
     this->desc = desc;
@@ -249,7 +249,7 @@ IDSMResourceBagImpl::IDSMResourceBagImpl()
     return S_OK;
 }
 
-[[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP IDSMResourceBagImpl::ResSet(const DWORD iIndex, const LPCWSTR pName, const LPCWSTR pDesc, const LPCWSTR pMime, BYTE* pData, const DWORD len, DWORD_PTR tag)
+[[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP IDSMResourceBagImpl::ResSet(const DWORD iIndex, const LPCWSTR pName, const LPCWSTR pDesc, const LPCWSTR pMime, BYTE* pData, const DWORD len, const DWORD_PTR tag)
 {
     if (iIndex >= m_resources.GetCount())
     {
@@ -330,7 +330,7 @@ CDSMChapter::CDSMChapter()
     rt = 0;
 }
 
-CDSMChapter::CDSMChapter(REFERENCE_TIME rt, LPCWSTR name)
+CDSMChapter::CDSMChapter(const REFERENCE_TIME rt, const LPCWSTR name)
 {
     order = counter++;
     this->rt = rt;
@@ -344,13 +344,13 @@ void CDSMChapter::operator=(const CDSMChapter& c)
     name = c.name;
 }
 
-int CDSMChapter::counter = 0;
+int CDSMChapter::counter{ 0 };
 
-[[nodiscard]] int CDSMChapter::Compare(const void* a, const void* b)
+[[nodiscard]] int CDSMChapter::Compare(const void* const a, const void* const b)
 
 {
-    const CDSMChapter* ca{ reinterpret_cast<const CDSMChapter*>(a) };
-    const CDSMChapter* cb{ reinterpret_cast<const CDSMChapter*>(b) };
+    const CDSMChapter* const ca{ reinterpret_cast<const CDSMChapter*>(a) };
+    const CDSMChapter* const cb{ reinterpret_cast<const CDSMChapter*>(b) };
 
     if (ca->rt > cb->rt)
     {
@@ -387,7 +387,7 @@ IDSMChapterBagImpl::IDSMChapterBagImpl()
         return E_INVALIDARG;
     }
 
-    CDSMChapter& c{ m_chapters[iIndex] };
+    const CDSMChapter& c{ m_chapters[iIndex] };
 
     if (prt)
     {
@@ -401,7 +401,7 @@ IDSMChapterBagImpl::IDSMChapterBagImpl()
     return S_OK;
 }
 
-[[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP IDSMChapterBagImpl::ChapSet(const DWORD iIndex, REFERENCE_TIME rt, const LPCWSTR pName)
+[[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP IDSMChapterBagImpl::ChapSet(const DWORD iIndex, const REFERENCE_TIME rt, const LPCWSTR pName)
 {
     if (iIndex >= m_chapters.GetCount())
     {
@@ -453,7 +453,7 @@ IDSMChapterBagImpl::IDSMChapterBagImpl()
 
     ChapSort();
 
-    int i{ range_bsearch(m_chapters, *prt) };
+    const int i{ range_bsearch(m_chapters, *prt) };
     if (i < 0)
     {
         return -1;
@@ -483,7 +483,7 @@ IDSMChapterBagImpl::IDSMChapterBagImpl()
 // CDSMChapterBag
 //
 
-CDSMChapterBag::CDSMChapterBag(LPUNKNOWN pUnk, HRESULT* phr)
+CDSMChapterBag::CDSMChapterBag(const LPUNKNOWN pUnk, HRESULT* const phr)
     : CUnknown(_T("CDSMChapterBag"), nullptr)
 {
 }

@@ -35,7 +35,7 @@
 // CSubPicQueueImpl
 //
 
-CSubPicQueueImpl::CSubPicQueueImpl(ISubPicExAllocator* pAllocator, HRESULT* phr, const int* prefered_colortype /*=NULL*/, int prefered_colortype_num /*=0*/)
+CSubPicQueueImpl::CSubPicQueueImpl(ISubPicExAllocator* const pAllocator, HRESULT* phr, const int* const prefered_colortype /*=NULL*/, const int prefered_colortype_num /*=0*/)
     : CUnknown(NAME("CSubPicQueueImpl"), nullptr), m_fps(25.0), m_rtNow(0), m_rtNowLast(0), m_pAllocator(pAllocator)
 {
     if (phr)
@@ -127,14 +127,14 @@ CSubPicQueueImpl::~CSubPicQueueImpl()
 {
     if (subpic_provider != nullptr)
     {
-        CComQIPtr<ISubPicProviderEx> tmp{ subpic_provider };
+        const CComQIPtr<ISubPicProviderEx> tmp{ subpic_provider };
         if (tmp)
         {
             return SetSubPicProviderEx(tmp);
         }
         else
         {
-            CComQIPtr<ISubPicProvider> tmp2{ subpic_provider };
+            const CComQIPtr<ISubPicProvider> tmp2{ subpic_provider };
             if (tmp2)
             {
                 return SetSubPicProvider(tmp);
@@ -168,7 +168,7 @@ CSubPicQueueImpl::~CSubPicQueueImpl()
 
 // private
 
-[[nodiscard]] HRESULT CSubPicQueueImpl::SetSubPicProviderEx(ISubPicProviderEx* pSubPicProviderEx)
+[[nodiscard]] HRESULT CSubPicQueueImpl::SetSubPicProviderEx(ISubPicProviderEx* const pSubPicProviderEx)
 {
     //	if(m_pSubPicProvider != pSubPicProvider)
     {
@@ -180,7 +180,7 @@ CSubPicQueueImpl::~CSubPicQueueImpl()
             POSITION pos{ m_prefered_colortype.GetHeadPosition() };
             while (pos != nullptr)
             {
-                int color_type{ m_prefered_colortype.GetNext(pos) };
+                const int color_type{ m_prefered_colortype.GetNext(pos) };
                 if (m_pSubPicProviderEx->IsColorTypeSupported(color_type) &&
                     m_pAllocator->IsSpdColorTypeSupported(color_type))
                 {
@@ -213,7 +213,7 @@ CSubPicQueueImpl::~CSubPicQueueImpl()
     return !!*pSubPicProviderEx ? S_OK : E_FAIL;
 }
 
-[[nodiscard]] HRESULT CSubPicQueueImpl::RenderTo(ISubPicEx* pSubPic, REFERENCE_TIME rtStart, REFERENCE_TIME rtStop, const double fps, const BOOL bIsAnimated)
+[[nodiscard]] HRESULT CSubPicQueueImpl::RenderTo(ISubPicEx* const pSubPic, REFERENCE_TIME rtStart, REFERENCE_TIME rtStop, const double fps, const BOOL bIsAnimated)
 {
     HRESULT hr{ E_FAIL };
 
@@ -236,7 +236,7 @@ CSubPicQueueImpl::~CSubPicQueueImpl()
     SubPicDesc spd;
     if (SUCCEEDED(pSubPic->Lock(spd)))
     {
-        DWORD color{ 0xFF000000U };
+        const DWORD color{ 0xFF000000U };
         //		if(spd.type == MSP_YUY2 || spd.type == MSP_YV12 || spd.type == MSP_IYUV)
         //		{
         //			color = 0xFF801080;
@@ -257,7 +257,7 @@ CSubPicQueueImpl::~CSubPicQueueImpl()
             hr = pSubPicProviderEx->RenderEx(spd, bIsAnimated ? rtStart : ((rtStart + rtStop) / 2), fps, rectList);
 
             DbgLog((LOG_TRACE, 3, "CSubPicQueueImpl::RenderTo => GetStartPosition"));
-            POSITION pos{ pSubPicProviderEx->GetStartPosition(rtStart, fps) };
+            const POSITION pos{ pSubPicProviderEx->GetStartPosition(rtStart, fps) };
 
             DbgLog((LOG_TRACE, 3, "CSubPicQueueImpl::RenderTo => GetStartStop rtStart:%lu", static_cast<ULONG>(rtStart) / 10000));
             pSubPicProviderEx->GetStartStop(pos, fps, rtStart, rtStop);
@@ -281,7 +281,7 @@ CSubPicQueueImpl::~CSubPicQueueImpl()
 // CSubPicQueue
 //
 
-CSubPicQueue::CSubPicQueue(int nMaxSubPic, BOOL bDisableAnim, ISubPicExAllocator* pAllocator, HRESULT* phr)
+CSubPicQueue::CSubPicQueue(const int nMaxSubPic, const BOOL bDisableAnim, ISubPicExAllocator* const pAllocator, HRESULT* phr)
     : CSubPicQueueImpl(pAllocator, phr), m_nMaxSubPic(nMaxSubPic), m_bDisableAnim(bDisableAnim), m_rtQueueStart(0)
 {
     // InitTracer;
@@ -344,7 +344,7 @@ CSubPicQueue::~CSubPicQueue()
 
 [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP CSubPicQueue::SetFPS(const double fps)
 {
-    HRESULT hr{ __super::SetFPS(fps) };
+    const HRESULT hr{ __super::SetFPS(fps) };
     if (FAILED(hr))
     {
         return hr;
@@ -359,7 +359,7 @@ CSubPicQueue::~CSubPicQueue()
 
 [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP CSubPicQueue::SetTime(const REFERENCE_TIME rtNow)
 {
-    HRESULT hr{ __super::SetTime(rtNow) };
+    const HRESULT hr{ __super::SetTime(rtNow) };
     if (FAILED(hr))
     {
         return hr;
@@ -389,14 +389,13 @@ CSubPicQueue::~CSubPicQueue()
 
 [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP_(bool) CSubPicQueue::LookupSubPic(const REFERENCE_TIME rtNow, ISubPic** ppSubPic)
 {
-    CComPtr<ISubPicProvider> pSubPicProvider;
     *ppSubPic = nullptr;
     // if(SUCCEEDED(GetSubPicProvider(&pSubPicProvider)) && pSubPicProvider)
     {
         //	if(pSubPicProvider->GetStartPosition(rtNow, fps))
         {
             CAutoLock cQueueLock(&m_csQueueLock);
-            int count{ static_cast<int>(m_Queue.GetCount()) };
+            const int count{ static_cast<int>(m_Queue.GetCount()) };
             if (count > 0)
             {
                 if (WaitForSingleObject(m_QueueEvents[QueueEvents_NOTEMPTY], CSUBPICQUEUE_LOOKUP_WAIT_TIMEOUT) == WAIT_OBJECT_0)
@@ -404,7 +403,7 @@ CSubPicQueue::~CSubPicQueue()
                     POSITION pos{ m_Queue.GetHeadPosition() };
                     while (pos)
                     {
-                        CComPtr<ISubPic> pSubPic = m_Queue.GetNext(pos);
+                        CComPtr<ISubPic> pSubPic{ m_Queue.GetNext(pos) };
                         // DbgLog((LOG_TRACE, 3, "picStart:%lu picStop:%lu rtNow:%lu", (ULONG)pSubPic->GetStart()/10000, (ULONG)pSubPic->GetStop()/10000, (ULONG)rtNow/10000));
                         if (pSubPic->GetStart() > rtNow)
                         {
@@ -469,7 +468,7 @@ CSubPicQueue::~CSubPicQueue()
 
     if ((nSubPic >= 0) && (nSubPic < static_cast<int>(m_Queue.GetCount())))
     {
-        if (POSITION pos = m_Queue.FindIndex(nSubPic))
+        if (const POSITION pos{ m_Queue.FindIndex(nSubPic) })
         {
             rtStart = m_Queue.GetAt(pos)->GetStart();
             rtStop = m_Queue.GetAt(pos)->GetStop();
@@ -540,7 +539,7 @@ CSubPicQueue::~CSubPicQueue()
 
     return m_Queue.GetCount();
 }
-void CSubPicQueue::AppendQueue(ISubPic* pSubPic)
+void CSubPicQueue::AppendQueue(ISubPic* const pSubPic)
 {
     CAutoLock cQueueLock(&m_csQueueLock);
 
@@ -551,7 +550,7 @@ void CSubPicQueue::AppendQueue(ISubPic* pSubPic)
 
 [[nodiscard]] DWORD CSubPicQueue::ThreadProc()
 {
-    BOOL bDisableAnim{ m_bDisableAnim };
+    const BOOL bDisableAnim{ m_bDisableAnim };
     SetThreadPriority(m_hThread, bDisableAnim ? THREAD_PRIORITY_LOWEST : THREAD_PRIORITY_ABOVE_NORMAL /*THREAD_PRIORITY_BELOW_NORMAL*/);
 
     // Trace(_T("CSubPicQueue Thread Start\n"));
@@ -578,8 +577,8 @@ void CSubPicQueue::AppendQueue(ISubPic* pSubPic)
         CComPtr<ISubPicEx> pStatic;
         CComPtr<ISubPicProviderEx> pSubPicProviderEx;
 
-        double fps{ m_fps };
-        [[maybe_unused]] int nMaxSubPic{ m_nMaxSubPic };
+        const double fps{ m_fps };
+        [[maybe_unused]] const int nMaxSubPic{ m_nMaxSubPic };
 
         m_csQueueLock.Lock();
         REFERENCE_TIME rtNow{ 0 };
@@ -591,7 +590,7 @@ void CSubPicQueue::AppendQueue(ISubPic* pSubPic)
         {
             rtNow = m_rtNow;
         }
-        CComPtr<ISubPicExAllocator> pAllocator = m_pAllocator;
+        const CComPtr<ISubPicExAllocator> pAllocator{ m_pAllocator };
         m_csQueueLock.Unlock();
 
         // for(int i=0;i<1;++i)
@@ -606,7 +605,7 @@ void CSubPicQueue::AppendQueue(ISubPic* pSubPic)
                 REFERENCE_TIME rtStart, rtStop;
 
                 // DbgLog((LOG_TRACE, 3, "CSubPicQueue::ThreadProc => GetStartPosition"));
-                POSITION pos{ pSubPicProviderEx->GetStartPosition(rtNow, fps) };
+                const POSITION pos{ pSubPicProviderEx->GetStartPosition(rtNow, fps) };
 
                 // DbgLog((LOG_TRACE, 3, "pos:%x, m_fBreakBuffering:%d GetCount():%d nMaxSubPic:%d", pos, m_fBreakBuffering, GetCount(), nMaxSubPic));
 
@@ -630,11 +629,11 @@ void CSubPicQueue::AppendQueue(ISubPic* pSubPic)
 
                     if (rtNow < rtStop)
                     {
-                        bool bIsAnimated{ pSubPicProviderEx->IsAnimated(pos) && !bDisableAnim };
+                        const bool bIsAnimated{ pSubPicProviderEx->IsAnimated(pos) && !bDisableAnim };
                         if (pAllocator->IsDynamicWriteOnly())
                         // if(true)
                         {
-                            HRESULT hr{ RenderTo(pStatic, rtStart, rtStop, fps, bIsAnimated) };
+                            const HRESULT hr{ RenderTo(pStatic, rtStart, rtStop, fps, bIsAnimated) };
                             if (FAILED(hr) || (S_OK != hr) // subpic was probably empty
                                 || FAILED(pStatic->CopyTo(pSubPic)))
                             {
@@ -643,7 +642,7 @@ void CSubPicQueue::AppendQueue(ISubPic* pSubPic)
                         }
                         else
                         {
-                            HRESULT hr{ RenderTo(pSubPic, rtStart, rtStop, fps, bIsAnimated) };
+                            const HRESULT hr{ RenderTo(pSubPic, rtStart, rtStop, fps, bIsAnimated) };
                             if (FAILED(hr) || (S_OK != hr)) // subpic was probably empty
                             {
                                 break;
@@ -670,7 +669,7 @@ void CSubPicQueue::AppendQueue(ISubPic* pSubPic)
         {
             m_Queue.AddTail(pSubPic);
         }
-        int count = m_Queue.GetCount();
+        const int count{ static_cast<int>(m_Queue.GetCount()) };
         if (count > 0)
         {
             SetEvent(m_QueueEvents[QueueEvents_NOTEMPTY]);
@@ -717,7 +716,7 @@ void CSubPicQueue::AppendQueue(ISubPic* pSubPic)
 // CSubPicQueueNoThread
 //
 
-CSubPicQueueNoThread::CSubPicQueueNoThread(ISubPicExAllocator* pAllocator, HRESULT* phr, const int* prefered_colortype /*=NULL*/, int prefered_colortype_num /*=0*/)
+CSubPicQueueNoThread::CSubPicQueueNoThread(ISubPicExAllocator* const pAllocator, HRESULT* const phr, const int* const prefered_colortype /*=NULL*/, const int prefered_colortype_num /*=0*/)
     : CSubPicQueueImpl(pAllocator, phr, prefered_colortype, prefered_colortype_num)
 {
 }
@@ -745,7 +744,7 @@ CSubPicQueueNoThread::~CSubPicQueueNoThread()
     if (ppSubPic != nullptr)
     {
         ISubPicEx* temp;
-        bool result{ LookupSubPicEx(rtNow, &temp) };
+        const bool result{ LookupSubPicEx(rtNow, &temp) };
         *ppSubPic = temp;
         return result;
     }
@@ -760,7 +759,7 @@ CSubPicQueueNoThread::~CSubPicQueueNoThread()
     if (output_subpic != nullptr)
     {
         CComPtr<ISubPicEx> temp;
-        bool result{ LookupSubPicEx(now, &temp) };
+        const bool result{ LookupSubPicEx(now, &temp) };
         (*output_subpic = DEBUG_NEW SimpleSubPicWrapper(temp))->AddRef();
         return result;
     }
@@ -805,12 +804,12 @@ CSubPicQueueNoThread::~CSubPicQueueNoThread()
         CComPtr<ISubPicProvider> pSubPicProvider;
         if (SUCCEEDED(GetSubPicProvider(&pSubPicProvider)) && pSubPicProvider && SUCCEEDED(pSubPicProvider->Lock()))
         {
-            double fps{ m_fps };
+            const double fps{ m_fps };
 
-            if (POSITION pos = pSubPicProvider->GetStartPosition(rtNow, fps))
+            if (const POSITION pos{ pSubPicProvider->GetStartPosition(rtNow, fps) })
             {
-                REFERENCE_TIME rtStart{ pSubPicProvider->GetStart(pos, fps) };
-                REFERENCE_TIME rtStop{ pSubPicProvider->GetStop(pos, fps) };
+                const REFERENCE_TIME rtStart{ pSubPicProvider->GetStart(pos, fps) };
+                const REFERENCE_TIME rtStop{ pSubPicProvider->GetStop(pos, fps) };
 
                 if ((rtStart <= rtNow) && (rtNow < rtStop))
                 {

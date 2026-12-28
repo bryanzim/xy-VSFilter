@@ -75,9 +75,9 @@ private:
     [[nodiscard]] bool GetAttributes(std::wstring& p_rszLine, unsigned int& p_riPos, std::map<std::wstring, std::wstring>& p_rmapAttributes);
 
     [[nodiscard]] int GetTimecode(const std::wstring& p_crszTimecode);
-    [[nodiscard]] std::wstring FormatTimecode(int iTimecode,
-                                              int iMillisecondPrecision = 3,
-                                              bool p_bPadZeroes = true,
+    [[nodiscard]] std::wstring FormatTimecode(const int iTimecode,
+                                              const int iMillisecondPrecision = 3,
+                                              const bool p_bPadZeroes = true,
                                               const std::wstring& p_crszSeparator = L":",
                                               const std::wstring& p_crszMillisecondSeparator = L".");
 

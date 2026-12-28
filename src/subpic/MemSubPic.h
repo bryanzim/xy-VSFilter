@@ -31,46 +31,46 @@ using PCUINT8 = const UINT8*;
 class CMemSubPic : public CSubPicExImpl
 {
 public:
-    static void AlphaBltYv12Luma(byte* dst, int dst_pitch, int w, int h, const byte* sub, const byte* alpha, int sub_pitch);
-    static void AlphaBltYv12LumaC(byte* dst, int dst_pitch, int w, int h, const byte* sub, const byte* alpha, int sub_pitch);
+    static void AlphaBltYv12Luma(byte* dst, const int dst_pitch, const int w, const int h, const byte* sub, const byte* alpha, const int sub_pitch);
+    static void AlphaBltYv12LumaC(byte* dst, const int dst_pitch, const int w, const int h, const byte* sub, const byte* alpha, const int sub_pitch);
 
-    static void AlphaBltYv12Chroma(byte* dst, int dst_pitch, int w, int chroma_h, const byte* sub_chroma,
-                                   const byte* alpha, int sub_pitch);
-    static void AlphaBltYv12ChromaC(byte* dst, int dst_pitch, int w, int chroma_h, const byte* sub_chroma,
-                                    const byte* alpha, int sub_pitch);
-    static void AlphaBltYv16Chroma(byte* dst, int dst_pitch, int w, int chroma_h, const byte* sub_chroma,
-                                   const byte* alpha, int sub_pitch);
-    static void AlphaBltYv16ChromaC(byte* dst, int dst_pitch, int w, int chroma_h, const byte* sub_chroma,
-                                    const byte* alpha, int sub_pitch);
+    static void AlphaBltYv12Chroma(byte* dst, const int dst_pitch, const int w, const int chroma_h, const byte* sub_chroma,
+                                   const byte* alpha, const int sub_pitch);
+    static void AlphaBltYv12ChromaC(byte* dst, const int dst_pitch, const int w, const int chroma_h, const byte* sub_chroma,
+                                    const byte* alpha, const int sub_pitch);
+    static void AlphaBltYv16Chroma(byte* dst, const int dst_pitch, const int w, const int chroma_h, const byte* sub_chroma,
+                                   const byte* alpha, const int sub_pitch);
+    static void AlphaBltYv16ChromaC(byte* dst, const int dst_pitch, const int w, const int chroma_h, const byte* sub_chroma,
+                                    const byte* alpha, const int sub_pitch);
 
-    [[nodiscard]] static HRESULT AlphaBltAnv12_P010(const BYTE* src_a, const BYTE* src_y, const BYTE* src_uv, int src_pitch,
-                                                    BYTE* dst_y, BYTE* dst_uv, int dst_pitch,
-                                                    int w, int h);
-    [[nodiscard]] static HRESULT AlphaBltAnv12_P010_C(const BYTE* src_a, const BYTE* src_y, const BYTE* src_uv, int src_pitch,
-                                                      BYTE* dst_y, BYTE* dst_uv, int dst_pitch,
-                                                      int w, int h);
-    [[nodiscard]] static HRESULT AlphaBltAnv12_P210(const BYTE* src_a, const BYTE* src_y, const BYTE* src_uv, int src_pitch,
-                                                    BYTE* dst_y, BYTE* dst_uv, int dst_pitch,
-                                                    int w, int h);
-    [[nodiscard]] static HRESULT AlphaBltAnv12_P210_C(const BYTE* src_a, const BYTE* src_y, const BYTE* src_uv, int src_pitch,
-                                                      BYTE* dst_y, BYTE* dst_uv, int dst_pitch,
-                                                      int w, int h);
-    [[nodiscard]] static HRESULT AlphaBltAnv12_Nv12(const BYTE* src_a, const BYTE* src_y, const BYTE* src_uv, int src_pitch,
-                                                    BYTE* dst_y, BYTE* dst_uv, int dst_pitch,
-                                                    int w, int h);
-    [[nodiscard]] static HRESULT AlphaBltAnv12_Nv12_C(const BYTE* src_a, const BYTE* src_y, const BYTE* src_uv, int src_pitch,
-                                                      BYTE* dst_y, BYTE* dst_uv, int dst_pitch,
-                                                      int w, int h);
+    [[nodiscard]] static HRESULT AlphaBltAnv12_P010(const BYTE* src_a, const BYTE* src_y, const BYTE* src_uv, const int src_pitch,
+                                                    BYTE* dst_y, BYTE* const dst_uv, const int dst_pitch,
+                                                    const int w, const int h);
+    [[nodiscard]] static HRESULT AlphaBltAnv12_P010_C(const BYTE* src_a, const BYTE* src_y, const BYTE* src_uv, const int src_pitch,
+                                                      BYTE* dst_y, BYTE* const dst_uv, const int dst_pitch,
+                                                      const int w, const int h);
+    [[nodiscard]] static HRESULT AlphaBltAnv12_P210(const BYTE* src_a, const BYTE* src_y, const BYTE* src_uv, const int src_pitch,
+                                                    BYTE* dst_y, BYTE* const dst_uv, const int dst_pitch,
+                                                    const int w, const int h);
+    [[nodiscard]] static HRESULT AlphaBltAnv12_P210_C(const BYTE* src_a, const BYTE* src_y, const BYTE* src_uv, const int src_pitch,
+                                                      BYTE* dst_y, BYTE* const dst_uv, const int dst_pitch,
+                                                      const int w, const int h);
+    [[nodiscard]] static HRESULT AlphaBltAnv12_Nv12(const BYTE* src_a, const BYTE* const src_y, const BYTE* src_uv, const int src_pitch,
+                                                    BYTE* const dst_y, BYTE* const dst_uv, const int dst_pitch,
+                                                    const int w, const int h);
+    [[nodiscard]] static HRESULT AlphaBltAnv12_Nv12_C(const BYTE* src_a, const BYTE* const src_y, const BYTE* src_uv, const int src_pitch,
+                                                      BYTE* const dst_y, BYTE* const dst_uv, const int dst_pitch,
+                                                      const int w, const int h);
 
-    static void AlphaBlt_YUY2(int w, int h, BYTE* d, int dstpitch, PCUINT8 s, int srcpitch);
+    static void AlphaBlt_YUY2(const int w, const int h, BYTE* const d, const int dstpitch, const PCUINT8 s, const int srcpitch);
 
-    static void SubsampleAndInterlace(BYTE* dst, const BYTE* u, const BYTE* v, int h, int w, int pitch);
-    static void SubsampleAndInterlaceC(BYTE* dst, const BYTE* u, const BYTE* v, int h, int w, int pitch);
-    static void SubsampleAndInterlace_422(BYTE* dst, const BYTE* u, const BYTE* v, int h, int w, int pitch);
-    static void SubsampleAndInterlace_422_C(BYTE* dst, const BYTE* u, const BYTE* v, int h, int w, int pitch);
+    static void SubsampleAndInterlace(BYTE* dst, const BYTE* u, const BYTE* v, const int h, const int w, const int pitch);
+    static void SubsampleAndInterlaceC(BYTE* dst, const BYTE* u, const BYTE* v, const int h, const int w, const int pitch);
+    static void SubsampleAndInterlace_422(BYTE* dst, const BYTE* u, const BYTE* v, const int h, const int w, const int pitch);
+    static void SubsampleAndInterlace_422_C(BYTE* dst, const BYTE* u, const BYTE* v, const int h, const int w, const int pitch);
 
 public:
-    CMemSubPic(SubPicDesc& spd, int alpha_blt_dst_type);
+    CMemSubPic(SubPicDesc& spd, const int alpha_blt_dst_type);
     virtual ~CMemSubPic();
 
     // ISubPic
@@ -97,21 +97,21 @@ protected:
 protected:
     DECLSPEC_NOTHROW STDMETHODIMP_(void*) GetObject() const; // returns SubPicDesc*
 
-    [[nodiscard]] HRESULT AlphaBltAxyuAxyv_P010(const RECT* pSrc, const RECT* pDst, SubPicDesc* pTarget);
-    [[nodiscard]] HRESULT AlphaBltAxyuAxyv_P210(const RECT* pSrc, const RECT* pDst, SubPicDesc* pTarget);
-    [[nodiscard]] HRESULT AlphaBltAxyuAxyv_Yv12(const RECT* pSrc, const RECT* pDst, SubPicDesc* pTarget);
-    [[nodiscard]] HRESULT AlphaBltAxyuAxyv_Yv16(const RECT* pSrc, const RECT* pDst, SubPicDesc* pTarget);
-    [[nodiscard]] HRESULT AlphaBltAxyuAxyv_Yv24(const RECT* pSrc, const RECT* pDst, SubPicDesc* pTarget);
-    [[nodiscard]] HRESULT AlphaBltAxyuAxyv_Nv12(const RECT* pSrc, const RECT* pDst, SubPicDesc* pTarget);
-    [[nodiscard]] HRESULT AlphaBltAnv12_P010_P210(const RECT* pSrc, const RECT* pDst, SubPicDesc* pTarget, bool is422);
-    [[nodiscard]] HRESULT AlphaBltAnv12_Nv12(const RECT* pSrc, const RECT* pDst, SubPicDesc* pTarget);
-    [[nodiscard]] HRESULT AlphaBltOther(const RECT* pSrc, const RECT* pDst, SubPicDesc* pTarget);
+    [[nodiscard]] HRESULT AlphaBltAxyuAxyv_P010(const RECT* const pSrc, const RECT* const pDst, SubPicDesc* const pTarget);
+    [[nodiscard]] HRESULT AlphaBltAxyuAxyv_P210(const RECT* const pSrc, const RECT* const pDst, SubPicDesc* const pTarget);
+    [[nodiscard]] HRESULT AlphaBltAxyuAxyv_Yv12(const RECT* const pSrc, const RECT* const pDst, SubPicDesc* const pTarget);
+    [[nodiscard]] HRESULT AlphaBltAxyuAxyv_Yv16(const RECT* const pSrc, const RECT* const pDst, SubPicDesc* const pTarget);
+    [[nodiscard]] HRESULT AlphaBltAxyuAxyv_Yv24(const RECT* const pSrc, const RECT* const pDst, SubPicDesc* const pTarget);
+    [[nodiscard]] HRESULT AlphaBltAxyuAxyv_Nv12(const RECT* const pSrc, const RECT* const pDst, SubPicDesc* const pTarget);
+    [[nodiscard]] HRESULT AlphaBltAnv12_P010_P210(const RECT* const pSrc, const RECT* const pDst, SubPicDesc* const pTarget, const bool is422);
+    [[nodiscard]] HRESULT AlphaBltAnv12_Nv12(const RECT* const pSrc, const RECT* const pDst, SubPicDesc* const pTarget);
+    [[nodiscard]] HRESULT AlphaBltOther(const RECT* const pSrc, const RECT* const pDst, SubPicDesc* const pTarget);
 
-    [[nodiscard]] HRESULT UnlockRGBA_YUV(CAtlList<CRect>* dirtyRectList);
-    [[nodiscard]] HRESULT UnlockOther(CAtlList<CRect>* dirtyRectList);
+    [[nodiscard]] HRESULT UnlockRGBA_YUV(CAtlList<CRect>* const dirtyRectList);
+    [[nodiscard]] HRESULT UnlockOther(CAtlList<CRect>* const dirtyRectList);
 
-    void SubsampleAndInterlace(const CRect& cRect, bool u_first);
-    void SubsampleAndInterlace_422(const CRect& cRect, bool u_first);
+    void SubsampleAndInterlace(const CRect& cRect, const bool u_first);
+    void SubsampleAndInterlace_422(const CRect& cRect, const bool u_first);
 
     friend class XySubRenderFrameWrapper;
 };
@@ -124,8 +124,8 @@ class CMemSubPicAllocator : public CSubPicExAllocatorImpl
     int m_alpha_blt_dst_type;
     CSize m_maxsize;
 
-    [[nodiscard]] bool AllocEx(bool fStatic, ISubPicEx** ppSubPic);
+    [[nodiscard]] bool AllocEx(const bool fStatic, ISubPicEx** ppSubPic);
 
 public:
-    CMemSubPicAllocator(int alpha_blt_dst_type, SIZE maxsize, int type = -1);
+    CMemSubPicAllocator(const int alpha_blt_dst_type, const SIZE maxsize, const int type = -1);
 };

@@ -28,6 +28,7 @@
 
 #include <initguid.h>
 #include "..\..\include\moreuuids.h"
+#include <array>
 
 // our first format id
 #define __GAB1__ "GAB1"
@@ -74,7 +75,7 @@ DECLSPEC_NOTHROW STDMETHODIMP CSubtitleInputPinHelperImpl::NewSegment(REFERENCE_
 class CTextSubtitleInputPinHepler : public CSubtitleInputPinHelperImpl
 {
 public:
-    CTextSubtitleInputPinHepler(CRenderedTextSubtitle* pRTS, const CMediaType& mt);
+    CTextSubtitleInputPinHepler(CRenderedTextSubtitle* const pRTS, const CMediaType& mt);
 
     [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP NewSegment(REFERENCE_TIME tStart, REFERENCE_TIME tStop, double dRate);
     [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP Receive(IMediaSample* pSample);
@@ -90,7 +91,7 @@ private:
 class CSSFInputPinHepler : public CSubtitleInputPinHelperImpl
 {
 public:
-    CSSFInputPinHepler(ssf::CRenderer* pSSF, const CMediaType& mt);
+    CSSFInputPinHepler(ssf::CRenderer* const pSSF, const CMediaType& mt);
 
     [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP NewSegment(REFERENCE_TIME tStart, REFERENCE_TIME tStop, double dRate);
     [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP Receive(IMediaSample* pSample);
@@ -106,7 +107,7 @@ private:
 class CVobsubInputPinHepler : public CSubtitleInputPinHelperImpl
 {
 public:
-    CVobsubInputPinHepler(CVobSubStream* pVSS, const CMediaType& mt);
+    CVobsubInputPinHepler(CVobSubStream* const pVSS, const CMediaType& mt);
 
     [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP NewSegment(REFERENCE_TIME tStart, REFERENCE_TIME tStop, double dRate);
     [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP Receive(IMediaSample* pSample);
@@ -122,7 +123,7 @@ private:
 class CHdmvInputPinHepler : public CSubtitleInputPinHelperImpl
 {
 public:
-    CHdmvInputPinHepler(CRenderedHdmvSubtitle* pHdmvSubtitle, const CMediaType& mt);
+    CHdmvInputPinHepler(CRenderedHdmvSubtitle* const pHdmvSubtitle, const CMediaType& mt);
 
     [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP NewSegment(REFERENCE_TIME tStart, REFERENCE_TIME tStop, double dRate);
     [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP Receive(IMediaSample* pSample);
@@ -137,12 +138,12 @@ private:
 // CTextSubtitleInputPinHepler
 //
 
-CTextSubtitleInputPinHepler::CTextSubtitleInputPinHepler(CRenderedTextSubtitle* pRTS, const CMediaType& mt)
+CTextSubtitleInputPinHepler::CTextSubtitleInputPinHepler(CRenderedTextSubtitle* const pRTS, const CMediaType& mt)
     : CSubtitleInputPinHelperImpl(pRTS), m_pRTS(pRTS), m_mt(mt)
 {
 }
 
-[[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP CTextSubtitleInputPinHepler::NewSegment(const REFERENCE_TIME tStart, const REFERENCE_TIME tStop, const double dRate)
+[[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP CTextSubtitleInputPinHepler::NewSegment(REFERENCE_TIME tStart, REFERENCE_TIME tStop, double dRate)
 {
     if (m_mt.subtype != MEDIASUBTYPE_WEBVTT)
     {
@@ -156,7 +157,7 @@ CTextSubtitleInputPinHepler::CTextSubtitleInputPinHepler(CRenderedTextSubtitle* 
 }
 
 // The five-byte signature leaves tags, times and UTF-16 strings unaligned.
-static void ReadGabSample(CRenderedTextSubtitle& subtitles, BYTE* pData, const int len, const bool gab1)
+static void ReadGabSample(CRenderedTextSubtitle& subtitles, BYTE* const pData, const int len, const bool gab1)
 {
     auto readUnicode = [](const BYTE* data, const int bytes) {
         CStringW text;
@@ -165,13 +166,13 @@ static void ReadGabSample(CRenderedTextSubtitle& subtitles, BYTE* pData, const i
         return text;
     };
 
-    const std::size_t sizeBytes = gab1 ? sizeof(WORD) : sizeof(DWORD);
-    BYTE* ptr = pData + sizeof(__GAB1__);
-    const BYTE* end = pData + len;
+    const std::size_t sizeBytes{ gab1 ? sizeof(WORD) : sizeof(DWORD) };
+    BYTE* ptr{ pData + sizeof(__GAB1__) };
+    const BYTE* const end{ pData + len };
     while (static_cast<std::size_t>(end - ptr) >= (sizeof(WORD) + sizeBytes))
     {
-        WORD tag = 0;
-        DWORD size = 0;
+        WORD tag{ 0U };
+        DWORD size{ 0U };
         std::memcpy(&tag, ptr, sizeof(tag));
         ptr += sizeof(tag);
         std::memcpy(&size, ptr, sizeBytes);
@@ -180,7 +181,7 @@ static void ReadGabSample(CRenderedTextSubtitle& subtitles, BYTE* pData, const i
         {
             break;
         }
-        const int bytes = static_cast<int>(size);
+        const int bytes{ static_cast<int>(size) };
 
         if ((tag == __GAB1_LANGUAGE_UNICODE__) && ((size % sizeof(WCHAR)) == 0))
         {
@@ -197,9 +198,9 @@ static void ReadGabSample(CRenderedTextSubtitle& subtitles, BYTE* pData, const i
         }
         else if (gab1 && ((tag == __GAB1_ENTRY__) || (tag == __GAB1_ENTRY_UNICODE__)) && (size >= 8))
         {
-            int times[2];
-            std::memcpy(times, ptr, sizeof(times));
-            const int textBytes = bytes - static_cast<int>(sizeof(times));
+            std::array<int, 2U> times{};
+            std::memcpy(times.data(), ptr, sizeof(times));
+            const int textBytes{ bytes - static_cast<int>(sizeof(times)) };
             if (tag == __GAB1_ENTRY__)
             {
                 const CStringA text(reinterpret_cast<LPCSTR>(ptr) + sizeof(times), textBytes);
@@ -217,19 +218,19 @@ static void ReadGabSample(CRenderedTextSubtitle& subtitles, BYTE* pData, const i
 [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP CTextSubtitleInputPinHepler::Receive(IMediaSample* pSample)
 {
     BYTE* pData{ nullptr };
-    HRESULT hr{ pSample->GetPointer(&pData) };
+    const HRESULT hr{ pSample->GetPointer(&pData) };
     if (FAILED(hr) || (pData == nullptr))
     {
         return hr;
     }
 
-    int len{ pSample->GetActualDataLength() };
+    const int len{ pSample->GetActualDataLength() };
 
     // GAB carries its own entry times or a complete subtitle file.
     if ((m_mt.majortype == MEDIATYPE_Text) && (len >= static_cast<int>(sizeof(__GAB1__))))
     {
-        const bool gab1 = !std::memcmp(pData, __GAB1__, sizeof(__GAB1__));
-        const bool gab2 = !std::memcmp(pData, __GAB2__, sizeof(__GAB2__));
+        const bool gab1{ !std::memcmp(pData, __GAB1__, sizeof(__GAB1__)) };
+        const bool gab2{ !std::memcmp(pData, __GAB2__, sizeof(__GAB2__)) };
         if (gab1 || gab2)
         {
             ReadGabSample(*m_pRTS, pData, len, gab1);
@@ -268,7 +269,7 @@ static void ReadGabSample(CRenderedTextSubtitle& subtitles, BYTE* pData, const i
     {
         if ((m_mt.subtype == MEDIASUBTYPE_UTF8) || (m_mt.subtype == MEDIASUBTYPE_WEBVTT))
         {
-            CStringW str{ UTF8To16(CStringA(reinterpret_cast<LPCSTR>(pData), len)).Trim() };
+            const CStringW str{ UTF8To16(CStringA(reinterpret_cast<LPCSTR>(pData), len)).Trim() };
             if (!str.IsEmpty())
             {
                 m_pRTS->Add(str, true, tStart, tStop);
@@ -280,12 +281,12 @@ static void ReadGabSample(CRenderedTextSubtitle& subtitles, BYTE* pData, const i
         }
         else if ((m_mt.subtype == MEDIASUBTYPE_SSA) || (m_mt.subtype == MEDIASUBTYPE_ASS) || (m_mt.subtype == MEDIASUBTYPE_ASS2))
         {
-            CStringW str{ UTF8To16(CStringA(reinterpret_cast<LPCSTR>(pData), len)).Trim() };
+            const CStringW str{ UTF8To16(CStringA(reinterpret_cast<LPCSTR>(pData), len)).Trim() };
             if (!str.IsEmpty())
             {
                 STSEntry stse;
 
-                int fields{ m_mt.subtype == MEDIASUBTYPE_ASS2 ? 10 : 9 };
+                const int fields{ m_mt.subtype == MEDIASUBTYPE_ASS2 ? 10 : 9 };
 
                 CAtlList<CStringW> sl;
                 ExplodeNoTrim(str, sl, ',', fields);
@@ -333,15 +334,15 @@ static void ReadGabSample(CRenderedTextSubtitle& subtitles, BYTE* pData, const i
 // CSSFInputPinHepler
 //
 
-CSSFInputPinHepler::CSSFInputPinHepler(ssf::CRenderer* pSSF, const CMediaType& mt)
+CSSFInputPinHepler::CSSFInputPinHepler(ssf::CRenderer* const pSSF, const CMediaType& mt)
     : CSubtitleInputPinHelperImpl(pSSF), m_pSSF(pSSF), m_mt(mt)
 {
 }
 
-[[nodiscard]] HRESULT CSSFInputPinHepler::NewSegment(const REFERENCE_TIME tStart, const REFERENCE_TIME tStop, const double dRate)
+[[nodiscard]] HRESULT CSSFInputPinHepler::NewSegment(REFERENCE_TIME tStart, REFERENCE_TIME tStop, double dRate)
 {
     // LAME, implement RemoveSubtitles
-    DWORD dwOffset{ (reinterpret_cast<SUBTITLEINFO*>(m_mt.pbFormat))->dwOffset };
+    const DWORD dwOffset{ (reinterpret_cast<SUBTITLEINFO*>(m_mt.pbFormat))->dwOffset };
     ssf::MemoryInputStream stream(m_mt.pbFormat + dwOffset, m_mt.cbFormat - dwOffset, false, false);
     static_cast<void>(m_pSSF->Open(stream, _T("")));
     // pSSF->RemoveSubtitles();
@@ -356,19 +357,19 @@ CSSFInputPinHepler::CSSFInputPinHepler(ssf::CRenderer* pSSF, const CMediaType& m
     tStop += m_tStart;
 
     BYTE* pData{ nullptr };
-    HRESULT hr{ pSample->GetPointer(&pData) };
+    const HRESULT hr{ pSample->GetPointer(&pData) };
     if (FAILED(hr) || (pData == nullptr))
     {
         return hr;
     }
 
-    int len{ pSample->GetActualDataLength() };
+    const int len{ pSample->GetActualDataLength() };
 
     if (m_mt.majortype == MEDIATYPE_Subtitle)
     {
         if (m_mt.subtype == MEDIASUBTYPE_SSF)
         {
-            CStringW str{ UTF8To16(CStringA(reinterpret_cast<LPCSTR>(pData), len)).Trim() };
+            const CStringW str{ UTF8To16(CStringA(reinterpret_cast<LPCSTR>(pData), len)).Trim() };
             if (!str.IsEmpty())
             {
                 m_pSSF->Append(tStart, tStop, str);
@@ -386,12 +387,12 @@ CSSFInputPinHepler::CSSFInputPinHepler(ssf::CRenderer* pSSF, const CMediaType& m
 // CVobsubInputPinHepler
 //
 
-CVobsubInputPinHepler::CVobsubInputPinHepler(CVobSubStream* pVSS, const CMediaType& mt)
+CVobsubInputPinHepler::CVobsubInputPinHepler(CVobSubStream* const pVSS, const CMediaType& mt)
     : CSubtitleInputPinHelperImpl(pVSS), m_pVSS(pVSS), m_mt(mt)
 {
 }
 
-[[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP CVobsubInputPinHepler::NewSegment(const REFERENCE_TIME tStart, const REFERENCE_TIME tStop, const double dRate)
+[[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP CVobsubInputPinHepler::NewSegment(REFERENCE_TIME tStart, REFERENCE_TIME tStop, double dRate)
 {
     m_pVSS->RemoveAll();
     return __super::NewSegment(tStart, tStop, dRate);
@@ -405,13 +406,13 @@ CVobsubInputPinHepler::CVobsubInputPinHepler(CVobSubStream* pVSS, const CMediaTy
     tStop += m_tStart;
 
     BYTE* pData{ nullptr };
-    HRESULT hr{ pSample->GetPointer(&pData) };
+    const HRESULT hr{ pSample->GetPointer(&pData) };
     if (FAILED(hr) || (pData == nullptr))
     {
         return hr;
     }
 
-    int len{ pSample->GetActualDataLength() };
+    const int len{ pSample->GetActualDataLength() };
 
     if (m_mt.majortype == MEDIATYPE_Subtitle)
     {
@@ -427,12 +428,12 @@ CVobsubInputPinHepler::CVobsubInputPinHepler(CVobSubStream* pVSS, const CMediaTy
 // CHdmvInputPinHepler
 //
 
-CHdmvInputPinHepler::CHdmvInputPinHepler(CRenderedHdmvSubtitle* pHdmvSubtitle, [[maybe_unused]] const CMediaType& mt)
+CHdmvInputPinHepler::CHdmvInputPinHepler(CRenderedHdmvSubtitle* const pHdmvSubtitle, [[maybe_unused]] const CMediaType& mt)
     : CSubtitleInputPinHelperImpl(pHdmvSubtitle), m_pHdmvSubtitle(pHdmvSubtitle)
 {
 }
 
-[[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP CHdmvInputPinHepler::NewSegment(const REFERENCE_TIME tStart, const REFERENCE_TIME tStop, const double dRate)
+[[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP CHdmvInputPinHepler::NewSegment(REFERENCE_TIME tStart, REFERENCE_TIME tStop, double dRate)
 {
     return m_pHdmvSubtitle->NewSegment(tStart, tStop, dRate);
 }
@@ -448,7 +449,7 @@ CHdmvInputPinHepler::CHdmvInputPinHepler(CRenderedHdmvSubtitle* pHdmvSubtitle, [
     return S_OK;
 }
 
-CSubtitleInputPin::CSubtitleInputPin(CBaseFilter* pFilter, CCritSec* pLock, CCritSec* pSubLock, HRESULT* phr)
+CSubtitleInputPin::CSubtitleInputPin(CBaseFilter* const pFilter, CCritSec* const pLock, CCritSec* const pSubLock, HRESULT* const phr)
     : CBaseInputPin(NAME("CSubtitleInputPin"), pFilter, pLock, phr, L"Input"), m_pSubLock(pSubLock), m_helper(nullptr)
 {
     m_bCanReconnectWhenActive = TRUE;
@@ -486,14 +487,14 @@ CSubtitleInputPin::CSubtitleInputPin(CBaseFilter* pFilter, CCritSec* pLock, CCri
     if (mt.majortype == MEDIATYPE_Text)
     {
         XY_LOG_INFO("Create CTextSubtitleInputPinHepler");
-        CRenderedTextSubtitle* pRTS{ DEBUG_NEW CRenderedTextSubtitle(m_pSubLock) };
+        CRenderedTextSubtitle* const pRTS{ DEBUG_NEW CRenderedTextSubtitle(m_pSubLock) };
         pRTS->m_name = CString(GetPinName(pReceivePin)) + _T(" (embeded)");
         pRTS->m_dstScreenSize = CSize(384, 288);
         ret = DEBUG_NEW CTextSubtitleInputPinHepler{ pRTS, m_mt };
     }
     else if (mt.majortype == MEDIATYPE_Subtitle)
     {
-        SUBTITLEINFO* psi{ reinterpret_cast<SUBTITLEINFO*>(mt.pbFormat) };
+        SUBTITLEINFO* const psi{ reinterpret_cast<SUBTITLEINFO*>(mt.pbFormat) };
         DWORD dwOffset{ 0U };
         CString name;
         LCID lcid{ 0 };
@@ -533,7 +534,7 @@ CSubtitleInputPin::CSubtitleInputPin(CBaseFilter* pFilter, CCritSec* pLock, CCri
             || (mt.subtype == MEDIASUBTYPE_WEBVTT) || (mt.subtype == MEDIASUBTYPE_SSA) || (mt.subtype == MEDIASUBTYPE_ASS) || (mt.subtype == MEDIASUBTYPE_ASS2))
         {
             XY_LOG_INFO("Create CTextSubtitleInputPinHepler");
-            CRenderedTextSubtitle* pRTS{ DEBUG_NEW CRenderedTextSubtitle(m_pSubLock) };
+            CRenderedTextSubtitle* const pRTS{ DEBUG_NEW CRenderedTextSubtitle(m_pSubLock) };
             pRTS->m_name = name;
             pRTS->m_lcid = lcid;
             pRTS->m_dstScreenSize = CSize(384, 288);
@@ -545,7 +546,7 @@ CSubtitleInputPin::CSubtitleInputPin(CBaseFilter* pFilter, CCritSec* pLock, CCri
 
             if ((dwOffset > 0) && (mt.cbFormat - dwOffset > 0))
             {
-                CMediaType mt1{ mt };
+                const CMediaType mt1{ mt };
                 if ((mt1.pbFormat[dwOffset + 0] != 0xef) && (mt1.pbFormat[dwOffset + 1] != 0xbb) && (mt1.pbFormat[dwOffset + 2] != 0xfb))
                 {
                     dwOffset -= 3;
@@ -561,7 +562,7 @@ CSubtitleInputPin::CSubtitleInputPin(CBaseFilter* pFilter, CCritSec* pLock, CCri
         else if (mt.subtype == MEDIASUBTYPE_SSF)
         {
             XY_LOG_INFO("Create CSSFInputPinHepler");
-            ssf::CRenderer* pSSF{ DEBUG_NEW ssf::CRenderer(m_pSubLock) };
+            ssf::CRenderer* const pSSF{ DEBUG_NEW ssf::CRenderer(m_pSubLock) };
             ssf::MemoryInputStream stream(mt.pbFormat + dwOffset, mt.cbFormat - dwOffset, false, false);
             static_cast<void>(pSSF->Open(stream, name));
             ret = DEBUG_NEW CSSFInputPinHepler{ pSSF, m_mt };
@@ -573,14 +574,14 @@ CSubtitleInputPin::CSubtitleInputPin(CBaseFilter* pFilter, CCritSec* pLock, CCri
             {
                 return nullptr;
             }
-            CVobSubStream* pVSS{ DEBUG_NEW CVobSubStream(m_pSubLock) };
+            CVobSubStream* const pVSS{ DEBUG_NEW CVobSubStream(m_pSubLock) };
             pVSS->Open(name, mt.pbFormat ? mt.pbFormat + dwOffset : nullptr, mt.cbFormat - dwOffset);
             ret = DEBUG_NEW CVobsubInputPinHepler{ pVSS, m_mt };
         }
         else if (IsHdmvSub(&mt))
         {
             XY_LOG_INFO("Create CHdmvInputPinHepler");
-            CRenderedHdmvSubtitle* hdmv_sub{ DEBUG_NEW CRenderedHdmvSubtitle(m_pSubLock,
+            CRenderedHdmvSubtitle* const hdmv_sub{ DEBUG_NEW CRenderedHdmvSubtitle(m_pSubLock,
                                                                              (mt.subtype == MEDIASUBTYPE_DVB_SUBTITLES) ? ST_DVB : ST_HDMV, name, lcid) };
             ret = DEBUG_NEW CHdmvInputPinHepler{ hdmv_sub, m_mt };
         }
@@ -620,7 +621,7 @@ CSubtitleInputPin::CSubtitleInputPin(CBaseFilter* pFilter, CCritSec* pLock, CCri
     return __super::ReceiveConnection(pConnector, pmt);
 }
 
-[[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP CSubtitleInputPin::NewSegment(const REFERENCE_TIME tStart, const REFERENCE_TIME tStop, const double dRate)
+[[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP CSubtitleInputPin::NewSegment(REFERENCE_TIME tStart, REFERENCE_TIME tStop, double dRate)
 {
     TRACE_SAMPLE_TIMING(XY_LOG_VAR_2_STR(tStart) << XY_LOG_VAR_2_STR(tStop) << XY_LOG_VAR_2_STR(dRate));
     CAutoLock cAutoLock{ m_pSubLock };
@@ -683,7 +684,7 @@ IMpeg2DemultiplexerTesting : public IUnknown
 
 [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP CSubtitleInputPin::EndOfStream()
 {
-    HRESULT hr{ __super::EndOfStream() };
+    const HRESULT hr{ __super::EndOfStream() };
 
     if (SUCCEEDED(hr))
     {
@@ -701,7 +702,7 @@ IMpeg2DemultiplexerTesting : public IUnknown
     return hr;
 }
 
-[[nodiscard]] bool CSubtitleInputPin::IsHdmvSub(const CMediaType* pmt)
+[[nodiscard]] bool CSubtitleInputPin::IsHdmvSub(const CMediaType* const pmt)
 
 {
     return (pmt->majortype == MEDIATYPE_Subtitle) && ((pmt->subtype == MEDIASUBTYPE_HDMVSUB) ||                                            // Blu ray presentation graphics

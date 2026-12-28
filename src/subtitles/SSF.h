@@ -36,13 +36,13 @@ namespace ssf
         CAutoPtr<Renderer> m_renderer;
 
     public:
-        explicit CRenderer(CCritSec* pLock);
+        explicit CRenderer(CCritSec* const pLock);
         virtual ~CRenderer();
 
         [[nodiscard]] bool Open(CString fn, CString name = _T(""));
         [[nodiscard]] bool Open(InputStream& s, CString name);
 
-        void Append(REFERENCE_TIME rtStart, REFERENCE_TIME rtStop, LPCWSTR str);
+        void Append(const REFERENCE_TIME rtStart, const REFERENCE_TIME rtStop, LPCWSTR str);
 
         [[nodiscard]] DECLARE_IUNKNOWN
             DECLSPEC_NOTHROW STDMETHODIMP

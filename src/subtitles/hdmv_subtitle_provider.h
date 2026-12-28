@@ -8,7 +8,7 @@
 class HdmvSubtitleProviderImpl
 {
 public:
-    explicit HdmvSubtitleProviderImpl(CBaseSub* pSub, const bool cleanOld = true);
+    explicit HdmvSubtitleProviderImpl(CBaseSub* const pSub, const bool cleanOld = true);
     ~HdmvSubtitleProviderImpl(void);
 
     [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP Connect(IXyOptions* consumer);
@@ -17,7 +17,7 @@ public:
 
 private:
     HRESULT ResetAllocator();
-    [[nodiscard]] HRESULT Render(REFERENCE_TIME now, POSITION pos);
+    [[nodiscard]] HRESULT Render(const REFERENCE_TIME now, POSITION pos);
 
 private:
     CBaseSub* m_pSub;
@@ -38,7 +38,7 @@ HdmvSubtitleProvider : public CUnknown,
                        public ISubStream
 {
 public:
-    HdmvSubtitleProvider(CCritSec* pLock, SUBTITLE_TYPE nType, const CString& name, LCID lcid);
+    HdmvSubtitleProvider(CCritSec* const pLock, const SUBTITLE_TYPE nType, const CString& name, const LCID lcid);
     ~HdmvSubtitleProvider(void);
 
     [[nodiscard]] DECLARE_IUNKNOWN
@@ -62,7 +62,7 @@ public:
 
     // fix me: add to an interface
     [[nodiscard]] HRESULT ParseSample(IMediaSample* pSample);
-    [[nodiscard]] HRESULT NewSegment(REFERENCE_TIME tStart, REFERENCE_TIME tStop, double dRate);
+    [[nodiscard]] HRESULT NewSegment(const REFERENCE_TIME tStart, const REFERENCE_TIME tStop, const double dRate);
     [[nodiscard]] HRESULT EndOfStream(void);
 
     [[nodiscard]] HRESULT SetYuvType(CBaseSub::ColorType colorType, CBaseSub::YuvRangeType yuvRangeType);
@@ -85,7 +85,7 @@ SupFileSubtitleProvider : public CUnknown,
                           protected CAMThread
 {
 public:
-    SupFileSubtitleProvider();
+    explicit SupFileSubtitleProvider();
     virtual ~SupFileSubtitleProvider();
 
     [[nodiscard]] bool Open(CString fn, CString subName = _T(""));

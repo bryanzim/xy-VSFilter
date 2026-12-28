@@ -37,14 +37,14 @@
 // CDeCSSInputPin
 //
 
-CDeCSSInputPin::CDeCSSInputPin(TCHAR* pObjectName, CTransformFilter* pFilter, HRESULT* phr, LPWSTR pName)
+CDeCSSInputPin::CDeCSSInputPin(TCHAR* const pObjectName, CTransformFilter* const pFilter, HRESULT* const phr, const LPWSTR pName)
     : CTransformInputPin(pObjectName, pFilter, phr, pName)
 {
     m_varient = -1;
-    std::memset(m_Challenge, 0, sizeof(m_Challenge));
-    std::memset(m_KeyCheck, 0, sizeof(m_KeyCheck));
-    std::memset(m_DiscKey, 0, sizeof(m_DiscKey));
-    std::memset(m_TitleKey, 0, sizeof(m_TitleKey));
+    m_Challenge.fill(0);
+    m_KeyCheck.fill(0);
+    m_DiscKey.fill(0);
+    m_TitleKey.fill(0);
 }
 
 DECLSPEC_NOTHROW STDMETHODIMP CDeCSSInputPin::NonDelegatingQueryInterface(REFIID riid, void** ppv)
@@ -58,7 +58,7 @@ DECLSPEC_NOTHROW STDMETHODIMP CDeCSSInputPin::NonDelegatingQueryInterface(REFIID
 
 DECLSPEC_NOTHROW STDMETHODIMP CDeCSSInputPin::Receive(IMediaSample* pSample)
 {
-    long len{ pSample->GetActualDataLength() };
+    const long len{ pSample->GetActualDataLength() };
 
     BYTE* p{ nullptr };
     if (SUCCEEDED(pSample->GetPointer(&p)) && (len > 0))
@@ -67,7 +67,7 @@ DECLSPEC_NOTHROW STDMETHODIMP CDeCSSInputPin::Receive(IMediaSample* pSample)
 
         if ((m_mt.majortype == MEDIATYPE_DVD_ENCRYPTED_PACK) && (len == 2048) && (p[0x14U] & 0x30))
         {
-            CSSdescramble(p, m_TitleKey);
+            CSSdescramble(p, m_TitleKey.data());
             p[0x14U] &= ~0x30;
 
             if (CComQIPtr<IMediaSample2> pMS2{ pSample })
@@ -83,7 +83,7 @@ DECLSPEC_NOTHROW STDMETHODIMP CDeCSSInputPin::Receive(IMediaSample* pSample)
         }
     }
 
-    HRESULT hr{ Transform(pSample) };
+    const HRESULT hr{ Transform(pSample) };
 
     return hr == S_OK ? __super::Receive(pSample) : hr == S_FALSE ? S_OK
                                                                   : hr;
@@ -91,7 +91,7 @@ DECLSPEC_NOTHROW STDMETHODIMP CDeCSSInputPin::Receive(IMediaSample* pSample)
 
 void CDeCSSInputPin::StripPacket(BYTE*& p, long& len)
 {
-    GUID majortype = m_mt.majortype;
+    GUID majortype{ m_mt.majortype };
 
     if ((majortype == MEDIATYPE_MPEG2_PACK) || (majortype == MEDIATYPE_DVD_ENCRYPTED_PACK))
     {
@@ -114,7 +114,7 @@ void CDeCSSInputPin::StripPacket(BYTE*& p, long& len)
         {
             len -= 4;
             p += 4;
-            int hdrlen{ ((p[0U] << 8) | p[1U]) + 2 };
+            const int hdrlen{ ((p[0U] << 8) | p[1U]) + 2 };
             len -= hdrlen;
             p += hdrlen;
         }
@@ -124,14 +124,14 @@ void CDeCSSInputPin::StripPacket(BYTE*& p, long& len)
     {
         if ((len > 0) && (((*reinterpret_cast<DWORD*>(p) & 0xf0ffffff) == 0xe0010000) || ((*reinterpret_cast<DWORD*>(p) & 0xe0ffffff) == 0xc0010000) || ((*reinterpret_cast<DWORD*>(p) & 0xbdffffff) == 0xbd010000))) // PES
         {
-            bool ps1 = (*reinterpret_cast<DWORD*>(p) & 0xbdffffff) == 0xbd010000;
+            const bool ps1{ (*reinterpret_cast<DWORD*>(p) & 0xbdffffff) == 0xbd010000 };
 
             len -= 4;
             p += 4;
             int expected{ ((p[0U] << 8) | p[1U]) };
             len -= 2;
             p += 2;
-            BYTE* p0{ p };
+            BYTE* const p0{ p };
 
             for (int i{ 0 }; (i < 16) && (*p == 0xff); ++i, --len, ++p)
             {
@@ -208,7 +208,7 @@ void CDeCSSInputPin::StripPacket(BYTE*& p, long& len)
 
 // IKsPropertySet
 
-DECLSPEC_NOTHROW STDMETHODIMP CDeCSSInputPin::Set(REFGUID PropSet, ULONG Id, LPVOID pInstanceData, ULONG InstanceLength, LPVOID pPropertyData, ULONG DataLength)
+DECLSPEC_NOTHROW STDMETHODIMP CDeCSSInputPin::Set(REFGUID PropSet, const ULONG Id, LPVOID pInstanceData, const ULONG InstanceLength, LPVOID pPropertyData, const ULONG DataLength)
 {
     if (PropSet != AM_KSPROPSETID_CopyProt)
     {
@@ -221,20 +221,20 @@ DECLSPEC_NOTHROW STDMETHODIMP CDeCSSInputPin::Set(REFGUID PropSet, ULONG Id, LPV
         break;
     case AM_PROPERTY_DVDCOPY_CHLG_KEY: // 3. auth: receive drive nonce word, also store and encrypt the buskey made up of the two nonce words
     {
-        AM_DVDCOPY_CHLGKEY* pChlgKey = reinterpret_cast<AM_DVDCOPY_CHLGKEY*>(pPropertyData);
+        AM_DVDCOPY_CHLGKEY* const pChlgKey{ reinterpret_cast<AM_DVDCOPY_CHLGKEY*>(pPropertyData) };
         for (int i{ 0 }; i < 10; ++i)
         {
             m_Challenge[i] = pChlgKey->ChlgKey[9 - i];
         }
 
-        CSSkey2(m_varient, m_Challenge, &m_Key[5U]);
+        CSSkey2(m_varient, m_Challenge.data(), &m_Key[5U]);
 
-        CSSbuskey(m_varient, m_Key, m_KeyCheck);
+        CSSbuskey(m_varient, m_Key.data(), m_KeyCheck.data());
     }
     break;
     case AM_PROPERTY_DVDCOPY_DISC_KEY: // 5. receive the disckey
     {
-        AM_DVDCOPY_DISCKEY* pDiscKey = reinterpret_cast<AM_DVDCOPY_DISCKEY*>(pPropertyData); // pDiscKey->DiscKey holds the disckey encrypted with itself and the 408 disckeys encrypted with the playerkeys
+        AM_DVDCOPY_DISCKEY* const pDiscKey{ reinterpret_cast<AM_DVDCOPY_DISCKEY*>(pPropertyData) }; // pDiscKey->DiscKey holds the disckey encrypted with itself and the 408 disckeys encrypted with the playerkeys
 
         bool fSuccess{ false };
 
@@ -242,27 +242,27 @@ DECLSPEC_NOTHROW STDMETHODIMP CDeCSSInputPin::Set(REFGUID PropSet, ULONG Id, LPV
         {
             for (int k{ 1 }; k < 409; ++k)
             {
-                BYTE DiscKey[6U];
+                std::array<BYTE, 6U> DiscKey{};
                 for (int i{ 0 }; i < 5; ++i)
                 {
-                    DiscKey[i] = pDiscKey->DiscKey[k * 5 + i] ^ m_KeyCheck[4 - i];
+                    DiscKey[static_cast<std::size_t>(i)] = pDiscKey->DiscKey[k * 5 + i] ^ m_KeyCheck[static_cast<std::size_t>(4 - i)];
                 }
                 DiscKey[5U] = 0;
 
-                CSSdisckey(DiscKey, g_PlayerKeys[j]);
+                CSSdisckey(DiscKey.data(), g_PlayerKeys[j].data());
 
-                BYTE Hash[6U];
+                std::array<BYTE, 6U> Hash{};
                 for (int i{ 0 }; i < 5; ++i)
                 {
-                    Hash[i] = pDiscKey->DiscKey[i] ^ m_KeyCheck[4 - i];
+                    Hash[static_cast<std::size_t>(i)] = pDiscKey->DiscKey[i] ^ m_KeyCheck[static_cast<std::size_t>(4 - i)];
                 }
                 Hash[5U] = 0;
 
-                CSSdisckey(Hash, DiscKey);
+                CSSdisckey(Hash.data(), DiscKey.data());
 
-                if (!std::memcmp(Hash, DiscKey, 6))
+                if (!std::memcmp(Hash.data(), DiscKey.data(), 6))
                 {
-                    std::memcpy(m_DiscKey, DiscKey, 6);
+                    std::memcpy(m_DiscKey.data(), DiscKey.data(), 6);
                     j = g_nPlayerKeys;
                     fSuccess = true;
                     break;
@@ -278,7 +278,7 @@ DECLSPEC_NOTHROW STDMETHODIMP CDeCSSInputPin::Set(REFGUID PropSet, ULONG Id, LPV
     break;
     case AM_PROPERTY_DVDCOPY_DVD_KEY1: // 2. auth: receive our drive-encrypted nonce word and decrypt it for verification
     {
-        AM_DVDCOPY_BUSKEY* pKey1 = reinterpret_cast<AM_DVDCOPY_BUSKEY*>(pPropertyData);
+        AM_DVDCOPY_BUSKEY* const pKey1{ reinterpret_cast<AM_DVDCOPY_BUSKEY*>(pPropertyData) };
         for (int i{ 0 }; i < 5; ++i)
         {
             m_Key[i] = pKey1->BusKey[4 - i];
@@ -288,9 +288,9 @@ DECLSPEC_NOTHROW STDMETHODIMP CDeCSSInputPin::Set(REFGUID PropSet, ULONG Id, LPV
 
         for (int i{ 31 }; i >= 0; --i)
         {
-            CSSkey1(i, m_Challenge, m_KeyCheck);
+            CSSkey1(i, m_Challenge.data(), m_KeyCheck.data());
 
-            if (std::memcmp(m_KeyCheck, &m_Key[0U], 5) == 0)
+            if (std::memcmp(m_KeyCheck.data(), m_Key.data(), 5) == 0)
             {
                 m_varient = i;
             }
@@ -303,13 +303,13 @@ DECLSPEC_NOTHROW STDMETHODIMP CDeCSSInputPin::Set(REFGUID PropSet, ULONG Id, LPV
         break;
     case AM_PROPERTY_DVDCOPY_TITLE_KEY: // 6. receive the title key and decrypt it with the disc key
     {
-        AM_DVDCOPY_TITLEKEY* pTitleKey = reinterpret_cast<AM_DVDCOPY_TITLEKEY*>(pPropertyData);
+        AM_DVDCOPY_TITLEKEY* const pTitleKey{ reinterpret_cast<AM_DVDCOPY_TITLEKEY*>(pPropertyData) };
         for (int i{ 0 }; i < 5; ++i)
         {
             m_TitleKey[i] = pTitleKey->TitleKey[i] ^ m_KeyCheck[4 - i];
         }
         m_TitleKey[5U] = 0;
-        CSStitlekey(m_TitleKey, m_DiscKey);
+        CSStitlekey(m_TitleKey.data(), m_DiscKey.data());
     }
     break;
     default:
@@ -319,7 +319,7 @@ DECLSPEC_NOTHROW STDMETHODIMP CDeCSSInputPin::Set(REFGUID PropSet, ULONG Id, LPV
     return S_OK;
 }
 
-DECLSPEC_NOTHROW STDMETHODIMP CDeCSSInputPin::Get(REFGUID PropSet, ULONG Id, LPVOID pInstanceData, ULONG InstanceLength, LPVOID pPropertyData, ULONG DataLength, ULONG* pBytesReturned)
+DECLSPEC_NOTHROW STDMETHODIMP CDeCSSInputPin::Get(REFGUID PropSet, const ULONG Id, LPVOID pInstanceData, const ULONG InstanceLength, LPVOID pPropertyData, const ULONG DataLength, ULONG* pBytesReturned)
 {
     if (PropSet != AM_KSPROPSETID_CopyProt)
     {
@@ -330,7 +330,7 @@ DECLSPEC_NOTHROW STDMETHODIMP CDeCSSInputPin::Get(REFGUID PropSet, ULONG Id, LPV
     {
     case AM_PROPERTY_DVDCOPY_CHLG_KEY: // 1. auth: send our nonce word
     {
-        AM_DVDCOPY_CHLGKEY* pChlgKey = reinterpret_cast<AM_DVDCOPY_CHLGKEY*>(pPropertyData);
+        AM_DVDCOPY_CHLGKEY* const pChlgKey{ reinterpret_cast<AM_DVDCOPY_CHLGKEY*>(pPropertyData) };
         for (int i{ 0 }; i < 10; ++i)
         {
             pChlgKey->ChlgKey[i] = 9 - (m_Challenge[i] = i);
@@ -340,7 +340,7 @@ DECLSPEC_NOTHROW STDMETHODIMP CDeCSSInputPin::Get(REFGUID PropSet, ULONG Id, LPV
     break;
     case AM_PROPERTY_DVDCOPY_DEC_KEY2: // 4. auth: send back the encrypted drive nonce word to finish the authentication
     {
-        AM_DVDCOPY_BUSKEY* pKey2 = reinterpret_cast<AM_DVDCOPY_BUSKEY*>(pPropertyData);
+        AM_DVDCOPY_BUSKEY* const pKey2{ reinterpret_cast<AM_DVDCOPY_BUSKEY*>(pPropertyData) };
         for (int i{ 0 }; i < 5; ++i)
         {
             pKey2->BusKey[4 - i] = m_Key[5 + i];
@@ -349,14 +349,14 @@ DECLSPEC_NOTHROW STDMETHODIMP CDeCSSInputPin::Get(REFGUID PropSet, ULONG Id, LPV
     }
     break;
     case AM_PROPERTY_DVDCOPY_REGION: {
-        DVD_REGION* pRegion = reinterpret_cast<DVD_REGION*>(pPropertyData);
+        DVD_REGION* const pRegion{ reinterpret_cast<DVD_REGION*>(pPropertyData) };
         pRegion->RegionData = 0;
         pRegion->SystemRegion = 0;
         *pBytesReturned = sizeof(DVD_REGION);
     }
     break;
     case AM_PROPERTY_DVDCOPY_SET_COPY_STATE: {
-        AM_DVDCOPY_SET_COPY_STATE* pState = reinterpret_cast<AM_DVDCOPY_SET_COPY_STATE*>(pPropertyData);
+        AM_DVDCOPY_SET_COPY_STATE* const pState{ reinterpret_cast<AM_DVDCOPY_SET_COPY_STATE*>(pPropertyData) };
         pState->DVDCopyState = AM_DVDCOPYSTATE_AUTHENTICATION_REQUIRED;
         *pBytesReturned = sizeof(AM_DVDCOPY_SET_COPY_STATE);
     }
@@ -368,7 +368,7 @@ DECLSPEC_NOTHROW STDMETHODIMP CDeCSSInputPin::Get(REFGUID PropSet, ULONG Id, LPV
     return S_OK;
 }
 
-DECLSPEC_NOTHROW STDMETHODIMP CDeCSSInputPin::QuerySupported(REFGUID PropSet, ULONG Id, ULONG* pTypeSupport)
+DECLSPEC_NOTHROW STDMETHODIMP CDeCSSInputPin::QuerySupported(REFGUID PropSet, const ULONG Id, ULONG* pTypeSupport)
 {
     if (PropSet != AM_KSPROPSETID_CopyProt)
     {

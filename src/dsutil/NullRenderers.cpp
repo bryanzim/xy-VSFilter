@@ -27,7 +27,7 @@
 // CNullRenderer
 //
 
-CNullRenderer::CNullRenderer(REFCLSID clsid, TCHAR* pName, LPUNKNOWN pUnk, HRESULT* phr)
+CNullRenderer::CNullRenderer(REFCLSID clsid, TCHAR* const pName, const LPUNKNOWN pUnk, HRESULT* const phr)
     : CBaseRenderer(clsid, pName, pUnk, phr)
 {
 }
@@ -36,7 +36,7 @@ CNullRenderer::CNullRenderer(REFCLSID clsid, TCHAR* pName, LPUNKNOWN pUnk, HRESU
 // CNullVideoRenderer
 //
 
-CNullVideoRenderer::CNullVideoRenderer(LPUNKNOWN pUnk, HRESULT* phr)
+CNullVideoRenderer::CNullVideoRenderer(const LPUNKNOWN pUnk, HRESULT* const phr)
     : CNullRenderer(__uuidof(this), NAME("Null Video Renderer"), pUnk, phr)
 {
 }
@@ -52,7 +52,7 @@ CNullVideoRenderer::CNullVideoRenderer(LPUNKNOWN pUnk, HRESULT* phr)
 // CNullUVideoRenderer
 //
 
-CNullUVideoRenderer::CNullUVideoRenderer(LPUNKNOWN pUnk, HRESULT* phr)
+CNullUVideoRenderer::CNullUVideoRenderer(const LPUNKNOWN pUnk, HRESULT* const phr)
     : CNullRenderer(__uuidof(this), NAME("Null Video Renderer (Uncompressed)"), pUnk, phr)
 {
 }
@@ -68,7 +68,7 @@ CNullUVideoRenderer::CNullUVideoRenderer(LPUNKNOWN pUnk, HRESULT* phr)
 // CNullAudioRenderer
 //
 
-CNullAudioRenderer::CNullAudioRenderer(LPUNKNOWN pUnk, HRESULT* phr)
+CNullAudioRenderer::CNullAudioRenderer(const LPUNKNOWN pUnk, HRESULT* const phr)
     : CNullRenderer(__uuidof(this), NAME("Null Audio Renderer"), pUnk, phr)
 {
 }
@@ -84,7 +84,7 @@ CNullAudioRenderer::CNullAudioRenderer(LPUNKNOWN pUnk, HRESULT* phr)
 // CNullUAudioRenderer
 //
 
-CNullUAudioRenderer::CNullUAudioRenderer(LPUNKNOWN pUnk, HRESULT* phr)
+CNullUAudioRenderer::CNullUAudioRenderer(const LPUNKNOWN pUnk, HRESULT* const phr)
     : CNullRenderer(__uuidof(this), NAME("Null Audio Renderer (Uncompressed)"), pUnk, phr)
 {
 }
@@ -107,7 +107,7 @@ CNullUAudioRenderer::CNullUAudioRenderer(LPUNKNOWN pUnk, HRESULT* phr)
                : E_FAIL;
 }
 
-CNullTextRenderer::CNullTextRenderer(LPUNKNOWN pUnk, HRESULT* phr)
+CNullTextRenderer::CNullTextRenderer(const LPUNKNOWN pUnk, HRESULT* const phr)
     : CBaseFilter(NAME("CNullTextRenderer"), pUnk, this, __uuidof(this), phr)
 {
     m_pInput.Attach(new CTextInputPin(this, this, phr));

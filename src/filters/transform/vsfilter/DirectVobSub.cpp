@@ -25,6 +25,7 @@
 #include "moreuuids.h"
 #include "../../../subtitles/TextRendererMode.h"
 #include <numeric>
+#include <array>
 
 using namespace DirectVobSubXyOptions;
 
@@ -40,7 +41,7 @@ using namespace DirectVobSubXyOptions;
 
 //////////////////////////////////////////////////////////////////////////
 
-DirectVobSubImpl::DirectVobSubImpl(const Option* options, CCritSec* pLock)
+DirectVobSubImpl::DirectVobSubImpl(const Option* const options, CCritSec* const pLock)
     : XyOptionsImpl(options), m_propsLock(pLock)
 {
 }
@@ -52,7 +53,7 @@ DirectVobSubImpl::~DirectVobSubImpl()
 [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP DirectVobSubImpl::get_FileName(WCHAR* fn)
 {
     WCHAR* tmp{ nullptr };
-    HRESULT hr{ XyGetString(STRING_FILE_NAME, &tmp, nullptr) };
+    const HRESULT hr{ XyGetString(STRING_FILE_NAME, &tmp, nullptr) };
     if (SUCCEEDED(hr))
     {
         wcscpy_s(fn, std::wcslen(tmp) + 1, tmp);
@@ -151,7 +152,7 @@ DirectVobSubImpl::~DirectVobSubImpl()
         XY_LOG_ERROR("Failed to set option override placement. " << XY_LOG_VAR_2_STR(fOverridePlacement));
         return hr;
     }
-    CSize cs{ xperc, yperc };
+    const CSize cs{ xperc, yperc };
     hr = XySetSize(DirectVobSubXyOptions::SIZE_PLACEMENT_PERC, cs);
     if (FAILED(hr))
     {
@@ -192,19 +193,19 @@ DirectVobSubImpl::~DirectVobSubImpl()
     {
         return E_NOTIMPL;
     }
-    HRESULT hr1{ XySetBool(DirectVobSubXyOptions::BOOL_VOBSUBSETTINGS_BUFFER, fBuffer) };
+    const HRESULT hr1{ XySetBool(DirectVobSubXyOptions::BOOL_VOBSUBSETTINGS_BUFFER, fBuffer) };
     if (FAILED(hr1))
     {
         XY_LOG_ERROR("Failed to set option BOOL_VOBSUBSETTINGS_BUFFER" << XY_LOG_VAR_2_STR(fBuffer));
         return hr1;
     }
-    HRESULT hr2{ XySetBool(DirectVobSubXyOptions::BOOL_VOBSUBSETTINGS_ONLY_SHOW_FORCED_SUBS, fOnlyShowForcedSubs) };
+    const HRESULT hr2{ XySetBool(DirectVobSubXyOptions::BOOL_VOBSUBSETTINGS_ONLY_SHOW_FORCED_SUBS, fOnlyShowForcedSubs) };
     if (FAILED(hr2))
     {
         XY_LOG_ERROR("Failed to set option BOOL_VOBSUBSETTINGS_ONLY_SHOW_FORCED_SUBS" << XY_LOG_VAR_2_STR(fOnlyShowForcedSubs));
         return hr2;
     }
-    HRESULT hr3{ XySetBool(DirectVobSubXyOptions::BOOL_VOBSUBSETTINGS_POLYGONIZE, fPolygonize) };
+    const HRESULT hr3{ XySetBool(DirectVobSubXyOptions::BOOL_VOBSUBSETTINGS_POLYGONIZE, fPolygonize) };
     if (FAILED(hr3))
     {
         XY_LOG_ERROR("Failed to set option BOOL_VOBSUBSETTINGS_POLYGONIZE" << XY_LOG_VAR_2_STR(fPolygonize));
@@ -295,7 +296,7 @@ DirectVobSubImpl::~DirectVobSubImpl()
 
         if (tmp.fontSize < 0)
         {
-            HDC hdc{ ::GetDC(0) };
+            const HDC hdc{ ::GetDC(0) };
             m_defStyle.fontSize = -m_defStyle.fontSize * 72 / GetDeviceCaps(hdc, LOGPIXELSY);
             ::ReleaseDC(0, hdc);
         }
@@ -421,7 +422,7 @@ DirectVobSubImpl::~DirectVobSubImpl()
         m_SubtitleSpeedDiv = speeddiv;
     }
 
-    int gcd{ get_gcd(m_SubtitleSpeedMul, m_SubtitleSpeedDiv) };
+    const int gcd{ get_gcd(m_SubtitleSpeedMul, m_SubtitleSpeedDiv) };
     m_SubtitleSpeedNormalizedMul = m_SubtitleSpeedMul / gcd;
     m_SubtitleSpeedNormalizedDiv = m_SubtitleSpeedDiv / gcd;
 
@@ -602,26 +603,26 @@ DirectVobSubImpl::~DirectVobSubImpl()
     {
         return E_NOTIMPL;
     }
-    HRESULT hr1{ XySetInt(DirectVobSubXyOptions::INT_EXTEND_PICTURE_HORIZONTAL, horizontal) };
+    const HRESULT hr1{ XySetInt(DirectVobSubXyOptions::INT_EXTEND_PICTURE_HORIZONTAL, horizontal) };
     if (FAILED(hr1))
     {
         XY_LOG_ERROR("Failed to set option INT_EXTEND_PICTURE_HORIZONTAL" << XY_LOG_VAR_2_STR(horizontal));
         return hr1;
     }
-    HRESULT hr2{ XySetInt(DirectVobSubXyOptions::INT_EXTEND_PICTURE_VERTICAL, vertical) };
+    const HRESULT hr2{ XySetInt(DirectVobSubXyOptions::INT_EXTEND_PICTURE_VERTICAL, vertical) };
     if (FAILED(hr2))
     {
         XY_LOG_ERROR("Failed to set option INT_EXTEND_PICTURE_VERTICAL" << XY_LOG_VAR_2_STR(vertical));
         return hr2;
     }
-    HRESULT hr3{ XySetInt(DirectVobSubXyOptions::INT_EXTEND_PICTURE_RESX2, resx2) };
+    const HRESULT hr3{ XySetInt(DirectVobSubXyOptions::INT_EXTEND_PICTURE_RESX2, resx2) };
     if (FAILED(hr3))
     {
         XY_LOG_ERROR("Failed to set option INT_EXTEND_PICTURE_RESX2." << XY_LOG_VAR_2_STR(resx2));
         return hr3;
     }
-    CSize cs{ resx2minw, resx2minh };
-    HRESULT hr4{ XySetSize(DirectVobSubXyOptions::SIZE_EXTEND_PICTURE_RESX2MIN, cs) };
+    const CSize cs{ resx2minw, resx2minh };
+    const HRESULT hr4{ XySetSize(DirectVobSubXyOptions::SIZE_EXTEND_PICTURE_RESX2MIN, cs) };
     if (FAILED(hr4))
     {
         XY_LOG_ERROR("Failed to set option SIZE_EXTEND_PICTURE_RESX2MIN." << XY_LOG_VAR_2_STR(resx2minw) << XY_LOG_VAR_2_STR(resx2minh));
@@ -669,25 +670,25 @@ DirectVobSubImpl::~DirectVobSubImpl()
     {
         return E_NOTIMPL;
     }
-    HRESULT hr1{ XySetInt(DirectVobSubXyOptions::INT_LOAD_SETTINGS_LEVEL, level) };
+    const HRESULT hr1{ XySetInt(DirectVobSubXyOptions::INT_LOAD_SETTINGS_LEVEL, level) };
     if (FAILED(hr1))
     {
         XY_LOG_ERROR("Failed to set option INT_LOAD_SETTINGS_LEVEL." << XY_LOG_VAR_2_STR(level));
         return hr1;
     }
-    HRESULT hr2{ XySetBool(DirectVobSubXyOptions::BOOL_LOAD_SETTINGS_EXTENAL, fExternalLoad) };
+    const HRESULT hr2{ XySetBool(DirectVobSubXyOptions::BOOL_LOAD_SETTINGS_EXTENAL, fExternalLoad) };
     if (FAILED(hr2))
     {
         XY_LOG_ERROR("Failed to set option BOOL_LOAD_SETTINGS_EXTENAL." << XY_LOG_VAR_2_STR(fExternalLoad));
         return hr2;
     }
-    HRESULT hr3{ XySetBool(DirectVobSubXyOptions::BOOL_LOAD_SETTINGS_WEB, fWebLoad) };
+    const HRESULT hr3{ XySetBool(DirectVobSubXyOptions::BOOL_LOAD_SETTINGS_WEB, fWebLoad) };
     if (FAILED(hr3))
     {
         XY_LOG_ERROR("Failed to set option BOOL_LOAD_SETTINGS_WEB." << XY_LOG_VAR_2_STR(fWebLoad));
         return hr3;
     }
-    HRESULT hr4{ XySetBool(DirectVobSubXyOptions::BOOL_LOAD_SETTINGS_EMBEDDED, fEmbeddedLoad) };
+    const HRESULT hr4{ XySetBool(DirectVobSubXyOptions::BOOL_LOAD_SETTINGS_EMBEDDED, fEmbeddedLoad) };
     if (FAILED(hr4))
     {
         XY_LOG_ERROR("Failed to set option BOOL_LOAD_SETTINGS_EMBEDDED." << XY_LOG_VAR_2_STR(fEmbeddedLoad));
@@ -818,19 +819,20 @@ DirectVobSubImpl::~DirectVobSubImpl()
     return result;
 }
 
-void DirectVobSubImpl::LoadKnownSourceFilters(CAtlArray<CStringW>* filter_guid,
-                                              CAtlArray<CStringW>* filter_name)
+void DirectVobSubImpl::LoadKnownSourceFilters(CAtlArray<CStringW>* const filter_guid,
+                                              CAtlArray<CStringW>* const filter_name)
 {
     // fixme: CString VS CStringW
     AFX_MANAGE_STATE(AfxGetStaticModuleState());
-    int number = theApp.GetProfileInt(ResStr(IDS_R_KNOWN_SOURCE_FILTER),
-                                      ResStr(IDS_RK_TOTAL_NUMBER), -248336);
+    int number{ static_cast<int>(theApp.GetProfileInt(ResStr(IDS_R_KNOWN_SOURCE_FILTER),
+                                      ResStr(IDS_RK_TOTAL_NUMBER), -248336)) };
     if (number == -248336)
     {
-        struct
+        struct KnownSourceFilter
         {
             CStringW guid, friendly_name;
-        } DefaultKnownSourceFilters[] = {
+        };
+        std::array<KnownSourceFilter, 23U> DefaultKnownSourceFilters{{
             { L"{f07e245f-5a1f-4d1e-8bff-dc31d84a55ab}",                  L"Ogg Splitter" },
             { L"{1b544c20-fd0b-11ce-8c63-00aa0044b51e}",           L"Avi Stream Splitter" },
             { L"{34293064-02F2-41D5-9D75-CC5967ACA1AB}",                L"Matroska Demux" },
@@ -854,9 +856,9 @@ void DirectVobSubImpl::LoadKnownSourceFilters(CAtlArray<CStringW>* filter_guid,
             { L"{529A00DB-0C43-4f5b-8EF2-05004CBE0C6F}",                   L"AV Splitter" },
             { L"{D8980E15-E1F6-4916-A10F-D7EB4E9E10B8}",                     L"AV Source" },
             { L"{A2E7EDBB-DCDD-4C32-A2A9-0CFBBE6154B4}", L"PotPlayer Built-in MKV Source" },
-        };
+        }};
 
-        number = countof(DefaultKnownSourceFilters);
+        number = static_cast<int>(DefaultKnownSourceFilters.size());
         if (filter_guid)
         {
             filter_guid->SetCount(number);
@@ -908,7 +910,7 @@ void DirectVobSubImpl::SaveKnownSourceFilters(const CAtlArray<CStringW>& filter_
                                               const CAtlArray<CStringW>& filter_name)
 {
     // fixme: CString VS CStringW
-    int number{ static_cast<int>(filter_guid.GetCount()) };
+    const int number{ static_cast<int>(filter_guid.GetCount()) };
     CString tmp;
     theApp.WriteProfileInt(ResStr(IDS_R_KNOWN_SOURCE_FILTER), ResStr(IDS_RK_TOTAL_NUMBER), number);
     for (int i{ 0 }; i < number; ++i)
@@ -924,18 +926,18 @@ bool DirectVobSubImpl::IsPotPlayerProcess()
 {
     // theApp.m_AppName comes from STARTUPINFO::lpTitle, which is the shortcut name when the player
     // is started from a shortcut, so use the executable path instead.
-    WCHAR path[MAX_PATH];
-    const DWORD len{ GetModuleFileNameW(nullptr, path, MAX_PATH) };
+    std::array<WCHAR, MAX_PATH> path{};
+    const DWORD len{ GetModuleFileNameW(nullptr, path.data(), MAX_PATH) };
     if ((len == 0) || (len == MAX_PATH))
     {
         return false;
     }
-    const WCHAR* name{ std::wcsrchr(path, L'\\') };
-    name = name ? name + 1 : path;
+    const WCHAR* name{ std::wcsrchr(path.data(), L'\\') };
+    name = name ? name + 1 : path.data();
     return _wcsnicmp(name, L"PotPlayer", 9) == 0;
 }
 
-bool DirectVobSubImpl::IsSubtitleOutputPin(IPin* pPin)
+bool DirectVobSubImpl::IsSubtitleOutputPin(IPin* const pPin)
 {
     PIN_DIRECTION dir;
     if (FAILED(pPin->QueryDirection(&dir)) || (dir != PINDIR_OUTPUT))
@@ -955,7 +957,7 @@ bool DirectVobSubImpl::IsSubtitleOutputPin(IPin* pPin)
     return is_subtitle;
 }
 
-bool DirectVobSubImpl::HasSubtitleOutputPin(IFilterGraph* pGraph)
+bool DirectVobSubImpl::HasSubtitleOutputPin(IFilterGraph* const pGraph)
 {
     BeginEnumFilters(pGraph, pEF, pBF)
     {
@@ -985,7 +987,7 @@ bool DirectVobSubImpl::IsEmbeddedLoadEnabled()
 
 // XyOptionsImpl
 
-[[nodiscard]] HRESULT DirectVobSubImpl::DoGetField(const unsigned field, void* value)
+[[nodiscard]] HRESULT DirectVobSubImpl::DoGetField(unsigned field, void* value)
 {
     CAutoLock cAutoLock{ m_propsLock };
     switch (field)
@@ -994,7 +996,7 @@ bool DirectVobSubImpl::IsEmbeddedLoadEnabled()
         *reinterpret_cast<bool*>(value) = m_xy_bool_opt[BOOL_SUBTITLE_RELOADER_DISABLED] || (m_nReloaderDisableCount > 0);
         break;
     case SIZE_LAYOUT_WITH: {
-        SIZE* size_value{ reinterpret_cast<SIZE*>(value) };
+        SIZE* const size_value{ reinterpret_cast<SIZE*>(value) };
         switch (m_xy_int_opt[INT_LAYOUT_SIZE_OPT])
         {
         case LAYOUT_SIZE_OPT_ORIGINAL_VIDEO_SIZE:
@@ -1023,7 +1025,7 @@ bool DirectVobSubImpl::IsEmbeddedLoadEnabled()
     return S_OK;
 }
 
-[[nodiscard]] HRESULT DirectVobSubImpl::DoSetField(const unsigned field, void const* value)
+[[nodiscard]] HRESULT DirectVobSubImpl::DoSetField(unsigned field, const void* value)
 {
     switch (field)
     {
@@ -1052,7 +1054,7 @@ bool DirectVobSubImpl::IsEmbeddedLoadEnabled()
         CAutoLock cAutoLock{ m_propsLock };
         CStringW tmp{ *reinterpret_cast<const CStringW*>(value) };
         tmp = tmp.Left(tmp.ReverseFind(L'.') + 1);
-        CStringW file_name{ m_xy_str_opt[STRING_FILE_NAME].Left(m_xy_str_opt[STRING_FILE_NAME].ReverseFind(L'.') + 1) };
+        const CStringW file_name{ m_xy_str_opt[STRING_FILE_NAME].Left(m_xy_str_opt[STRING_FILE_NAME].ReverseFind(L'.') + 1) };
         if (!file_name.CompareNoCase(tmp))
         {
             return S_FALSE;
@@ -1094,7 +1096,7 @@ bool DirectVobSubImpl::IsEmbeddedLoadEnabled()
         {
             *value = DEBUG_NEW ColorSpaceOpt[*size];
             ASSERT(*value);
-            std::memcpy(*value, m_outputColorSpace, GetOutputColorSpaceNumber() * sizeof(m_outputColorSpace[0U]));
+            std::memcpy(*value, m_outputColorSpace.data(), GetOutputColorSpaceNumber() * sizeof(m_outputColorSpace[0U]));
         }
         return S_OK;
     case BIN_INPUT_COLOR_FORMAT:
@@ -1106,7 +1108,7 @@ bool DirectVobSubImpl::IsEmbeddedLoadEnabled()
         {
             *value = DEBUG_NEW ColorSpaceOpt[*size];
             ASSERT(*value);
-            std::memcpy(*value, m_inputColorSpace, GetInputColorSpaceNumber() * sizeof(m_inputColorSpace[0U]));
+            std::memcpy(*value, m_inputColorSpace.data(), GetInputColorSpaceNumber() * sizeof(m_inputColorSpace[0U]));
         }
         return S_OK;
     }
@@ -1141,7 +1143,7 @@ bool DirectVobSubImpl::IsEmbeddedLoadEnabled()
             return E_INVALIDARG;
         }
         {
-            TextSettings* tmp{ reinterpret_cast<TextSettings*>(value) };
+            TextSettings* const tmp{ reinterpret_cast<TextSettings*>(value) };
             return get_TextSettings(tmp->lf, tmp->lflen, &tmp->color, &tmp->shadow, &tmp->outline, &tmp->advanced_renderer);
         }
     case BIN2_SUBTITLE_TIMING:
@@ -1150,7 +1152,7 @@ bool DirectVobSubImpl::IsEmbeddedLoadEnabled()
             return E_INVALIDARG;
         }
         {
-            SubtitleTiming* tmp{ reinterpret_cast<SubtitleTiming*>(value) };
+            SubtitleTiming* const tmp{ reinterpret_cast<SubtitleTiming*>(value) };
             return get_SubtitleTiming(&tmp->delay, &tmp->speedmul, &tmp->speeddiv);
         }
     case BIN2_ZOOM_RECT:
@@ -1159,7 +1161,7 @@ bool DirectVobSubImpl::IsEmbeddedLoadEnabled()
             return E_INVALIDARG;
         }
         {
-            NORMALIZEDRECT* tmp{ reinterpret_cast<NORMALIZEDRECT*>(value) };
+            NORMALIZEDRECT* const tmp{ reinterpret_cast<NORMALIZEDRECT*>(value) };
             return get_ZoomRect(tmp);
         }
     case BIN2_CUR_STYLES:
@@ -1183,9 +1185,9 @@ bool DirectVobSubImpl::IsEmbeddedLoadEnabled()
         {
             return E_INVALIDARG;
         }
-        if (value && std::memcmp(m_outputColorSpace, value, size * sizeof(m_outputColorSpace[0U])))
+        if (value && std::memcmp(m_outputColorSpace.data(), value, size * sizeof(m_outputColorSpace[0U])))
         {
-            std::memcpy(m_outputColorSpace, value, size * sizeof(m_outputColorSpace[0U]));
+            std::memcpy(m_outputColorSpace.data(), value, size * sizeof(m_outputColorSpace[0U]));
             return S_OK;
         }
         return S_FALSE;
@@ -1194,9 +1196,9 @@ bool DirectVobSubImpl::IsEmbeddedLoadEnabled()
         {
             return S_FALSE;
         }
-        if (value && std::memcmp(m_inputColorSpace, value, size * sizeof(m_inputColorSpace[0U])))
+        if (value && std::memcmp(m_inputColorSpace.data(), value, size * sizeof(m_inputColorSpace[0U])))
         {
-            std::memcpy(m_inputColorSpace, value, size * sizeof(m_inputColorSpace[0U]));
+            std::memcpy(m_inputColorSpace.data(), value, size * sizeof(m_inputColorSpace[0U]));
             return S_OK;
         }
         return S_FALSE;
@@ -1206,7 +1208,7 @@ bool DirectVobSubImpl::IsEmbeddedLoadEnabled()
             return E_INVALIDARG;
         }
         {
-            TextSettings* tmp{ reinterpret_cast<TextSettings*>(value) };
+            TextSettings* const tmp{ reinterpret_cast<TextSettings*>(value) };
             return put_TextSettings(tmp->lf, tmp->lflen, tmp->color, tmp->shadow, tmp->outline, tmp->advanced_renderer);
         }
     case BIN2_SUBTITLE_TIMING:
@@ -1215,7 +1217,7 @@ bool DirectVobSubImpl::IsEmbeddedLoadEnabled()
             return E_INVALIDARG;
         }
         {
-            SubtitleTiming* tmp{ reinterpret_cast<SubtitleTiming*>(value) };
+            SubtitleTiming* const tmp{ reinterpret_cast<SubtitleTiming*>(value) };
             return put_SubtitleTiming(tmp->delay, tmp->speedmul, tmp->speeddiv);
         }
     case BIN2_ZOOM_RECT:
@@ -1233,7 +1235,7 @@ bool DirectVobSubImpl::IsEmbeddedLoadEnabled()
 //
 // CDirectVobSub
 //
-CDirectVobSub::CDirectVobSub(const Option* options, CCritSec* pLock)
+CDirectVobSub::CDirectVobSub(const Option* const options, CCritSec* const pLock)
     : DirectVobSubImpl(options, pLock)
 {
     AFX_MANAGE_STATE(AfxGetStaticModuleState());
@@ -1286,7 +1288,7 @@ CDirectVobSub::CDirectVobSub(const Option* options, CCritSec* pLock)
     m_SubtitleDelay = theApp.GetProfileInt(ResStr(IDS_R_TIMING), ResStr(IDS_RTM_SUBTITLEDELAY), 0);
     m_SubtitleSpeedMul = theApp.GetProfileInt(ResStr(IDS_R_TIMING), ResStr(IDS_RTM_SUBTITLESPEEDMUL), 1000);
     m_SubtitleSpeedDiv = theApp.GetProfileInt(ResStr(IDS_R_TIMING), ResStr(IDS_RTM_SUBTITLESPEEDDIV), 1000);
-    int gcd{ get_gcd(m_SubtitleSpeedMul, m_SubtitleSpeedDiv) };
+    const int gcd{ get_gcd(m_SubtitleSpeedMul, m_SubtitleSpeedDiv) };
     m_SubtitleSpeedNormalizedMul = m_SubtitleSpeedMul / gcd;
     m_SubtitleSpeedNormalizedDiv = m_SubtitleSpeedDiv / gcd;
 
@@ -1444,7 +1446,7 @@ CDirectVobSub::CDirectVobSub(const Option* options, CCritSec* pLock)
     m_xy_str_opt[STRING_LOAD_EXT_LIST] =
         GetCompatibleProfileString(ResStr(IDS_R_GENERAL), ResStr(IDS_RG_LOAD_EXT_LIST), _T("ass;ssa;srt;idx;sup;txt;usf;xss;ssf;smi;psb;rt;sub"));
 
-    CString str_pgs_yuv_setting{ theApp.GetProfileString(ResStr(IDS_R_GENERAL), ResStr(IDS_RG_PGS_COLOR_TYPE), _T("GUESS.GUESS")) };
+    const CString str_pgs_yuv_setting{ theApp.GetProfileString(ResStr(IDS_R_GENERAL), ResStr(IDS_RG_PGS_COLOR_TYPE), _T("GUESS.GUESS")) };
     if (str_pgs_yuv_setting.Left(2).CompareNoCase(_T("TV")) == 0)
     {
         m_xy_str_opt[STRING_PGS_YUV_RANGE] = _T("TV");
@@ -1475,7 +1477,7 @@ CDirectVobSub::CDirectVobSub(const Option* options, CCritSec* pLock)
         m_xy_str_opt[STRING_PGS_YUV_MATRIX] = _T("GUESS");
     }
 
-    CStringA version{ XY_ABOUT_VERSION_STR };
+    const CStringA version{ XY_ABOUT_VERSION_STR };
     m_xy_str_opt[STRING_VERSION] = "";
     for (int i{ 0 }; i < version.GetLength(); ++i)
     {
@@ -1596,13 +1598,13 @@ CDirectVobSub::CDirectVobSub(const Option* options, CCritSec* pLock)
 
     theApp.WriteProfileString(ResStr(IDS_R_GENERAL), ResStr(IDS_RG_LOAD_EXT_LIST), m_xy_str_opt[STRING_LOAD_EXT_LIST]); // fix me:m_xy_str_opt[] is wide char string
 
-    CString str_pgs_yuv_type{ m_xy_str_opt[STRING_PGS_YUV_RANGE] + _T(".") + m_xy_str_opt[STRING_PGS_YUV_MATRIX] };
+    const CString str_pgs_yuv_type{ m_xy_str_opt[STRING_PGS_YUV_RANGE] + _T(".") + m_xy_str_opt[STRING_PGS_YUV_MATRIX] };
     theApp.WriteProfileString(ResStr(IDS_R_GENERAL), ResStr(IDS_RG_PGS_COLOR_TYPE), str_pgs_yuv_type);
 
     // save output color config
     {
-        int count{ static_cast<int>(GetOutputColorSpaceNumber()) };
-        BYTE* pData{ DEBUG_NEW BYTE[2U * count] };
+        const int count{ static_cast<int>(GetOutputColorSpaceNumber()) };
+        BYTE* const pData{ DEBUG_NEW BYTE[2U * count] };
         for (int i{ 0 }; i < count; ++i)
         {
             pData[2U * i] = static_cast<BYTE>(m_outputColorSpace[i].color_space);
@@ -1615,8 +1617,8 @@ CDirectVobSub::CDirectVobSub(const Option* options, CCritSec* pLock)
 
     // save input color config
     {
-        int count{ static_cast<int>(GetInputColorSpaceNumber()) };
-        BYTE* pData{ DEBUG_NEW BYTE[2U * count] };
+        const int count{ static_cast<int>(GetInputColorSpaceNumber()) };
+        BYTE* const pData{ DEBUG_NEW BYTE[2U * count] };
         for (int i{ 0 }; i < count; ++i)
         {
             pData[2U * i] = static_cast<BYTE>(m_inputColorSpace[i].color_space);
@@ -1653,7 +1655,7 @@ CDirectVobSub::CDirectVobSub(const Option* options, CCritSec* pLock)
 //
 // CDVS4XySubFilter
 //
-CDVS4XySubFilter::CDVS4XySubFilter(const Option* options, CCritSec* pLock)
+CDVS4XySubFilter::CDVS4XySubFilter(const Option* const options, CCritSec* const pLock)
     : DirectVobSubImpl(options, pLock)
 {
     AFX_MANAGE_STATE(AfxGetStaticModuleState());
@@ -1666,7 +1668,7 @@ CDVS4XySubFilter::CDVS4XySubFilter(const Option* options, CCritSec* pLock)
     m_xy_bool_opt[BOOL_ALLOW_MOVING] = !!theApp.GetProfileInt(ResStr(IDS_R_GENERAL), ResStr(IDS_RG_ALLOWMOVING), 0);
 
 
-    CString str_color_space{ theApp.GetProfileString(ResStr(IDS_R_GENERAL), ResStr(IDS_RG_COLOR_SPACE), _T("AUTO")) };
+    const CString str_color_space{ theApp.GetProfileString(ResStr(IDS_R_GENERAL), ResStr(IDS_RG_COLOR_SPACE), _T("AUTO")) };
     if (str_color_space.Left(2).CompareNoCase(_T("TV")) == 0)
     {
         m_xy_int_opt[INT_YUV_RANGE] = DirectVobSubImpl::YuvRange_TV;
@@ -1718,7 +1720,7 @@ CDVS4XySubFilter::CDVS4XySubFilter(const Option* options, CCritSec* pLock)
     m_SubtitleDelay = theApp.GetProfileInt(ResStr(IDS_R_TIMING), ResStr(IDS_RTM_SUBTITLEDELAY), 0);
     m_SubtitleSpeedMul = theApp.GetProfileInt(ResStr(IDS_R_TIMING), ResStr(IDS_RTM_SUBTITLESPEEDMUL), 1000);
     m_SubtitleSpeedDiv = theApp.GetProfileInt(ResStr(IDS_R_TIMING), ResStr(IDS_RTM_SUBTITLESPEEDDIV), 1000);
-    int gcd{ get_gcd(m_SubtitleSpeedMul, m_SubtitleSpeedDiv) };
+    const int gcd{ get_gcd(m_SubtitleSpeedMul, m_SubtitleSpeedDiv) };
     m_SubtitleSpeedNormalizedMul = m_SubtitleSpeedMul / gcd;
     m_SubtitleSpeedNormalizedDiv = m_SubtitleSpeedDiv / gcd;
 
@@ -1838,7 +1840,7 @@ CDVS4XySubFilter::CDVS4XySubFilter(const Option* options, CCritSec* pLock)
     m_xy_str_opt[STRING_LOAD_EXT_LIST] =
         GetCompatibleProfileString(ResStr(IDS_R_GENERAL), ResStr(IDS_RG_LOAD_EXT_LIST), _T("ass;ssa;srt;idx;sup;txt;usf;xss;ssf;smi;psb;rt;sub"));
 
-    CString str_pgs_yuv_setting{ theApp.GetProfileString(ResStr(IDS_R_GENERAL), ResStr(IDS_RG_PGS_COLOR_TYPE), _T("GUESS.GUESS")) };
+    const CString str_pgs_yuv_setting{ theApp.GetProfileString(ResStr(IDS_R_GENERAL), ResStr(IDS_RG_PGS_COLOR_TYPE), _T("GUESS.GUESS")) };
     if (str_pgs_yuv_setting.Left(2).CompareNoCase(_T("TV")) == 0)
     {
         m_xy_str_opt[STRING_PGS_YUV_RANGE] = _T("TV");
@@ -1869,7 +1871,7 @@ CDVS4XySubFilter::CDVS4XySubFilter(const Option* options, CCritSec* pLock)
         m_xy_str_opt[STRING_PGS_YUV_MATRIX] = _T("GUESS");
     }
 
-    CStringA version{ XY_ABOUT_VERSION_STR };
+    const CStringA version{ XY_ABOUT_VERSION_STR };
     m_xy_str_opt[STRING_VERSION] = "";
     for (int i{ 0 }; i < version.GetLength(); ++i)
     {
@@ -2029,7 +2031,7 @@ CDVS4XySubFilter::CDVS4XySubFilter(const Option* options, CCritSec* pLock)
 
     theApp.WriteProfileString(ResStr(IDS_R_GENERAL), ResStr(IDS_RG_LOAD_EXT_LIST), m_xy_str_opt[STRING_LOAD_EXT_LIST]); // fix me:m_xy_str_opt[] is wide char string
 
-    CString str_pgs_yuv_type{ m_xy_str_opt[STRING_PGS_YUV_RANGE] + _T(".") + m_xy_str_opt[STRING_PGS_YUV_MATRIX] };
+    const CString str_pgs_yuv_type{ m_xy_str_opt[STRING_PGS_YUV_RANGE] + _T(".") + m_xy_str_opt[STRING_PGS_YUV_MATRIX] };
     theApp.WriteProfileString(ResStr(IDS_R_GENERAL), ResStr(IDS_RG_PGS_COLOR_TYPE), str_pgs_yuv_type);
 
     CString str_load_level;

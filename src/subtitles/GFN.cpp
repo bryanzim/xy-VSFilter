@@ -24,9 +24,10 @@
 #include "TextFile.h"
 #include "GFN.h"
 #include "xy_logger.h"
+#include <array>
 
 // note: match with enum 'exttype'
-const TCHAR* G_EXTTYPESTR[] = {
+std::array<const TCHAR*, 14U> G_EXTTYPESTR{
     _T("srt"), _T("sub"), _T("smi"), _T("psb"),
     _T("ssa"), _T("ass"), _T("idx"), _T("usf"),
     _T("xss"), _T("txt"), _T("ssf"), _T("rt"), _T("sup"),
@@ -35,10 +36,10 @@ const TCHAR* G_EXTTYPESTR[] = {
 
 #define WEBSUBEXT _T(".wse")
 
-static int SubFileCompare(const void* elem1, const void* elem2)
+static int SubFileCompare(const void* const elem1, const void* const elem2)
 {
-    const SubFile* file1{ (reinterpret_cast<const SubFile*>(elem1)) };
-    const SubFile* file2{ (reinterpret_cast<const SubFile*>(elem2)) };
+    const SubFile* const file1{ (reinterpret_cast<const SubFile*>(elem1)) };
+    const SubFile* const file2{ (reinterpret_cast<const SubFile*>(elem2)) };
 
     int rv{ file1->path_order - file2->path_order };
     rv = rv ? rv : file1->ext_order - file2->ext_order;
@@ -52,14 +53,14 @@ class ExtSupport
 public:
     bool init(const CString& load_ext_list)
     {
-        int extsubnum{ countof(G_EXTTYPESTR) };
+        const int extsubnum{ static_cast<int>(G_EXTTYPESTR.size()) };
         for (int i{ 0 }; i < extsubnum; ++i)
         {
             ext_map[CString(G_EXTTYPESTR[i])] = -1;
         }
         for (int i{ 0 }, start{ 0 }; true; ++i)
         {
-            CString ext{ load_ext_list.Tokenize(_T(";"), start) };
+            const CString ext{ load_ext_list.Tokenize(_T(";"), start) };
             if (ext != "")
             {
                 int tmp{ 0 };
@@ -95,7 +96,7 @@ void GetSubFileNames(CString fn, CAtlArray<CString>& paths, CString load_ext_lis
     bool fWeb{ false };
     {
         // int i = fn.Find(_T("://"));
-        int i{ fn.Find(_T("http://")) };
+        const int i{ fn.Find(_T("http://")) };
         if (i > 0)
         {
             fn = _T("http") + fn.Mid(i);
@@ -103,7 +104,7 @@ void GetSubFileNames(CString fn, CAtlArray<CString>& paths, CString load_ext_lis
         }
     }
 
-    int l{ fn.GetLength() }, l2 = l;
+    int l{ fn.GetLength() }, l2{ l };
     l2 = fn.ReverseFind('.');
     l = fn.ReverseFind('/') + 1;
     if (l2 < l)
@@ -111,9 +112,9 @@ void GetSubFileNames(CString fn, CAtlArray<CString>& paths, CString load_ext_lis
         l2 = l;
     }
 
-    CString orgpath{ fn.Left(l) };
-    CString title{ fn.Mid(l, l2 - l) };
-    CString filename{ title + _T(".nooneexpectsthespanishinquisition") };
+    const CString orgpath{ fn.Left(l) };
+    const CString title{ fn.Mid(l, l2 - l) };
+    const CString filename{ title + _T(".nooneexpectsthespanishinquisition") };
 
     ExtSupport ext_support;
     if (!ext_support.init(load_ext_list))
@@ -148,7 +149,7 @@ void GetSubFileNames(CString fn, CAtlArray<CString>& paths, CString load_ext_lis
 
             bool fEmpty{ true };
 
-            HANDLE hFile{ FindFirstFile(path + title + _T(".*"), &wfd) };
+            const HANDLE hFile{ FindFirstFile(path + title + _T(".*"), &wfd) };
             if (hFile != INVALID_HANDLE_VALUE)
             {
                 do
@@ -172,15 +173,15 @@ void GetSubFileNames(CString fn, CAtlArray<CString>& paths, CString load_ext_lis
             while (pos)
             {
                 const CString& subFileName{ sl.GetNext(pos) };
-                int dotPos{ subFileName.ReverseFind('.') };
-                CString ext{ subFileName.Mid(dotPos + 1).MakeLower() };
-                int ext_order{ ext_support.ext_support_order(ext) };
+                const int dotPos{ subFileName.ReverseFind('.') };
+                const CString ext{ subFileName.Mid(dotPos + 1).MakeLower() };
+                const int ext_order{ ext_support.ext_support_order(ext) };
                 if (ext_order > -1)
                 {
                     SubFile f;
                     f.full_file_name = path + subFileName;
 
-                    int firstDotPos{ subFileName.Find('.') };
+                    const int firstDotPos{ subFileName.Find('.') };
                     if (firstDotPos == dotPos)
                     {
                         f.extra_name = "";

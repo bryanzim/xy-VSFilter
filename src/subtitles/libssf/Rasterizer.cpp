@@ -25,6 +25,7 @@
 #include <algorithm>
 #include "Rasterizer.h"
 #include "Glyph.h"
+#include <array>
 
 #define FONT_AA 3
 #define FONT_SCALE (6 - FONT_AA)
@@ -35,9 +36,9 @@
 namespace ssf
 {
     template <class T>
-    T mymax(T a, T b) { return a > b ? a : b; }
+    T mymax(const T a, const T b) { return a > b ? a : b; }
     template <class T>
-    T mymin(T a, T b) { return a < b ? a : b; }
+    T mymin(const T a, const T b) { return a < b ? a : b; }
 
     Rasterizer::Rasterizer()
     {
@@ -61,7 +62,7 @@ namespace ssf
         mpOverlayBuffer = nullptr;
     }
 
-    void Rasterizer::_ReallocEdgeBuffer(int edges)
+    void Rasterizer::_ReallocEdgeBuffer(const int edges)
     {
         mEdgeHeapSize = edges;
         mpEdgeBuffer = static_cast<Edge*>(std::realloc(mpEdgeBuffer, sizeof(Edge) * edges));
@@ -122,15 +123,15 @@ namespace ssf
 
             // prestep p0.y down
 
-            int dy{ p1.y - p0.y };
-            int y{ ((p0.y + ((1 << FONT_SCALE) / 2 - 1)) & ~((1 << FONT_SCALE) - 1)) + (1 << FONT_SCALE) / 2 };
+            const int dy{ p1.y - p0.y };
+            const int y{ ((p0.y + ((1 << FONT_SCALE) / 2 - 1)) & ~((1 << FONT_SCALE) - 1)) + (1 << FONT_SCALE) / 2 };
             int iy{ y >> FONT_SCALE };
 
             p1.y = (p1.y - ((1 << FONT_SCALE) / 2 + 1)) >> FONT_SCALE;
 
             if (iy <= p1.y)
             {
-                int invslope{ ((p1.x - p0.x) << 8) / dy };
+                const int invslope{ ((p1.x - p0.x) << 8) / dy };
 
                 while (mEdgeNext + p1.y + 1 - iy > mEdgeHeapSize)
                 {
@@ -141,7 +142,7 @@ namespace ssf
 
                 while (iy <= p1.y)
                 {
-                    int ix{ (xacc + 128) >> 8 };
+                    const int ix{ (xacc + 128) >> 8 };
 
                     mpEdgeBuffer[mEdgeNext].next = mpScanBuffer[iy];
                     mpEdgeBuffer[mEdgeNext].posandflag = ix * 2 + 1;
@@ -159,15 +160,15 @@ namespace ssf
 
             // prestep p1.y down
 
-            int dy{ p0.y - p1.y };
-            int y{ ((p1.y + ((1 << FONT_SCALE) / 2 - 1)) & ~((1 << FONT_SCALE) - 1)) + (1 << FONT_SCALE) / 2 };
+            const int dy{ p0.y - p1.y };
+            const int y{ ((p1.y + ((1 << FONT_SCALE) / 2 - 1)) & ~((1 << FONT_SCALE) - 1)) + (1 << FONT_SCALE) / 2 };
             int iy{ y >> FONT_SCALE };
 
             p0.y = (p0.y - ((1 << FONT_SCALE) / 2 + 1)) >> FONT_SCALE;
 
             if (iy <= p0.y)
             {
-                int invslope{ ((p0.x - p1.x) << 8) / dy };
+                const int invslope{ ((p0.x - p1.x) << 8) / dy };
 
                 while (mEdgeNext + p0.y + 1 - iy > mEdgeHeapSize)
                 {
@@ -178,7 +179,7 @@ namespace ssf
 
                 while (iy <= p0.y)
                 {
-                    int ix{ (xacc + 128) >> 8 };
+                    const int ix{ (xacc + 128) >> 8 };
 
                     mpEdgeBuffer[mEdgeNext].next = mpScanBuffer[iy];
                     mpEdgeBuffer[mEdgeNext].posandflag = ix * 2;
@@ -206,10 +207,10 @@ namespace ssf
             return 0;
         }
 
-        int minx{ (bbox.left >> FONT_SCALE) & ~((1 << FONT_SCALE) - 1) };
-        int miny{ (bbox.top >> FONT_SCALE) & ~((1 << FONT_SCALE) - 1) };
-        int maxx{ (bbox.right + ((1 << FONT_SCALE) - 1)) >> FONT_SCALE };
-        int maxy{ (bbox.bottom + ((1 << FONT_SCALE) - 1)) >> FONT_SCALE };
+        const int minx{ (bbox.left >> FONT_SCALE) & ~((1 << FONT_SCALE) - 1) };
+        const int miny{ (bbox.top >> FONT_SCALE) & ~((1 << FONT_SCALE) - 1) };
+        const int maxx{ (bbox.right + ((1 << FONT_SCALE) - 1)) >> FONT_SCALE };
+        const int maxy{ (bbox.bottom + ((1 << FONT_SCALE) - 1)) >> FONT_SCALE };
 
         path.MovePoints(CPoint(-minx * (1 << FONT_SCALE), -miny * (1 << FONT_SCALE)));
 
@@ -249,8 +250,8 @@ namespace ssf
 
         int lastmoveto{ -1 };
 
-        BYTE* type{ path.types.GetData() };
-        POINT* pt = path.points.GetData();
+        BYTE* const type{ path.types.GetData() };
+        POINT* const pt{ path.points.GetData() };
 
         for (std::size_t i{ 0U }, j{ path.types.GetCount() }; i < j; ++i)
         {
@@ -316,14 +317,14 @@ namespace ssf
             // Process edges and add spans.  Since we only check for a non-zero
             // winding number, it doesn't matter which way the outlines go!
 
-            std::vector<int>::iterator itX1 = heap.begin();
-            std::vector<int>::iterator itX2 = heap.end();
+            std::vector<int>::iterator itX1{ heap.begin() };
+            const std::vector<int>::iterator itX2{ heap.end() };
 
             int x1{ 0 }, x2{ 0 };
 
             for (; itX1 != itX2; ++itX1)
             {
-                int x{ *itX1 };
+                const int x{ *itX1 };
 
                 if (!count)
                 {
@@ -366,14 +367,14 @@ namespace ssf
         return true;
     }
 
-    void Rasterizer::_OverlapRegion(Array<Span>& dst, Array<Span>& src, int dx, int dy)
+    void Rasterizer::_OverlapRegion(Array<Span>& dst, Array<Span>& src, const int dx, const int dy)
     {
         mWideOutlineTmp.Move(dst);
 
-        Span* a = mWideOutlineTmp.GetData();
-        Span* ae = a + mWideOutlineTmp.GetCount();
-        Span* b = src.GetData();
-        Span* be = b + src.GetCount();
+        Span* a{ mWideOutlineTmp.GetData() };
+        Span* const ae{ a + mWideOutlineTmp.GetCount() };
+        Span* b{ src.GetData() };
+        Span* const be{ b + src.GetCount() };
 
         Span o(0, dy, 0, dy);
         o.first -= dx;
@@ -493,7 +494,7 @@ namespace ssf
 
         for (int y{ -r }; y <= r; ++y)
         {
-            int x{ static_cast<int>(0.5f + std::sqrt(float(r * r - y * y))) };
+            const int x{ static_cast<int>(0.5f + std::sqrt(static_cast<float>(r * r - y * y))) };
 
             _OverlapRegion(mWideOutline, mOutline, x, y);
         }
@@ -525,7 +526,7 @@ namespace ssf
         mOffsetX = mPathOffsetX - xsub;
         mOffsetY = mPathOffsetY - ysub;
 
-        int border{ ((mWideBorder + ((1 << FONT_AA) - 1)) & ~((1 << FONT_AA) - 1)) + (1 << FONT_AA) * 4 };
+        const int border{ ((mWideBorder + ((1 << FONT_AA) - 1)) & ~((1 << FONT_AA) - 1)) + (1 << FONT_AA) * 4 };
 
         if (!mWideOutline.IsEmpty())
         {
@@ -545,22 +546,22 @@ namespace ssf
         mpOverlayBuffer = new BYTE[4 * mOverlayWidth * mOverlayHeight];
         std::memset(mpOverlayBuffer, 0, 4 * mOverlayWidth * mOverlayHeight);
 
-        Array<Span>* pOutline[2U] = { &mOutline, &mWideOutline };
+        std::array<Array<Span>*, 2U> pOutline{ &mOutline, &mWideOutline };
 
-        for (std::size_t i{ 0U }; i < countof(pOutline); ++i)
+        for (std::size_t i{ 0U }; i < pOutline.size(); ++i)
         {
-            const Span* s = pOutline[i]->GetData();
+            const Span* const s{ pOutline[i]->GetData() };
 
             for (std::size_t j{ 0U }, k{ pOutline[i]->GetCount() }; j < k; ++j)
             {
-                int y{ s[j].y1 - 0x40000000 + ysub };
-                int x1{ s[j].x1 - 0x40000000 + xsub };
-                int x2{ s[j].x2 - 0x40000000 + xsub };
+                const int y{ s[j].y1 - 0x40000000 + ysub };
+                const int x1{ s[j].x1 - 0x40000000 + xsub };
+                const int x2{ s[j].x2 - 0x40000000 + xsub };
 
                 if (x2 > x1)
                 {
                     int first{ x1 >> FONT_AA };
-                    int last{ (x2 - 1) >> FONT_AA };
+                    const int last{ (x2 - 1) >> FONT_AA };
 
                     BYTE* dst{ mpOverlayBuffer + 4U * (mOverlayWidth * (y >> FONT_AA) + first) + i };
 
@@ -601,17 +602,17 @@ namespace ssf
         return true;
     }
 
-    void Rasterizer::Blur(float n, int plane)
+    void Rasterizer::Blur(const float n, const int plane)
     {
         if ((n <= 0) || !mOverlayWidth || !mOverlayHeight || !mpOverlayBuffer)
         {
             return;
         }
 
-        int w{ mOverlayWidth };
-        int h{ mOverlayHeight };
-        int pitch{ w * 4 };
-        BYTE* q0{ new BYTE[w * h] };
+        const int w{ mOverlayWidth };
+        const int h{ mOverlayHeight };
+        const int pitch{ w * 4 };
+        BYTE* const q0{ new BYTE[w * h] };
 
         for (int pass{ 0 }; pass < n; ++pass)
         {
@@ -666,11 +667,11 @@ namespace ssf
         alpha = ((alpha * (color >> 24)) >> 6) & 0xff;
         color &= 0xffffff;
 
-        __m128i zero = _mm_setzero_si128();
-        __m128i a = _mm_set1_epi32((alpha << 16) | (0xff - alpha));
-        __m128i d = _mm_unpacklo_epi8(_mm_cvtsi32_si128(*dst), zero);
-        __m128i s = _mm_unpacklo_epi8(_mm_cvtsi32_si128(color), zero);
-        __m128i r = _mm_unpacklo_epi16(d, s);
+        __m128i zero{ _mm_setzero_si128() };
+        __m128i a{ _mm_set1_epi32((alpha << 16) | (0xff - alpha)) };
+        __m128i d{ _mm_unpacklo_epi8(_mm_cvtsi32_si128(*dst), zero) };
+        __m128i s{ _mm_unpacklo_epi8(_mm_cvtsi32_si128(color), zero) };
+        __m128i r{ _mm_unpacklo_epi16(d, s) };
 
         r = _mm_madd_epi16(r, a);
         r = _mm_srli_epi32(r, 8);
@@ -680,7 +681,7 @@ namespace ssf
         *dst = static_cast<DWORD>(_mm_cvtsi128_si32(r));
     }
 
-    CRect Rasterizer::Draw(const SubPicDesc& spd, const CRect& clip, int xsub, int ysub, const DWORD* switchpts, int plane)
+    CRect Rasterizer::Draw(const SubPicDesc& spd, const CRect& clip, int xsub, int ysub, const DWORD* const switchpts, const int plane)
     {
         CRect bbox(0, 0, 0, 0);
 

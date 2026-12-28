@@ -20,8 +20,8 @@
  */
 
 #include "StdAfx.h"
-#include <math.h>
-#include <time.h>
+#include <cmath>
+#include <ctime>
 #include "DirectVobSubFilter.h"
 #include "TextInputPin.h"
 #include "DirectVobSubPropPage.h"
@@ -38,6 +38,7 @@
 #include "..\..\..\..\include\moreuuids.h"
 
 #include "CAutoTiming.h"
+#include <array>
 
 #if ENABLE_XY_LOG_RENDERER_REQUEST
 #define TRACE_RENDERER_REQUEST(msg) XY_LOG_TRACE(msg)
@@ -64,7 +65,7 @@ using namespace DirectVobSubXyOptions;
 // Constructor
 //
 
-CDirectVobSubFilter::CDirectVobSubFilter(LPUNKNOWN punk, HRESULT* phr, const GUID& clsid)
+CDirectVobSubFilter::CDirectVobSubFilter(const LPUNKNOWN punk, HRESULT* const phr, const GUID& clsid)
     : CBaseVideoFilter(NAME("CDirectVobSubFilter"), punk, phr, clsid), CDirectVobSub(DirectVobFilterOptions, &m_csSubLock), m_fps(25), m_fMSMpeg4Fix(false), m_nSubtitleId(static_cast<DWORD_PTR>(-1))
 {
     m_xy_str_opt[STRING_NAME] = L"DirectVobSubFilter";
@@ -181,7 +182,7 @@ void CDirectVobSubFilter::GetOutputSize(int& w, int& h, int& arx, int& ary)
     }
 }
 
-[[nodiscard]] HRESULT CDirectVobSubFilter::TryNotCopy(IMediaSample* pIn, const CMediaType& mt, const BITMAPINFOHEADER& bihIn)
+[[nodiscard]] HRESULT CDirectVobSubFilter::TryNotCopy(IMediaSample* const pIn, const CMediaType& mt, const BITMAPINFOHEADER& bihIn)
 {
     CSize sub{ m_w, m_h };
     CSize in{ bihIn.biWidth, std::abs(bihIn.biHeight) };
@@ -197,16 +198,16 @@ void CDirectVobSubFilter::GetOutputSize(int& w, int& h, int& arx, int& ary)
     else
     {
         m_spd.bits = static_cast<BYTE*>(m_pTempPicBuff);
-        bool fYV12{ ((mt.subtype == MEDIASUBTYPE_YV12) || (mt.subtype == MEDIASUBTYPE_I420) || (mt.subtype == MEDIASUBTYPE_IYUV)) };
-        bool fYV16{ (mt.subtype == MEDIASUBTYPE_YV16) };
-        bool fYV24{ (mt.subtype == MEDIASUBTYPE_YV24) };
-        bool fNV12{ ((mt.subtype == MEDIASUBTYPE_NV12) || (mt.subtype == MEDIASUBTYPE_NV21)) };
-        bool fP010{ ((mt.subtype == MEDIASUBTYPE_P010) || (mt.subtype == MEDIASUBTYPE_P016)) };
-        bool fP210{ ((mt.subtype == MEDIASUBTYPE_P210) || (mt.subtype == MEDIASUBTYPE_P216)) };
+        const bool fYV12{ ((mt.subtype == MEDIASUBTYPE_YV12) || (mt.subtype == MEDIASUBTYPE_I420) || (mt.subtype == MEDIASUBTYPE_IYUV)) };
+        const bool fYV16{ (mt.subtype == MEDIASUBTYPE_YV16) };
+        const bool fYV24{ (mt.subtype == MEDIASUBTYPE_YV24) };
+        const bool fNV12{ ((mt.subtype == MEDIASUBTYPE_NV12) || (mt.subtype == MEDIASUBTYPE_NV21)) };
+        const bool fP010{ ((mt.subtype == MEDIASUBTYPE_P010) || (mt.subtype == MEDIASUBTYPE_P016)) };
+        const bool fP210{ ((mt.subtype == MEDIASUBTYPE_P210) || (mt.subtype == MEDIASUBTYPE_P216)) };
 
-        int bpp{ fP010 || fP210 ? 16 : (fYV24 || fYV16 || fYV12 || fNV12) ? 8
+        const int bpp{ fP010 || fP210 ? 16 : (fYV24 || fYV16 || fYV12 || fNV12) ? 8
                                                                           : bihIn.biBitCount };
-        DWORD black{ fP010 || fP210 ? 0x10001000 : (fYV24 || fYV16 || fYV12 || fNV12) ? 0x10101010
+        const DWORD black{ fP010 || fP210 ? 0x10001000 : (fYV24 || fYV16 || fYV12 || fNV12) ? 0x10101010
                                                : (bihIn.biCompression == '2YUY')      ? 0x80108010
                                                                                       : 0 };
 
@@ -217,14 +218,14 @@ void CDirectVobSubFilter::GetOutputSize(int& w, int& h, int& arx, int& ary)
 
         if (fYV12)
         {
-            BYTE* pSubV{ static_cast<BYTE*>(m_pTempPicBuff) + (sub.cx * bpp >> 3) * sub.cy };
-            BYTE* pInV{ pDataIn + (in.cx * bpp >> 3) * in.cy };
+            BYTE* const pSubV{ static_cast<BYTE*>(m_pTempPicBuff) + (sub.cx * bpp >> 3) * sub.cy };
+            BYTE* const pInV{ pDataIn + (in.cx * bpp >> 3) * in.cy };
             sub.cx >>= 1;
             sub.cy >>= 1;
             in.cx >>= 1;
             in.cy >>= 1;
-            BYTE* pSubU{ pSubV + (sub.cx * bpp >> 3) * sub.cy };
-            BYTE* pInU{ pInV + (in.cx * bpp >> 3) * in.cy };
+            BYTE* const pSubU{ pSubV + (sub.cx * bpp >> 3) * sub.cy };
+            BYTE* const pInU{ pInV + (in.cx * bpp >> 3) * in.cy };
             if (FAILED(Copy(pSubV, pInV, sub, in, bpp, mt.subtype, 0x80808080)))
             {
                 return E_FAIL;
@@ -236,13 +237,13 @@ void CDirectVobSubFilter::GetOutputSize(int& w, int& h, int& arx, int& ary)
         }
         else if (fYV16)
         {
-            BYTE* pSubV{ static_cast<BYTE*>(m_pTempPicBuff) + (sub.cx * bpp >> 3) * sub.cy };
-            BYTE* pInV{ pDataIn + (in.cx * bpp >> 3) * in.cy };
+            BYTE* const pSubV{ static_cast<BYTE*>(m_pTempPicBuff) + (sub.cx * bpp >> 3) * sub.cy };
+            BYTE* const pInV{ pDataIn + (in.cx * bpp >> 3) * in.cy };
             // no vertical subsampling
             sub.cx >>= 1; /*sub.cy >>= 1;*/
             in.cx >>= 1;  /*in.cy >>= 1;*/
-            BYTE* pSubU{ pSubV + (sub.cx * bpp >> 3) * sub.cy };
-            BYTE* pInU{ pInV + (in.cx * bpp >> 3) * in.cy };
+            BYTE* const pSubU{ pSubV + (sub.cx * bpp >> 3) * sub.cy };
+            BYTE* const pInU{ pInV + (in.cx * bpp >> 3) * in.cy };
             if (FAILED(Copy(pSubV, pInV, sub, in, bpp, mt.subtype, 0x80808080)))
             {
                 return E_FAIL;
@@ -254,11 +255,11 @@ void CDirectVobSubFilter::GetOutputSize(int& w, int& h, int& arx, int& ary)
         }
         else if (fYV24)
         {
-            BYTE* pSubV{ static_cast<BYTE*>(m_pTempPicBuff) + (sub.cx * bpp >> 3) * sub.cy };
-            BYTE* pInV{ pDataIn + (in.cx * bpp >> 3) * in.cy };
+            BYTE* const pSubV{ static_cast<BYTE*>(m_pTempPicBuff) + (sub.cx * bpp >> 3) * sub.cy };
+            BYTE* const pInV{ pDataIn + (in.cx * bpp >> 3) * in.cy };
             // no subsampling. sub.cx >>= 1; sub.cy >>= 1; in.cx >>= 1; in.cy >>= 1;
-            BYTE* pSubU{ pSubV + (sub.cx * bpp >> 3) * sub.cy };
-            BYTE* pInU{ pInV + (in.cx * bpp >> 3) * in.cy };
+            BYTE* const pSubU{ pSubV + (sub.cx * bpp >> 3) * sub.cy };
+            BYTE* const pInU{ pInV + (in.cx * bpp >> 3) * in.cy };
             if (FAILED(Copy(pSubV, pInV, sub, in, bpp, mt.subtype, 0x80808080)))
             {
                 return E_FAIL;
@@ -270,8 +271,8 @@ void CDirectVobSubFilter::GetOutputSize(int& w, int& h, int& arx, int& ary)
         }
         else if (fP010)
         {
-            BYTE* pSubUV{ static_cast<BYTE*>(m_pTempPicBuff) + (sub.cx * bpp >> 3) * sub.cy };
-            BYTE* pInUV{ pDataIn + (in.cx * bpp >> 3) * in.cy };
+            BYTE* const pSubUV{ static_cast<BYTE*>(m_pTempPicBuff) + (sub.cx * bpp >> 3) * sub.cy };
+            BYTE* const pInUV{ pDataIn + (in.cx * bpp >> 3) * in.cy };
             // no sub.cx >>= 1 because P010 is word sized
             sub.cy >>= 1;
             in.cy >>= 1;
@@ -282,8 +283,8 @@ void CDirectVobSubFilter::GetOutputSize(int& w, int& h, int& arx, int& ary)
         }
         else if (fP210)
         {
-            BYTE* pSubUV{ static_cast<BYTE*>(m_pTempPicBuff) + (sub.cx * bpp >> 3) * sub.cy };
-            BYTE* pInUV{ pDataIn + (in.cx * bpp >> 3) * in.cy };
+            BYTE* const pSubUV{ static_cast<BYTE*>(m_pTempPicBuff) + (sub.cx * bpp >> 3) * sub.cy };
+            BYTE* const pInUV{ pDataIn + (in.cx * bpp >> 3) * in.cy };
             // no sub.cx >>= 1 because P010 is word sized
             // no V subsampling // sub.cy >>= 1; in.cy >>= 1;
             if (FAILED(Copy(pSubUV, pInUV, sub, in, bpp, mt.subtype, 0x80008000)))
@@ -293,8 +294,8 @@ void CDirectVobSubFilter::GetOutputSize(int& w, int& h, int& arx, int& ary)
         }
         else if (fNV12)
         {
-            BYTE* pSubUV{ static_cast<BYTE*>(m_pTempPicBuff) + (sub.cx * bpp >> 3) * sub.cy };
-            BYTE* pInUV{ pDataIn + (in.cx * bpp >> 3) * in.cy };
+            BYTE* const pSubUV{ static_cast<BYTE*>(m_pTempPicBuff) + (sub.cx * bpp >> 3) * sub.cy };
+            BYTE* const pInUV{ pDataIn + (in.cx * bpp >> 3) * in.cy };
             sub.cy >>= 1;
             in.cy >>= 1;
             if (FAILED(Copy(pSubUV, pInUV, sub, in, bpp, mt.subtype, 0x80808080)))
@@ -313,12 +314,12 @@ void CDirectVobSubFilter::GetOutputSize(int& w, int& h, int& arx, int& ary)
     REFERENCE_TIME rtStart, rtStop;
     if (SUCCEEDED(pIn->GetTime(&rtStart, &rtStop)))
     {
-        double dRate{ m_pInput->CurrentRate() };
+        const double dRate{ m_pInput->CurrentRate() };
 
         m_tPrev = m_pInput->CurrentStartTime() + rtStart * (m_bExternalSubtitle ? dRate : 1);
 
         REFERENCE_TIME rtAvgTimePerFrame{ rtStop - rtStart };
-        if (CComQIPtr<ISubClock2> pSC2{ m_pSubClock })
+        if (const CComQIPtr<ISubClock2> pSC2{ m_pSubClock })
         {
             REFERENCE_TIME rt;
             if (S_OK == pSC2->GetAvgTimePerFrame(&rt))
@@ -374,7 +375,7 @@ void CDirectVobSubFilter::GetOutputSize(int& w, int& h, int& arx, int& ary)
     static_cast<void>(CopyHDRMediaSideData(pIn, pOut));
     //
 
-    bool fInputFlipped{ (bihIn.biHeight >= 0) && (bihIn.biCompression <= 3) };
+    const bool fInputFlipped{ (bihIn.biHeight >= 0) && (bihIn.biCompression <= 3) };
 
     // CopyBuffer orients the rows for the output itself; fFlip only describes the source.
     bool fFlip{ fInputFlipped };
@@ -387,7 +388,7 @@ void CDirectVobSubFilter::GetOutputSize(int& w, int& h, int& arx, int& ary)
         fFlip = !fFlip;
     }
 
-    bool fFlipSub{ m_xy_bool_opt[BOOL_FLIP_SUBTITLE] };
+    const bool fFlipSub{ m_xy_bool_opt[BOOL_FLIP_SUBTITLE] };
 
     //
 
@@ -397,9 +398,9 @@ void CDirectVobSubFilter::GetOutputSize(int& w, int& h, int& arx, int& ary)
         if (m_simple_provider)
         {
             CComPtr<ISimpleSubPic> pSubPic;
-            REFERENCE_TIME rt{ CalcCurrentTime() };
+            const REFERENCE_TIME rt{ CalcCurrentTime() };
             TRACE_RENDERER_REQUEST("LookupSubPic for " << rt);
-            bool lookupResult{ m_simple_provider->LookupSubPic(rt, &pSubPic) };
+            const bool lookupResult{ m_simple_provider->LookupSubPic(rt, &pSubPic) };
             if (lookupResult && pSubPic)
             {
                 if (fFlip ^ fFlipSub)
@@ -453,7 +454,7 @@ void CDirectVobSubFilter::GetOutputSize(int& w, int& h, int& arx, int& ary)
 
         if (!theApp.GetProfileInt(ResStr(IDS_R_GENERAL), ResStr(IDS_RG_SEENDIVXWARNING), 0))
         {
-            unsigned __int64 ver{ GetFileVersion(_T("divx_c32.ax")) };
+            const unsigned __int64 ver{ GetFileVersion(_T("divx_c32.ax")) };
             if ((((ver >> 48) & 0xffff) == 4) && (((ver >> 32) & 0xffff) == 2))
             {
                 if (IsWindowsVersionOrGreater(5, 0, 0))
@@ -503,7 +504,7 @@ void CDirectVobSubFilter::GetOutputSize(int& w, int& h, int& arx, int& ary)
 [[nodiscard]] HRESULT CDirectVobSubFilter::SetMediaType(const PIN_DIRECTION dir, const CMediaType* pmt)
 {
     XY_LOG_INFO(XY_LOG_VAR_2_STR(dir) << XY_LOG_VAR_2_STR(pmt));
-    HRESULT hr{ __super::SetMediaType(dir, pmt) };
+    const HRESULT hr{ __super::SetMediaType(dir, pmt) };
     if (FAILED(hr))
     {
         return hr;
@@ -513,7 +514,7 @@ void CDirectVobSubFilter::GetOutputSize(int& w, int& h, int& arx, int& ary)
     {
         CAutoLock cAutoLock(&m_csReceive);
 
-        REFERENCE_TIME atpf{ pmt->formattype == FORMAT_VideoInfo ? (reinterpret_cast<VIDEOINFOHEADER*>(pmt->Format()))->AvgTimePerFrame : pmt->formattype == FORMAT_VideoInfo2 ? (reinterpret_cast<VIDEOINFOHEADER2*>(pmt->Format()))->AvgTimePerFrame
+        const REFERENCE_TIME atpf{ pmt->formattype == FORMAT_VideoInfo ? (reinterpret_cast<VIDEOINFOHEADER*>(pmt->Format()))->AvgTimePerFrame : pmt->formattype == FORMAT_VideoInfo2 ? (reinterpret_cast<VIDEOINFOHEADER2*>(pmt->Format()))->AvgTimePerFrame
                                                                                                                                                                                : 0 };
 
         m_fps = atpf ? 10000000.0 / atpf : 25;
@@ -568,14 +569,14 @@ void CDirectVobSubFilter::GetOutputSize(int& w, int& h, int& arx, int& ary)
     else if (dir == PINDIR_OUTPUT)
     {
         DumpGraph(m_pGraph, 0);
-        const CMediaType* mtIn{ &(m_pInput->CurrentMediaType()) };
-        const CMediaType* mtOut{ &(m_pOutput->CurrentMediaType()) };
+        const CMediaType* const mtIn{ &(m_pInput->CurrentMediaType()) };
+        const CMediaType* const mtOut{ &(m_pOutput->CurrentMediaType()) };
         CMediaType desiredMt;
         int position{ 0 };
         HRESULT hr;
 
         bool can_reconnect{ false };
-        bool can_transform{ (CheckTransform(mtIn, mtOut) == S_OK) };
+        const bool can_transform{ (CheckTransform(mtIn, mtOut) == S_OK) };
         if (mtIn->subtype != mtOut->subtype)
         {
             position = GetOutputSubtypePosition(mtOut->subtype);
@@ -660,7 +661,7 @@ void CDirectVobSubFilter::GetOutputSize(int& w, int& h, int& arx, int& ary)
         m_pInput->SetMediaType(&m_pInput->CurrentMediaType());
     }
 
-    HRESULT hr{ __super::CompleteConnect(dir, pReceivePin) };
+    const HRESULT hr{ __super::CompleteConnect(dir, pReceivePin) };
     XY_LOG_INFO(_T("Connection fininshed!") << XY_LOG_VAR_2_STR(hr));
     DumpGraph(m_pGraph, 0);
     return hr;
@@ -732,7 +733,7 @@ void CDirectVobSubFilter::GetOutputSize(int& w, int& h, int& arx, int& ary)
 
 [[nodiscard]] REFERENCE_TIME CDirectVobSubFilter::CalcCurrentTime()
 {
-    REFERENCE_TIME rt{ m_pSubClock ? static_cast<REFERENCE_TIME>(m_pSubClock->GetTime()) : static_cast<REFERENCE_TIME>(m_tPrev) };
+    const REFERENCE_TIME rt{ m_pSubClock ? static_cast<REFERENCE_TIME>(m_pSubClock->GetTime()) : static_cast<REFERENCE_TIME>(m_tPrev) };
     // no, it won't overflow even without normalizing if we use normal parameters
     // (__int64 is enough for about 2000 hours if we multiply it by the max: 65536 as m_SubtitleSpeedMul)
     // anyway, m_SubtitleSpeed and m_SubtitleSpeedDiv parameters are normalized upon read
@@ -864,7 +865,7 @@ void CDirectVobSubFilter::InitSubPicQueue()
         video += video;
     }
     ASSERT(window == CSize(m_w, m_h));
-    CRect video_rect(CPoint((window.cx - video.cx) / 2, (window.cy - video.cy) / 2), video);
+    const CRect video_rect(CPoint((window.cx - video.cx) / 2, (window.cy - video.cy) / 2), video);
 
     HRESULT hr{ S_OK };
     // m_pSubPicQueue = m_fDoPreBuffering
@@ -888,7 +889,7 @@ void CDirectVobSubFilter::InitSubPicQueue()
     int horizontal, vertical, resx2, resx2minw, resx2minh;
     static_cast<void>(get_ExtendPicture(&horizontal, &vertical, &resx2, &resx2minw, &resx2minh));
 
-    bool fRet{ (resx2 == 1) || ((resx2 == 2) && (s.cx * s.cy <= resx2minw * resx2minh)) };
+    const bool fRet{ (resx2 == 1) || ((resx2 == 2) && (s.cx * s.cy <= resx2minw * resx2minh)) };
 
     if (fRet)
     {
@@ -962,7 +963,7 @@ void CDirectVobSubFilter::InitSubPicQueue()
 
 #define MAXPREFLANGS 5
 
-int CDirectVobSubFilter::FindPreferedLanguage(bool fHideToo)
+int CDirectVobSubFilter::FindPreferedLanguage(const bool fHideToo)
 {
     AFX_MANAGE_STATE(AfxGetStaticModuleState());
     HRESULT hr{ NOERROR };
@@ -982,7 +983,7 @@ int CDirectVobSubFilter::FindPreferedLanguage(bool fHideToo)
         CString tmp;
         tmp.Format(IDS_RL_LANG, i);
 
-        CString lang{ theApp.GetProfileString(ResStr(IDS_R_PREFLANGS), tmp) };
+        const CString lang{ theApp.GetProfileString(ResStr(IDS_R_PREFLANGS), tmp) };
 
         if (!lang.IsEmpty())
         {
@@ -1005,11 +1006,11 @@ int CDirectVobSubFilter::FindPreferedLanguage(bool fHideToo)
     return (0);
 }
 
-void CDirectVobSubFilter::UpdatePreferedLanguages(CString l)
+void CDirectVobSubFilter::UpdatePreferedLanguages(const CString l)
 {
     AFX_MANAGE_STATE(AfxGetStaticModuleState());
 
-    CString langs[MAXPREFLANGS + 1];
+    std::array<CString, MAXPREFLANGS + 1U> langs{};
 
     int i{ 0 }, j{ 0 }, k{ -1 };
     for (; i < MAXPREFLANGS; ++i)
@@ -1039,7 +1040,7 @@ void CDirectVobSubFilter::UpdatePreferedLanguages(CString l)
 
     while (k > 0)
     {
-        CString tmp{ langs[k] };
+        const CString tmp{ langs[k] };
         langs[k] = langs[k - 1];
         langs[k - 1] = tmp;
         --k;
@@ -1060,7 +1061,7 @@ void CDirectVobSubFilter::UpdatePreferedLanguages(CString l)
 
     while (k < j - 1)
     {
-        CString tmp{ langs[k] };
+        const CString tmp{ langs[k] };
         langs[k] = langs[k + 1];
         langs[k + 1] = tmp;
         ++k;
@@ -1092,7 +1093,7 @@ void CDirectVobSubFilter::UpdatePreferedLanguages(CString l)
         return E_INVALIDARG;
     }
 
-    int i{ lIndex - 1 };
+    const int i{ lIndex - 1 };
 
     if ((i == -1) && !m_fLoading) // we need this because when loading something stupid media player pushes the first stream it founds, which is "enable" in our case
     {
@@ -1146,7 +1147,7 @@ void CDirectVobSubFilter::UpdatePreferedLanguages(CString l)
         return E_INVALIDARG;
     }
 
-    int i{ lIndex - 1 };
+    const int i{ lIndex - 1 };
 
     if (ppmt)
     {
@@ -1311,7 +1312,7 @@ void CDirectVobSubFilter::UpdatePreferedLanguages(CString l)
         POSITION pos{ m_pSubStreams.GetHeadPosition() };
         while ((i >= 0) && pos)
         {
-            CComPtr<ISubStream> pSubStream = m_pSubStreams.GetNext(pos);
+            const CComPtr<ISubStream> pSubStream{ m_pSubStreams.GetNext(pos) };
 
             if (i < pSubStream->GetStreamCount())
             {
@@ -1330,7 +1331,7 @@ void CDirectVobSubFilter::UpdatePreferedLanguages(CString l)
 [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP CDirectVobSubFilter::put_PreBuffering(const bool fDoPreBuffering)
 {
     XY_LOG_INFO(fDoPreBuffering);
-    HRESULT hr{ CDirectVobSub::put_PreBuffering(fDoPreBuffering) };
+    const HRESULT hr{ CDirectVobSub::put_PreBuffering(fDoPreBuffering) };
 
     if (hr == NOERROR)
     {
@@ -1410,7 +1411,7 @@ void CDirectVobSubFilter::UpdatePreferedLanguages(CString l)
 
 [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP CDirectVobSubFilter::put_TextSettings(STSStyle* pDefStyle)
 {
-    HRESULT hr{ CDirectVobSub::put_TextSettings(pDefStyle) };
+    const HRESULT hr{ CDirectVobSub::put_TextSettings(pDefStyle) };
 
     if (hr == NOERROR)
     {
@@ -1446,7 +1447,7 @@ void CDirectVobSubFilter::UpdatePreferedLanguages(CString l)
 
 ///////////////////////////////////////////////////////////////////////////
 
-CDirectVobSubFilter2::CDirectVobSubFilter2(LPUNKNOWN punk, HRESULT* phr, const GUID& clsid)
+CDirectVobSubFilter2::CDirectVobSubFilter2(const LPUNKNOWN punk, HRESULT* const phr, const GUID& clsid)
     : CDirectVobSubFilter(punk, phr, clsid)
 {
     XY_LOG_INFO("Constructing");
@@ -1495,7 +1496,7 @@ CDirectVobSubFilter2::CDirectVobSubFilter2(LPUNKNOWN punk, HRESULT* phr, const G
 
         BeginEnumFilters(pGraph, pEF, pBF)
         {
-            if ((pBF != reinterpret_cast<IBaseFilter*>(this)) && (CComQIPtr<IDirectVobSub>(pBF)))
+            if ((pBF != static_cast<IBaseFilter*>(this)) && (CComQIPtr<IDirectVobSub>(pBF)))
             {
                 return E_FAIL;
             }
@@ -1521,8 +1522,8 @@ CDirectVobSubFilter2::CDirectVobSubFilter2(LPUNKNOWN punk, HRESULT* phr, const G
                     continue;
                 }
 
-                CComPtr<IPin> pInPin = GetFirstPin(pBF, PINDIR_INPUT);
-                CComPtr<IPin> pOutPin = GetFirstPin(pBF, PINDIR_OUTPUT);
+                const CComPtr<IPin> pInPin{ GetFirstPin(pBF, PINDIR_INPUT) };
+                const CComPtr<IPin> pOutPin{ GetFirstPin(pBF, PINDIR_OUTPUT) };
 
                 if (!pInPin)
                 {
@@ -1544,7 +1545,7 @@ CDirectVobSubFilter2::CDirectVobSubFilter2(LPUNKNOWN punk, HRESULT* phr, const G
 
                 do
                 {
-                    BITMAPINFOHEADER bih = { sizeof(BITMAPINFOHEADER), 384, 288, 1, 16, '2YUY', 384 * 288 * 2, 0, 0, 0, 0 };
+                    BITMAPINFOHEADER bih{ sizeof(BITMAPINFOHEADER), 384, 288, 1, 16, '2YUY', 384 * 288 * 2, 0, 0, 0, 0 };
 
                     CMediaType cmt;
                     cmt.majortype = MEDIATYPE_Video;
@@ -1554,7 +1555,7 @@ CDirectVobSubFilter2::CDirectVobSubFilter2(LPUNKNOWN punk, HRESULT* phr, const G
                     cmt.bFixedSizeSamples = TRUE;
                     cmt.bTemporalCompression = TRUE;
                     cmt.lSampleSize = 384 * 288 * 2;
-                    VIDEOINFOHEADER* vih{ reinterpret_cast<VIDEOINFOHEADER*>(cmt.AllocFormatBuffer(sizeof(VIDEOINFOHEADER))) };
+                    VIDEOINFOHEADER* const vih{ reinterpret_cast<VIDEOINFOHEADER*>(cmt.AllocFormatBuffer(sizeof(VIDEOINFOHEADER))) };
                     std::memset(vih, 0, sizeof(VIDEOINFOHEADER));
                     std::memcpy(&vih->bmiHeader, &bih, sizeof(bih));
                     vih->AvgTimePerFrame = 400000;
@@ -1565,7 +1566,7 @@ CDirectVobSubFilter2::CDirectVobSubFilter2(LPUNKNOWN punk, HRESULT* phr, const G
                         break;
                     }
 
-                    VIDEOINFOHEADER2* vih2{ reinterpret_cast<VIDEOINFOHEADER2*>(cmt.AllocFormatBuffer(sizeof(VIDEOINFOHEADER2))) };
+                    VIDEOINFOHEADER2* const vih2{ reinterpret_cast<VIDEOINFOHEADER2*>(cmt.AllocFormatBuffer(sizeof(VIDEOINFOHEADER2))) };
                     std::memset(vih2, 0, sizeof(VIDEOINFOHEADER2));
                     std::memcpy(&vih2->bmiHeader, &bih, sizeof(bih));
                     vih2->AvgTimePerFrame = 400000;
@@ -1606,7 +1607,7 @@ CDirectVobSubFilter2::CDirectVobSubFilter2(LPUNKNOWN punk, HRESULT* phr, const G
 [[nodiscard]] HRESULT CDirectVobSubFilter2::CheckInputType(const CMediaType* mtIn)
 {
     XY_LOG_INFO((mtIn ? GuidNames[mtIn->subtype] : "NULL"));
-    HRESULT hr{ __super::CheckInputType(mtIn) };
+    const HRESULT hr{ __super::CheckInputType(mtIn) };
 
     if (FAILED(hr) || m_pInput->IsConnected())
     {
@@ -1625,7 +1626,7 @@ CDirectVobSubFilter2::CDirectVobSubFilter2(LPUNKNOWN punk, HRESULT* phr, const G
 
 HRESULT CDirectVobSubFilter2::CompleteConnect(PIN_DIRECTION dir, IPin* pReceivePin)
 {
-    HRESULT hr{ __super::CompleteConnect(dir, pReceivePin) };
+    const HRESULT hr{ __super::CompleteConnect(dir, pReceivePin) };
     // CBaseVideoOutputPin calls this after its allocator negotiation, so the decoder -> DirectVobSub ->
     // renderer chain is complete here and will not be rolled back by the output connection.
     if (SUCCEEDED(hr) && (dir == PINDIR_OUTPUT))
@@ -1638,7 +1639,7 @@ HRESULT CDirectVobSubFilter2::CompleteConnect(PIN_DIRECTION dir, IPin* pReceiveP
 [[nodiscard]] bool CDirectVobSubFilter2::IsAppBlackListed()
 {
     // all entries must be lowercase!
-    const TCHAR* blacklistedapps[] = {
+    std::array<const TCHAR*, 14U> blacklistedapps{
         _T("wm8eutil."),             // wmp8 encoder's dummy renderer releases the outputted media sample after calling Receive on its input pin (yes, even when dvobsub isn't registered at all)
         _T("explorer."),             // as some users reported thumbnail preview loads dvobsub, I've never experienced this yet...
         _T("producer."),             // this is real's producer
@@ -1655,7 +1656,7 @@ HRESULT CDirectVobSubFilter2::CompleteConnect(PIN_DIRECTION dir, IPin* pReceiveP
         _T("webcamdell2."),   // Dell WebCam Software
     };
 
-    for (std::size_t i{ 0U }; i < _countof(blacklistedapps); ++i)
+    for (std::size_t i{ 0U }; i < blacklistedapps.size(); ++i)
     {
         if (theApp.m_AppName.Find(blacklistedapps[i]) >= 0)
         {
@@ -1666,7 +1667,7 @@ HRESULT CDirectVobSubFilter2::CompleteConnect(PIN_DIRECTION dir, IPin* pReceiveP
     return false;
 }
 
-[[nodiscard]] bool CDirectVobSubFilter2::ShouldWeAutoload(IFilterGraph* pGraph)
+[[nodiscard]] bool CDirectVobSubFilter2::ShouldWeAutoload(IFilterGraph* const pGraph)
 {
     XY_LOG_INFO(pGraph);
     int level;
@@ -1729,7 +1730,7 @@ HRESULT CDirectVobSubFilter2::CompleteConnect(PIN_DIRECTION dir, IPin* pReceiveP
 
     BeginEnumFilters(pGraph, pEF, pBF)
     {
-        if (CComQIPtr<IFileSourceFilter> pFSF{ pBF })
+        if (const CComQIPtr<IFileSourceFilter> pFSF{ pBF })
         {
             LPOLESTR fnw{ nullptr };
             if (!pFSF || FAILED(pFSF->GetCurFile(&fnw, nullptr)) || !fnw)
@@ -1745,7 +1746,7 @@ HRESULT CDirectVobSubFilter2::CompleteConnect(PIN_DIRECTION dir, IPin* pReceiveP
 
         if ((m_fExternalLoad || m_fWebLoad) && (m_fWebLoad || !(std::wcsstr(fn, L"http://") || std::wcsstr(fn, L"mms://"))))
     {
-        bool fTemp{ m_xy_bool_opt[BOOL_HIDE_SUBTITLES] };
+        const bool fTemp{ m_xy_bool_opt[BOOL_HIDE_SUBTITLES] };
         fRet = (!fn.IsEmpty() && SUCCEEDED(put_FileName(const_cast<LPWSTR>(static_cast<LPCWSTR>(fn))))) || SUCCEEDED(put_FileName(const_cast<WCHAR*>(L"c:\\tmp.srt"))) || fRet;
         if (fTemp)
         {
@@ -1758,7 +1759,7 @@ HRESULT CDirectVobSubFilter2::CompleteConnect(PIN_DIRECTION dir, IPin* pReceiveP
 
 void CDirectVobSubFilter2::GetRidOfInternalScriptRenderer()
 {
-    while (CComPtr<IBaseFilter> pBF = FindFilter(L"{48025243-2D39-11CE-875D-00608CB78066}", m_pGraph))
+    while (const CComPtr<IBaseFilter> pBF{ FindFilter(L"{48025243-2D39-11CE-875D-00608CB78066}", m_pGraph) })
     {
         BeginEnumPins(pBF, pEP, pPin)
         {
@@ -1849,7 +1850,7 @@ void CDirectVobSubFilter2::ConnectPotPlayerSubtitlePins()
     {
         CString tmp;
         tmp.Format(IDS_RP_PATH, i);
-        CString path{ theApp.GetProfileString(ResStr(IDS_R_DEFTEXTPATHES), tmp) };
+        const CString path{ theApp.GetProfileString(ResStr(IDS_R_DEFTEXTPATHES), tmp) };
         if (!path.IsEmpty())
         {
             paths.Add(path);
@@ -1972,7 +1973,7 @@ void CDirectVobSubFilter::UpdateSubtitle(const bool fApplyDefStyle)
     SetSubtitle(pSubStream, fApplyDefStyle);
 }
 
-void CDirectVobSubFilter::SetSubtitle(ISubStream* pSubStream, const bool fApplyDefStyle)
+void CDirectVobSubFilter::SetSubtitle(ISubStream* const pSubStream, const bool fApplyDefStyle)
 {
     XY_LOG_INFO(XY_LOG_VAR_2_STR(pSubStream) << XY_LOG_VAR_2_STR(fApplyDefStyle));
     CAutoLock cAutolock(&m_csSubLock);
@@ -1989,7 +1990,7 @@ void CDirectVobSubFilter::SetSubtitle(ISubStream* pSubStream, const bool fApplyD
 
         if (clsid == __uuidof(CVobSubFile))
         {
-            CVobSubSettings* pVSS{ dynamic_cast<CVobSubFile*>(pSubStream) };
+            CVobSubSettings* const pVSS{ dynamic_cast<CVobSubFile*>(pSubStream) };
 
             if (fApplyDefStyle)
             {
@@ -1999,7 +2000,7 @@ void CDirectVobSubFilter::SetSubtitle(ISubStream* pSubStream, const bool fApplyD
         }
         else if (clsid == __uuidof(CVobSubStream))
         {
-            CVobSubSettings* pVSS{ dynamic_cast<CVobSubStream*>(pSubStream) };
+            CVobSubSettings* const pVSS{ dynamic_cast<CVobSubStream*>(pSubStream) };
 
             if (fApplyDefStyle)
             {
@@ -2009,7 +2010,7 @@ void CDirectVobSubFilter::SetSubtitle(ISubStream* pSubStream, const bool fApplyD
         }
         else if (clsid == __uuidof(CRenderedTextSubtitle))
         {
-            CRenderedTextSubtitle* pRTS{ dynamic_cast<CRenderedTextSubtitle*>(pSubStream) };
+            CRenderedTextSubtitle* const pRTS{ dynamic_cast<CRenderedTextSubtitle*>(pSubStream) };
             pRTS->SetTextRendererMode(NormalizeTextRendererMode(m_xy_int_opt[INT_TEXT_RENDERER_MODE]));
             pRTS->Deinit(); // clear caches
 
@@ -2017,17 +2018,17 @@ void CDirectVobSubFilter::SetSubtitle(ISubStream* pSubStream, const bool fApplyD
             if (m_xy_bool_opt[BOOL_OVERRIDE_PLACEMENT])
             {
                 s.scrAlignment = 2;
-                int w{ pRTS->m_dstScreenSize.cx };
-                int h{ pRTS->m_dstScreenSize.cy };
+                const int w{ pRTS->m_dstScreenSize.cx };
+                const int h{ pRTS->m_dstScreenSize.cy };
                 CRect tmp_rect{ s.marginRect.get() };
-                int mw{ w - tmp_rect.left - tmp_rect.right };
+                const int mw{ w - tmp_rect.left - tmp_rect.right };
                 tmp_rect.bottom = h - MulDiv(h, m_xy_size_opt[SIZE_PLACEMENT_PERC].cy, 100);
                 tmp_rect.left = MulDiv(w, m_xy_size_opt[SIZE_PLACEMENT_PERC].cx, 100) - mw / 2;
                 tmp_rect.right = w - (tmp_rect.left + mw);
                 s.marginRect = tmp_rect;
             }
 
-            bool succeeded{ pRTS->SetDefaultStyle(s) };
+            const bool succeeded{ pRTS->SetDefaultStyle(s) };
             if (!succeeded)
             {
                 XY_LOG_ERROR("Failed to set default style");
@@ -2076,7 +2077,7 @@ void CDirectVobSubFilter::SetSubtitle(ISubStream* pSubStream, const bool fApplyD
         }
         else if (clsid == __uuidof(CRenderedHdmvSubtitle))
         {
-            CRenderedHdmvSubtitle* sub{ dynamic_cast<CRenderedHdmvSubtitle*>(pSubStream) };
+            CRenderedHdmvSubtitle* const sub{ dynamic_cast<CRenderedHdmvSubtitle*>(pSubStream) };
             CompositionObject::ColorType color_type{ CompositionObject::NONE };
             CompositionObject::YuvRangeType range_type{ CompositionObject::RANGE_NONE };
             if (m_xy_str_opt[STRING_PGS_YUV_RANGE].CompareNoCase(_T("PC")) == 0)
@@ -2112,7 +2113,7 @@ void CDirectVobSubFilter::SetSubtitle(ISubStream* pSubStream, const bool fApplyD
         POSITION pos{ m_pSubStreams.GetHeadPosition() };
         while (pos)
         {
-            CComPtr<ISubStream> pSubStream2 = m_pSubStreams.GetNext(pos);
+            const CComPtr<ISubStream> pSubStream2{ m_pSubStreams.GetNext(pos) };
 
             if (pSubStream == pSubStream2)
             {
@@ -2158,7 +2159,7 @@ void CDirectVobSubFilter::AddSubStream(ISubStream* pSubStream)
     XY_LOG_INFO(pSubStream);
     CAutoLock cAutoLock(&m_csSubLock);
 
-    POSITION pos{ m_pSubStreams.Find(pSubStream) };
+    const POSITION pos{ m_pSubStreams.Find(pSubStream) };
     if (!pos)
     {
         m_pSubStreams.AddTail(pSubStream);
@@ -2212,7 +2213,7 @@ void CDirectVobSubFilter::Post_EC_OLE_EVENT(CString str, const DWORD_PTR nSubtit
         return;
     }
 
-    CComQIPtr<IMediaEventSink> pMES{ m_pGraph };
+    const CComQIPtr<IMediaEventSink> pMES{ m_pGraph };
     if (!pMES)
     {
         return;
@@ -2277,7 +2278,7 @@ void CDirectVobSubFilter::SetupFRD(CStringArray& paths, CAtlArray<HANDLE>& handl
         {
             paths.Add(fn);
 
-            HANDLE h{ FindFirstChangeNotification(fn, FALSE, FILE_NOTIFY_CHANGE_LAST_WRITE) };
+            const HANDLE h{ FindFirstChangeNotification(fn, FALSE, FILE_NOTIFY_CHANGE_LAST_WRITE) };
             if (h != INVALID_HANDLE_VALUE)
             {
                 handles.Add(h);
@@ -2299,7 +2300,7 @@ void CDirectVobSubFilter::SetupFRD(CStringArray& paths, CAtlArray<HANDLE>& handl
     XY_LOG_INFO("ThreadProc Loop start");
     while (1)
     {
-        DWORD idx{ WaitForMultipleObjects(handles.GetCount(), handles.GetData(), FALSE, INFINITE) };
+        const DWORD idx{ WaitForMultipleObjects(handles.GetCount(), handles.GetData(), FALSE, INFINITE) };
 
         if (idx == (WAIT_OBJECT_0 + 0)) // m_frd.hEndThreadEvent
         {
@@ -2328,14 +2329,14 @@ void CDirectVobSubFilter::SetupFRD(CStringArray& paths, CAtlArray<HANDLE>& handl
             POSITION pos{ m_frd.files.GetHeadPosition() };
             for (int i{ 0 }; pos && (j == 0); ++i)
             {
-                CString fn{ m_frd.files.GetNext(pos) };
+                const CString fn{ m_frd.files.GetNext(pos) };
 
                 CFileStatus status;
                 if (CFileGetStatus(fn, status) && (m_frd.mtime[i] != status.m_mtime))
                 {
                     for (j = 0; j < 10; ++j)
                     {
-                        if (FILE* f = _tfopen(fn, _T("rb+")))
+                        if (FILE* const f{ _tfopen(fn, _T("rb+")) })
                         {
                             std::fclose(f);
                             j = 0;
@@ -2457,8 +2458,8 @@ void CDirectVobSubFilter::GetOutputColorspaces(ColorSpaceId* preferredOrder, UIN
     POSITION pos2{ m_fIsSubStreamEmbeded.GetHeadPosition() };
     while ((i >= 0) && pos)
     {
-        CComPtr<ISubStream> pSubStream = m_pSubStreams.GetNext(pos);
-        bool isEmbedded{ m_fIsSubStreamEmbeded.GetNext(pos2) };
+        const CComPtr<ISubStream> pSubStream{ m_pSubStreams.GetNext(pos) };
+        const bool isEmbedded{ m_fIsSubStreamEmbeded.GetNext(pos2) };
         if (i < pSubStream->GetStreamCount())
         {
             hr = NOERROR;
@@ -2608,7 +2609,7 @@ void CDirectVobSubFilter::SetYuvMatrix()
         m_xy_int_opt[INT_TEXT_RENDERER_MODE] = static_cast<int>(mode);
         for (POSITION pos{ m_pSubStreams.GetHeadPosition() }; pos != nullptr;)
         {
-            CComPtr<ISubStream> pSubStream{ m_pSubStreams.GetNext(pos) };
+            const CComPtr<ISubStream> pSubStream{ m_pSubStreams.GetNext(pos) };
             if (CRenderedTextSubtitle * rts{ dynamic_cast<CRenderedTextSubtitle*>(pSubStream.p) })
             {
                 rts->SetTextRendererMode(mode);
@@ -2622,7 +2623,7 @@ void CDirectVobSubFilter::SetYuvMatrix()
     return hr;
 }
 
-[[nodiscard]] HRESULT CDirectVobSubFilter::DoGetField(const unsigned field, void* value)
+[[nodiscard]] HRESULT CDirectVobSubFilter::DoGetField(unsigned field, void* value)
 {
     HRESULT hr{ NOERROR };
     switch (field)
@@ -2641,7 +2642,7 @@ void CDirectVobSubFilter::SetYuvMatrix()
         if (dynamic_cast<CRenderedTextSubtitle*>(pSubStream) != nullptr)
         {
             hr = S_OK;
-            CRenderedTextSubtitle* rts{ dynamic_cast<CRenderedTextSubtitle*>(pSubStream) };
+            CRenderedTextSubtitle* const rts{ dynamic_cast<CRenderedTextSubtitle*>(pSubStream) };
             *reinterpret_cast<int*>(value) = rts->m_styles.GetCount();
         }
         else
@@ -2671,7 +2672,7 @@ void CDirectVobSubFilter::SetYuvMatrix()
     }
     if (dynamic_cast<CRenderedTextSubtitle*>(curSubStream) != nullptr)
     {
-        CRenderedTextSubtitle* rts{ dynamic_cast<CRenderedTextSubtitle*>(curSubStream) };
+        CRenderedTextSubtitle* const rts{ dynamic_cast<CRenderedTextSubtitle*>(curSubStream) };
         if (static_cast<std::size_t>(count) != rts->m_styles.GetCount())
         {
             return E_INVALIDARG;
@@ -2680,7 +2681,7 @@ void CDirectVobSubFilter::SetYuvMatrix()
         int i{ 0 };
         while (pos)
         {
-            CSTSStyleMap::CPair* pair{ rts->m_styles.GetNext(pos) };
+            CSTSStyleMap::CPair* const pair{ rts->m_styles.GetNext(pos) };
             if (!pair)
             {
                 return E_FAIL;
@@ -2715,7 +2716,7 @@ void CDirectVobSubFilter::SetYuvMatrix()
     }
     if (dynamic_cast<CRenderedTextSubtitle*>(curSubStream) != nullptr)
     {
-        CRenderedTextSubtitle* rts{ dynamic_cast<CRenderedTextSubtitle*>(curSubStream) };
+        CRenderedTextSubtitle* const rts{ dynamic_cast<CRenderedTextSubtitle*>(curSubStream) };
         if (static_cast<std::size_t>(count) != rts->m_styles.GetCount())
         {
             return E_INVALIDARG;
@@ -2785,7 +2786,7 @@ void CDirectVobSubFilter::SetYuvMatrix()
 [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP CDirectVobSubFilter::XySetInt(const unsigned field, const int value)
 {
     CAutoLock cAutolock(&m_csSubLock);
-    HRESULT hr{ CDirectVobSub::XySetInt(field, value) };
+    const HRESULT hr{ CDirectVobSub::XySetInt(field, value) };
     if (hr != NOERROR)
     {
         return hr;
@@ -2853,7 +2854,7 @@ void CDirectVobSubFilter::ZeroObj4OSD()
         lf.lfOutPrecision = OUT_CHARACTER_PRECIS;
         lf.lfClipPrecision = CLIP_DEFAULT_PRECIS;
         lf.lfQuality = ANTIALIASED_QUALITY;
-        HDC hdc{ GetDC(nullptr) };
+        const HDC hdc{ GetDC(nullptr) };
         lf.lfHeight = 16;
         // MulDiv(20, GetDeviceCaps(hdc, LOGPIXELSY), 54);
         ReleaseDC(nullptr, hdc);

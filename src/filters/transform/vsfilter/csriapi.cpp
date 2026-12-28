@@ -55,10 +55,10 @@ CSRIAPI csri_inst* csri_open_file([[maybe_unused]] csri_rend* renderer, const ch
         return nullptr;
     }
     ++namesize;
-    wchar_t* namebuf{ new wchar_t[namesize] };
+    wchar_t* const namebuf{ new wchar_t[namesize] };
     MultiByteToWideChar(CP_UTF8, 0, filename, -1, namebuf, namesize);
 
-    csri_inst* inst{ new csri_inst() };
+    csri_inst* const inst{ new csri_inst() };
     inst->cs = new CCritSec();
     inst->rts = new CRenderedTextSubtitle(inst->cs);
     if (inst->rts->Open(CString(namebuf), DEFAULT_CHARSET))
@@ -83,7 +83,7 @@ CSRIAPI csri_inst* csri_open_mem([[maybe_unused]] csri_rend* renderer, const voi
     AMTRACE((TEXT(__FUNCTION__), 0));
     // This is actually less effecient than opening a file, since this first writes the memory data to a temp file,
     // then opens that file and parses from that.
-    csri_inst* inst{ new csri_inst() };
+    csri_inst* const inst{ new csri_inst() };
 
     inst->cs = new CCritSec();
     inst->rts = new CRenderedTextSubtitle(inst->cs);

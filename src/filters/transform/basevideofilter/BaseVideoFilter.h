@@ -21,6 +21,8 @@
 
 #pragma once
 
+#include <array>
+
 struct OutputFormatBase
 {
     const GUID* subtype;
@@ -34,16 +36,16 @@ enum ColorSpaceDir
     INPUT_COLOR_SPACE = 0,
     OUTPUT_COLOR_SPACE = 1
 };
-[[nodiscard]] CString GetColorSpaceName(ColorSpaceId colorSpace, ColorSpaceDir inputOrOutput);
-UINT GetOutputColorSpaceNumber();
-UINT GetInputColorSpaceNumber();
+[[nodiscard]] CString GetColorSpaceName(const ColorSpaceId colorSpace, const ColorSpaceDir inputOrOutput);
+[[nodiscard]] UINT GetOutputColorSpaceNumber();
+[[nodiscard]] UINT GetInputColorSpaceNumber();
 [[nodiscard]] ColorSpaceId Subtype2OutputColorSpaceId(const GUID& subtype, ColorSpaceId startPos = 0);
 
 class CBaseVideoFilter : public CTransformFilter
 {
 private:
     HRESULT Receive(IMediaSample* pIn);
-    [[nodiscard]] HRESULT ReconnectOutput(int w, int h);
+    [[nodiscard]] HRESULT ReconnectOutput(const int w, const int h);
 
     // these are private for a reason, don't bother them
     DWORD m_win, m_hin, m_arxin, m_aryin;
@@ -58,15 +60,15 @@ protected:
     int m_w, m_h, m_arx, m_ary;
 
     static const int MAX_COLOR_SPACE_NUM{ 256 };
-    const GUID* m_inputFmt[MAX_COLOR_SPACE_NUM];
+    std::array<const GUID*, MAX_COLOR_SPACE_NUM> m_inputFmt{};
     int m_inputFmtCount;
 
-    const OutputFormatBase* m_outputFmt[MAX_COLOR_SPACE_NUM];
+    std::array<const OutputFormatBase*, MAX_COLOR_SPACE_NUM> m_outputFmt{};
     int m_outputFmtCount;
 
-    [[nodiscard]] HRESULT GetDeliveryBuffer(int w, int h, IMediaSample** ppOut);
-    [[nodiscard]] HRESULT CopyBuffer(BYTE* pOut, BYTE* pIn, int w, int h, int pitchIn, const GUID& subtype, bool fInterlaced = false);
-    [[nodiscard]] HRESULT CopyBuffer(BYTE* pOut, BYTE** ppIn, int w, int h, int pitchIn, const GUID& subtype, bool fInterlaced = false);
+    [[nodiscard]] HRESULT GetDeliveryBuffer(const int w, const int h, IMediaSample** ppOut);
+    [[nodiscard]] HRESULT CopyBuffer(BYTE* const pOut, BYTE* const pIn, const int w, const int h, const int pitchIn, const GUID& subtype, const bool fInterlaced = false);
+    [[nodiscard]] HRESULT CopyBuffer(BYTE* pOut, BYTE** const ppIn, const int w, int h, int pitchIn, const GUID& subtype, const bool fInterlaced = false);
 
     virtual void GetOutputSize(int& w, int& h, int& arx, int& ary) {}
     using CTransformFilter::Transform;
@@ -77,13 +79,13 @@ protected:
     void InitOutputColorSpaces();
     virtual void GetInputColorspaces(ColorSpaceId* preferredOrder, UINT* count);
     virtual void GetOutputColorspaces(ColorSpaceId* preferredOrder, UINT* count);
-    [[nodiscard]] HRESULT GetUpstreamOutputPriority(int* priorities, UINT count);
-    [[nodiscard]] HRESULT CombineOutputPriority(ColorSpaceId* preferredOrder, UINT* count);
+    [[nodiscard]] HRESULT GetUpstreamOutputPriority(int* const priorities, const UINT count);
+    [[nodiscard]] HRESULT CombineOutputPriority(ColorSpaceId* const preferredOrder, UINT* count);
     [[nodiscard]] int GetInputSubtypePosition(const GUID& subtype);
-    [[nodiscard]] int GetOutputSubtypePosition(const GUID& subtype, int startPos = 0);
+    [[nodiscard]] int GetOutputSubtypePosition(const GUID& subtype, const int startPos = 0);
 
 public:
-    CBaseVideoFilter(TCHAR* pName, LPUNKNOWN lpunk, HRESULT* phr, REFCLSID clsid, long cBuffers = 1);
+    CBaseVideoFilter(TCHAR* const pName, const LPUNKNOWN lpunk, HRESULT* phr, REFCLSID clsid, const long cBuffers = 1);
     virtual ~CBaseVideoFilter();
 
     [[nodiscard]] int GetPinCount();
@@ -92,7 +94,7 @@ public:
     [[nodiscard]] HRESULT CheckInputType(const CMediaType* mtIn);
     [[nodiscard]] HRESULT CheckOutputType(const CMediaType& mtOut);
     [[nodiscard]] HRESULT CheckTransform(const CMediaType* mtIn, const CMediaType* mtOut);
-    [[nodiscard]] HRESULT CheckReconnect(const CMediaType* mtIn, const CMediaType* mtOut);
+    [[nodiscard]] HRESULT CheckReconnect(const CMediaType* const mtIn, const CMediaType* const mtOut);
     [[nodiscard]] HRESULT DecideBufferSize(IMemAllocator* pAllocator, ALLOCATOR_PROPERTIES* pProperties);
     [[nodiscard]] HRESULT GetMediaType(int iPosition, CMediaType* pMediaType);
     [[nodiscard]] HRESULT SetMediaType(PIN_DIRECTION dir, const CMediaType* pmt);
@@ -118,7 +120,7 @@ class CBaseVideoInputPin : public CTransformInputPin
     CBaseVideoInputAllocator* m_pAllocator;
 
 public:
-    CBaseVideoInputPin(TCHAR* pObjectName, CBaseVideoFilter* pFilter, HRESULT* phr, LPCWSTR pName);
+    CBaseVideoInputPin(TCHAR* const pObjectName, CBaseVideoFilter* const pFilter, HRESULT* const phr, const LPCWSTR pName);
     ~CBaseVideoInputPin();
 
     [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP GetAllocator(IMemAllocator** ppAllocator);
@@ -128,7 +130,7 @@ public:
 class CBaseVideoOutputPin : public CTransformOutputPin
 {
 public:
-    CBaseVideoOutputPin(TCHAR* pObjectName, CBaseVideoFilter* pFilter, HRESULT* phr, LPCWSTR pName);
+    CBaseVideoOutputPin(TCHAR* const pObjectName, CBaseVideoFilter* const pFilter, HRESULT* const phr, const LPCWSTR pName);
 
     [[nodiscard]] HRESULT CheckMediaType(const CMediaType* mtOut);
     // DECLSPEC_NOTHROW STDMETHODIMP EnumMediaTypes( IEnumMediaTypes **ppEnum );

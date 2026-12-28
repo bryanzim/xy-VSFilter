@@ -45,10 +45,10 @@ namespace ssf
 
         StringMapW<float> offset;
 
-        POSITION pos = defs.GetHeadPosition();
+        POSITION pos{ defs.GetHeadPosition() };
         while (pos)
         {
-            Definition* pDef = defs.GetNext(pos);
+            Definition* const pDef{ defs.GetNext(pos) };
 
             try
             {
@@ -65,19 +65,19 @@ namespace ssf
         }
     }
 
-    void SubtitleFile::Append(InputStream& s, float start, float stop, bool fSetTime)
+    void SubtitleFile::Append(InputStream& s, const float start, const float stop, const bool fSetTime)
     {
-        Reference* pRootRef = GetRootRef();
+        Reference* const pRootRef{ GetRootRef() };
 
         ParseDefs(s, pRootRef);
 
         CAtlList<Definition*> defs;
         GetNewDefs(defs);
 
-        POSITION pos = defs.GetHeadPosition();
+        POSITION pos{ defs.GetHeadPosition() };
         while (pos)
         {
-            Definition* pDef = defs.GetNext(pos);
+            Definition* const pDef{ defs.GetNext(pos) };
 
             if ((pDef->m_parent == pRootRef) && (pDef->m_type == L"subtitle") && (*pDef)[L"@"].IsValue())
             {
@@ -111,7 +111,7 @@ namespace ssf
         Commit();
     }
 
-    bool SubtitleFile::Lookup(float at, CAutoPtrList<Subtitle>& subs)
+    bool SubtitleFile::Lookup(const float at, CAutoPtrList<Subtitle>& subs)
     {
         if (!subs.IsEmpty())
         {
@@ -122,16 +122,16 @@ namespace ssf
         CAtlList<SegmentItem> sis;
         m_segments.Lookup(at, sis);
 
-        POSITION pos = sis.GetHeadPosition();
+        POSITION pos{ sis.GetHeadPosition() };
         while (pos)
         {
-            SegmentItem& si = sis.GetNext(pos);
+            const SegmentItem& si{ sis.GetNext(pos) };
 
             CAutoPtr<Subtitle> s(new Subtitle(this));
 
             if (s->Parse(si.pDef, si.start, si.stop, at))
             {
-                for (POSITION subPos = subs.GetHeadPosition(); subPos; subs.GetNext(subPos))
+                for (POSITION subPos{ subs.GetHeadPosition() }; subPos; subs.GetNext(subPos))
                 {
                     if (s->m_layer < subs.GetAt(subPos)->m_layer)
                     {
@@ -152,7 +152,7 @@ namespace ssf
 
     //
 
-    SubtitleFile::Segment::Segment(float start, float stop, const SegmentItem* si)
+    SubtitleFile::Segment::Segment(const float start, const float stop, const SegmentItem* const si)
     {
         m_start = start;
         m_stop = stop;
@@ -183,7 +183,7 @@ namespace ssf
         m_index.RemoveAll();
     }
 
-    void SubtitleFile::SegmentList::Insert(float start, float stop, Definition* pDef)
+    void SubtitleFile::SegmentList::Insert(float start, float stop, Definition* const pDef)
     {
         if (start >= stop)
         {
@@ -193,7 +193,7 @@ namespace ssf
 
         m_index.RemoveAll();
 
-        SegmentItem si = { pDef, start, stop };
+        const SegmentItem si{ pDef, start, stop };
 
         if (IsEmpty())
         {
@@ -201,8 +201,8 @@ namespace ssf
             return;
         }
 
-        Segment& head = GetHead();
-        Segment& tail = GetTail();
+        const Segment& head{ GetHead() };
+        const Segment& tail{ GetTail() };
 
         if ((start >= tail.m_stop) && (stop > tail.m_stop))
         {
@@ -234,9 +234,9 @@ namespace ssf
                 stop = tail.m_stop;
             }
 
-            for (POSITION pos = GetHeadPosition(); pos; GetNext(pos))
+            for (POSITION pos{ GetHeadPosition() }; pos; GetNext(pos))
             {
-                Segment& s = GetAt(pos);
+                Segment& s{ GetAt(pos) };
 
                 if (start >= s.m_stop)
                 {
@@ -249,7 +249,7 @@ namespace ssf
 
                 if ((s.m_start < start) && (start < s.m_stop))
                 {
-                    Segment s2 = s;
+                    Segment s2{ s };
                     s2.m_start = start;
                     InsertAfter(pos, s2);
                     s.m_stop = start;
@@ -262,7 +262,7 @@ namespace ssf
                     }
                     else if (stop < s.m_stop)
                     {
-                        Segment s2 = s;
+                        Segment s2{ s };
                         s2.m_start = stop;
                         InsertAfter(pos, s2);
                         s.m_stop = stop;
@@ -274,12 +274,12 @@ namespace ssf
         }
     }
 
-    std::size_t SubtitleFile::SegmentList::Index(bool fForce)
+    std::size_t SubtitleFile::SegmentList::Index(const bool fForce)
     {
         if (m_index.IsEmpty() || fForce)
         {
             m_index.RemoveAll();
-            POSITION pos = GetHeadPosition();
+            POSITION pos{ GetHeadPosition() };
             while (pos)
             {
                 m_index.Add(&GetNext(pos));
@@ -289,7 +289,7 @@ namespace ssf
         return m_index.GetCount();
     }
 
-    void SubtitleFile::SegmentList::Lookup(float at, CAtlList<SegmentItem>& sis)
+    void SubtitleFile::SegmentList::Lookup(const float at, CAtlList<SegmentItem>& sis)
     {
         sis.RemoveAll();
 
@@ -300,7 +300,7 @@ namespace ssf
         }
     }
 
-    bool SubtitleFile::SegmentList::Lookup(float at, std::size_t& k)
+    bool SubtitleFile::SegmentList::Lookup(const float at, std::size_t& k)
     {
         if (!Index())
         {
@@ -340,15 +340,14 @@ namespace ssf
         return false;
     }
 
-    const SubtitleFile::Segment* SubtitleFile::SegmentList::GetSegment(std::size_t k)
+    const SubtitleFile::Segment* SubtitleFile::SegmentList::GetSegment(const std::size_t k)
     {
         return (0 <= k) && (k < m_index.GetCount()) ? m_index[k] : nullptr;
     }
 
     // TODO: this should be overridable from outside
 
-    LPCWSTR SubtitleFile::s_predef =
-        L"color#white {a: 255; r: 255; g: 255; b: 255;}; \n"
+    LPCWSTR SubtitleFile::s_predef{ L"color#white {a: 255; r: 255; g: 255; b: 255;}; \n"
         L"color#black {a: 255; r: 0; g: 0; b: 0;}; \n"
         L"color#gray {a: 255; r: 128; g: 128; b: 128;}; \n"
         L"color#red {a: 255; r: 255; g: 0; b: 0;}; \n"
@@ -448,5 +447,5 @@ namespace ssf
         L"			width: 0; \n"
         L"		}; \n"
         L"	}; \n"
-        L"}; \n";
+        L"}; \n" };
 }

@@ -7,12 +7,12 @@ class XySubFilter;
 class SubtitleInputPin2 : public CSubtitleInputPin
 {
 public:
-    SubtitleInputPin2(XySubFilter* pFilter, CCritSec* pLock, CCritSec* pSubLock, HRESULT* phr);
+    SubtitleInputPin2(XySubFilter* const pFilter, CCritSec* const pLock, CCritSec* const pSubLock, HRESULT* const phr);
 
 protected:
     virtual void AddSubStream(ISubStream* pSubStream);
     virtual void RemoveSubStream(ISubStream* pSubStream);
-    virtual void InvalidateSubtitle(REFERENCE_TIME rtStart, ISubStream* pSubStream);
+    virtual void InvalidateSubtitle(const REFERENCE_TIME rtStart, ISubStream* pSubStream);
 
     [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP_(CSubtitleInputPinHelper*) CreateHelper(const CMediaType& mt, IPin* pReceivePin);
 

@@ -31,7 +31,7 @@ protected:
     CCritSec* m_pLock;
 
 public:
-    explicit CSubPicProviderImpl(CCritSec* pLock);
+    explicit CSubPicProviderImpl(CCritSec* const pLock);
     virtual ~CSubPicProviderImpl();
 
     DECLARE_IUNKNOWN

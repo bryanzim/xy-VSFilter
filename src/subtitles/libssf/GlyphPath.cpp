@@ -48,8 +48,8 @@ namespace ssf
 
     void GlyphPath::MovePoints(const CPoint& o)
     {
-        std::size_t n{ points.GetCount() };
-        POINT* p = points.GetData();
+        const std::size_t n{ points.GetCount() };
+        POINT* const p{ points.GetData() };
 
         unsigned int i{ 0U };
 
@@ -61,14 +61,14 @@ namespace ssf
                 p[i].y += o.y;
             }
 
-            __m128i oo = _mm_set_epi32(o.y, o.x, o.y, o.x);
+            __m128i oo{ _mm_set_epi32(o.y, o.x, o.y, o.x) };
 
-            for (unsigned int j{ i + ((n - i) & ~7) }; i < j; i += 8)
+            for (const unsigned int j{ i + ((n - i) & ~7) }; i < j; i += 8)
             {
-                __m128i r0 = _mm_load_si128(reinterpret_cast<__m128i*>(&p[i + 0U]));
-                __m128i r1 = _mm_load_si128(reinterpret_cast<__m128i*>(&p[i + 2U]));
-                __m128i r2 = _mm_load_si128(reinterpret_cast<__m128i*>(&p[i + 4U]));
-                __m128i r3 = _mm_load_si128(reinterpret_cast<__m128i*>(&p[i + 6U]));
+                __m128i r0{ _mm_load_si128(reinterpret_cast<__m128i*>(&p[i + 0U])) };
+                __m128i r1{ _mm_load_si128(reinterpret_cast<__m128i*>(&p[i + 2U])) };
+                __m128i r2{ _mm_load_si128(reinterpret_cast<__m128i*>(&p[i + 4U])) };
+                __m128i r3{ _mm_load_si128(reinterpret_cast<__m128i*>(&p[i + 6U])) };
                 _mm_store_si128(reinterpret_cast<__m128i*>(&p[i + 0U]), _mm_add_epi32(r0, oo));
                 _mm_store_si128(reinterpret_cast<__m128i*>(&p[i + 2U]), _mm_add_epi32(r1, oo));
                 _mm_store_si128(reinterpret_cast<__m128i*>(&p[i + 4U]), _mm_add_epi32(r2, oo));
@@ -83,7 +83,7 @@ namespace ssf
         }
     }
 
-    void GlyphPath::Enlarge(const GlyphPath& src, float size)
+    void GlyphPath::Enlarge(const GlyphPath& src, const float size)
     {
         types.SetCount(src.types.GetCount());
         points.SetCount(src.points.GetCount());
@@ -98,8 +98,8 @@ namespace ssf
             {
                 end = i - 1U;
 
-                bool cw{ true }; // TODO: determine orientation (ttf is always cw and we are sill before Transform)
-                float rotate{ static_cast<float>(cw ? -M_PI_2 : M_PI_2) };
+                const bool cw{ true }; // TODO: determine orientation (ttf is always cw and we are sill before Transform)
+                const float rotate{ static_cast<float>(cw ? -M_PI_2 : M_PI_2) };
 
                 CPoint prev{ src.points[end] };
                 CPoint cur{ src.points[start] };
@@ -126,11 +126,11 @@ namespace ssf
                         next = src.points[l];
                     }
 
-                    CPoint in{ cur - prev };
-                    CPoint out{ next - cur };
+                    const CPoint in{ cur - prev };
+                    const CPoint out{ next - cur };
 
-                    float angle_in{ static_cast<float>(std::atan2(static_cast<float>(in.y), static_cast<float>(in.x))) };
-                    float angle_out{ static_cast<float>(std::atan2(static_cast<float>(out.y), static_cast<float>(out.x))) };
+                    const float angle_in{ static_cast<float>(std::atan2(static_cast<float>(in.y), static_cast<float>(in.x))) };
+                    const float angle_out{ static_cast<float>(std::atan2(static_cast<float>(out.y), static_cast<float>(out.x))) };
                     float angle_diff{ angle_out - angle_in };
                     if (angle_diff < 0)
                     {
@@ -184,8 +184,8 @@ namespace ssf
                         scale = 0.1f;
                     }
 
-                    float angle{ angle_in + angle_diff / 2 - rotate };
-                    float radius{ -size / scale }; // FIXME
+                    const float angle{ angle_in + angle_diff / 2 - rotate };
+                    const float radius{ -size / scale }; // FIXME
 
                     p.x = static_cast<int>(radius * std::cos(angle) + 0.5);
                     p.y = static_cast<int>(radius * std::sin(angle) + 0.5);

@@ -13,16 +13,16 @@ interface IXyOptions;
 class SimpleSubPicProvider : public CUnknown, public ISimpleSubPicProvider
 {
 public:
-    SimpleSubPicProvider(int alpha_blt_dst_type, SIZE spd_size, RECT video_rect, IXyOptions* consumer, HRESULT* phr = nullptr);
+    SimpleSubPicProvider(const int alpha_blt_dst_type, const SIZE spd_size, const RECT video_rect, IXyOptions* const consumer, HRESULT* phr = nullptr);
     virtual ~SimpleSubPicProvider();
 
     DECLARE_IUNKNOWN
     [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv);
 
-    [[nodiscard]] bool LookupSubPicEx(REFERENCE_TIME rtNow, IXySubRenderFrame** sub_render_frame);
+    [[nodiscard]] bool LookupSubPicEx(const REFERENCE_TIME rtNow, IXySubRenderFrame** sub_render_frame);
     [[nodiscard]] HRESULT GetSubPicProviderEx(ISubPicProviderEx2** pSubPicProviderEx);
-    [[nodiscard]] HRESULT RenderTo(IXySubRenderFrame** pSubPic, REFERENCE_TIME rtStart, REFERENCE_TIME rtStop, double fps, BOOL bIsAnimated);
-    [[nodiscard]] bool IsSpdColorTypeSupported(int type);
+    [[nodiscard]] HRESULT RenderTo(IXySubRenderFrame** const pSubPic, const REFERENCE_TIME rtStart, const REFERENCE_TIME rtStop, const double fps, const BOOL bIsAnimated);
+    [[nodiscard]] bool IsSpdColorTypeSupported(const int type);
 
 public:
     // ISimpleSubPicProvider
@@ -70,8 +70,8 @@ protected:
 class SimpleSubPicProvider2 : public CUnknown, public ISimpleSubPicProvider
 {
 public:
-    SimpleSubPicProvider2(int alpha_blt_dst_type, SIZE max_size, SIZE cur_size, RECT video_rect,
-                          IXyOptions* consumer, HRESULT* phr = nullptr);
+    SimpleSubPicProvider2(const int alpha_blt_dst_type, const SIZE max_size, const SIZE cur_size, const RECT video_rect,
+                          IXyOptions* const consumer, HRESULT* phr = nullptr);
     virtual ~SimpleSubPicProvider2();
 
     DECLARE_IUNKNOWN

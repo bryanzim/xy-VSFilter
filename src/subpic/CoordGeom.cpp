@@ -20,7 +20,7 @@
  */
 
 #include "stdafx.h"
-#include <math.h>
+#include <cmath>
 #include "CoordGeom.h"
 
 #define EPSILON (1e-7)
@@ -31,14 +31,14 @@
 // Vector
 //
 
-Vector::Vector(float ax, float ay, float az)
+Vector::Vector(const float ax, const float ay, const float az)
 {
     x = ax;
     y = ay;
     z = az;
 }
 
-void Vector::Set(float ax, float ay, float az)
+void Vector::Set(const float ax, const float ay, const float az)
 
 {
     x = ax;
@@ -80,7 +80,7 @@ void Vector::Set(float ax, float ay, float az)
 [[nodiscard]] Vector Vector::Unit() const
 
 {
-    float l{ Length() };
+    const float l{ Length() };
     if (!l || (l == 1))
     {
         return (*this);
@@ -107,14 +107,14 @@ void Vector::Set(float ax, float ay, float az)
 
 [[nodiscard]] float Vector::Angle(const Vector& a) const
 {
-    float angle{ *this | a };
+    const float angle{ *this | a };
     return ((angle > 1) ? 0 : (angle < -1) ? PI
                                            : std::acos(angle));
 }
 
 void Vector::Angle(float& u, float& v) const
 {
-    Vector n{ Unit() };
+    const Vector n{ Unit() };
 
     u = std::asin(n.y);
 
@@ -173,15 +173,15 @@ void Vector::Angle(float& u, float& v) const
 [[nodiscard]] Vector Vector::Refract(const Vector& N, const float nFront, const float nBack, float* nOut) const
 
 {
-    Vector D{ -*this };
+    const Vector D{ -*this };
 
-    float N_dot_D{ (N | D) };
-    float n{ N_dot_D >= 0 ? (nFront / nBack) : (nBack / nFront) };
+    const float N_dot_D{ (N | D) };
+    const float n{ N_dot_D >= 0 ? (nFront / nBack) : (nBack / nFront) };
 
-    Vector cos_D{ N * N_dot_D };
-    Vector sin_T{ (cos_D - D) * n };
+    const Vector cos_D{ N * N_dot_D };
+    const Vector sin_T{ (cos_D - D) * n };
 
-    float len_sin_T{ sin_T | sin_T };
+    const float len_sin_T{ sin_T | sin_T };
 
     if (len_sin_T > 1)
     {
@@ -209,15 +209,15 @@ void Vector::Angle(float& u, float& v) const
 [[nodiscard]] Vector Vector::Refract2(const Vector& N, const float nFrom, const float nTo, float* nOut) const
 
 {
-    Vector D{ -*this };
+    const Vector D{ -*this };
 
-    float N_dot_D{ (N | D) };
-    float n{ nFrom / nTo };
+    const float N_dot_D{ (N | D) };
+    const float n{ nFrom / nTo };
 
-    Vector cos_D{ N * N_dot_D };
-    Vector sin_T{ (cos_D - D) * n };
+    const Vector cos_D{ N * N_dot_D };
+    const Vector sin_T{ (cos_D - D) * n };
 
-    float len_sin_T{ sin_T | sin_T };
+    const float len_sin_T{ sin_T | sin_T };
 
     if (len_sin_T > 1)
     {
@@ -400,7 +400,7 @@ void Ray::Set(const Vector& origin, const Vector& direction)
 
 [[nodiscard]] float Ray::GetDistanceFrom(const Ray& r) const
 {
-    float t{ (d | r.d) };
+    const float t{ (d | r.d) };
     if (IsZero(t))
     {
         return (-BIGNUMBER);
@@ -410,7 +410,7 @@ void Ray::Set(const Vector& origin, const Vector& direction)
 
 [[nodiscard]] float Ray::GetDistanceFrom(const Vector& v) const
 {
-    float t{ ((v - p) | d) / (d | d) };
+    const float t{ ((v - p) | d) / (d | d) };
     return (((p + d * t) - v).Length());
 }
 
@@ -423,7 +423,7 @@ Vector Ray::operator[](float t) const
 // XForm
 //
 
-XForm::XForm(const Ray& r, const Vector& s, bool isWorldToLocal)
+XForm::XForm(const Ray& r, const Vector& s, const bool isWorldToLocal)
 {
     Initalize(r, s, isWorldToLocal);
 }

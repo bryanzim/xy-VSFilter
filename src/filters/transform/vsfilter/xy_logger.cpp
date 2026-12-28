@@ -87,10 +87,10 @@ namespace xy_logger
         return true;
     }
 
-    void write_file(const char* filename, const void* buff, const int size)
+    void write_file(const char* const filename, const void* const buff, const int size)
     {
         FILE* out_file{ nullptr };
-        int rv{ fopen_s(&out_file, filename, "ab") };
+        const int rv{ fopen_s(&out_file, filename, "ab") };
         if ((rv != 0) || !out_file)
         {
             XY_LOG_ERROR("Failed to open file: " << filename);
@@ -100,20 +100,20 @@ namespace xy_logger
         std::fclose(out_file);
     }
 
-    void DumpPackBitmap2File(POINT pos, SIZE size, const LPCVOID pixels, const int pitch, const char* filename)
+    void DumpPackBitmap2File(POINT pos, SIZE size, const LPCVOID pixels, const int pitch, const char* const filename)
     {
         using namespace std;
 
         ofstream axxx(filename, ios_base::app);
-        int h{ size.cy };
-        int w{ size.cx };
+        const int h{ size.cy };
+        const int w{ size.cx };
         const BYTE* src{ reinterpret_cast<const BYTE*>(pixels) };
 
         axxx << "pos:(" << pos.x << "," << pos.y << ") size:(" << size.cx << "," << size.cy << ")" << std::endl;
         for (int i{ 0 }; i < h; ++i, src += pitch)
         {
             const BYTE* s2{ src };
-            const BYTE* s2end{ s2 + w * 4U };
+            const BYTE* const s2end{ s2 + w * 4U };
             for (; s2 < s2end; s2 += 4)
             {
                 axxx << static_cast<int>(s2[0U]) << "," << static_cast<int>(s2[1U]) << "," << static_cast<int>(s2[2U]) << "," << static_cast<int>(s2[3U]) << ",";
@@ -156,7 +156,7 @@ namespace xy_logger
         {
             /* Dump the contents of the BITMAPINFOHEADER structure */
             BITMAPINFOHEADER* pbmi{ HEADER(pmtIn->pbFormat) };
-            VIDEOINFOHEADER* pVideoInfo{ reinterpret_cast<VIDEOINFOHEADER*>(pmtIn->pbFormat) };
+            VIDEOINFOHEADER* const pVideoInfo{ reinterpret_cast<VIDEOINFOHEADER*>(pmtIn->pbFormat) };
 
             XY_LOG_TRACE(_T("Source rectangle :") << pVideoInfo->rcSource);
 
@@ -189,7 +189,7 @@ namespace xy_logger
             {
                 /* Dump the contents of the WAVEFORMATEX type-specific format structure */
 
-                WAVEFORMATEX* pwfx{ reinterpret_cast<WAVEFORMATEX*>(pmtIn->pbFormat) };
+                WAVEFORMATEX* const pwfx{ reinterpret_cast<WAVEFORMATEX*>(pmtIn->pbFormat) };
                 XY_LOG_TRACE(_T("wFormatTag     :") << pwfx->wFormatTag);
                 XY_LOG_TRACE(_T("nChannels      :") << pwfx->nChannels);
                 XY_LOG_TRACE(_T("nSamplesPerSec :") << pwfx->nSamplesPerSec);
@@ -215,7 +215,7 @@ namespace xy_logger
 #endif
     }
 
-    void XyDumpGraph(IFilterGraph* pGraph, const DWORD dwLevel)
+    void XyDumpGraph(IFilterGraph* const pGraph, const DWORD dwLevel)
     {
 #if ENABLE_XY_LOG
         if (!pGraph)

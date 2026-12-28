@@ -495,7 +495,7 @@ int VIHSIZE{ countof(vihs) };
     return (ret);
 }
 
-void CorrectMediaType(AM_MEDIA_TYPE* pmt)
+void CorrectMediaType(AM_MEDIA_TYPE* const pmt)
 {
     if (!pmt)
     {
@@ -506,7 +506,7 @@ void CorrectMediaType(AM_MEDIA_TYPE* pmt)
 
     if (mt.formattype == FORMAT_VideoInfo)
     {
-        VIDEOINFOHEADER* vih{ reinterpret_cast<VIDEOINFOHEADER*>(mt.pbFormat) };
+        VIDEOINFOHEADER* const vih{ reinterpret_cast<VIDEOINFOHEADER*>(mt.pbFormat) };
 
         for (int i{ 0 }; i < VIHSIZE; ++i)
         {
@@ -521,7 +521,7 @@ void CorrectMediaType(AM_MEDIA_TYPE* pmt)
     }
     else if (mt.formattype == FORMAT_VideoInfo2)
     {
-        VIDEOINFOHEADER2* vih2{ reinterpret_cast<VIDEOINFOHEADER2*>(mt.pbFormat) };
+        VIDEOINFOHEADER2* const vih2{ reinterpret_cast<VIDEOINFOHEADER2*>(mt.pbFormat) };
 
         for (int i{ 0 }; i < VIHSIZE; ++i)
         {

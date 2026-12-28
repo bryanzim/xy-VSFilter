@@ -22,6 +22,7 @@
 #pragma once
 
 #include <afx.h>
+#include <array>
 #include <vector>
 
 #include "StdioFile64.h"
@@ -41,7 +42,7 @@ private:
     enc m_encoding, m_defaultencoding;
     int m_offset;
 
-    unsigned char m_readbuffer[4096U];
+    std::array<unsigned char, 4096U> m_readbuffer{};
     std::size_t m_bufferPos;
     std::size_t m_bufferCount;
     std::vector<wchar_t> m_convertedBuffer;
@@ -56,13 +57,13 @@ private:
     [[nodiscard]] bool ReadLine();
 
 public:
-    explicit CTextFile(enc e = DEFAULT_ENCODING);
+    explicit CTextFile(const enc e = DEFAULT_ENCODING);
 
     using CStdioFile64::Open;
     [[nodiscard]] virtual bool Open(LPCTSTR lpszFileName);
     [[nodiscard]] virtual bool Save(LPCTSTR lpszFileName, enc e /*= DEFAULT_ENCODING*/);
 
-    void SetEncoding(enc e);
+    void SetEncoding(const enc e);
     [[nodiscard]] enc GetEncoding();
     [[nodiscard]] bool IsUnicode();
 
@@ -73,9 +74,9 @@ public:
 
     [[nodiscard]] ULONGLONG GetPosition() const;
     [[nodiscard]] ULONGLONG GetLength() const;
-    [[nodiscard]] ULONGLONG Seek(LONGLONG lOff, UINT nFrom);
+    [[nodiscard]] ULONGLONG Seek(LONGLONG lOff, const UINT nFrom);
 
-    void WriteString(LPCWSTR lpsz /*CStringW str*/);
+    void WriteString(const LPCWSTR lpsz /*CStringW str*/);
     [[nodiscard]] BOOL ReadString(CStringW& str);
 };
 
@@ -85,7 +86,7 @@ class CWebTextFile : public CTextFile
     CString m_tempfn;
 
 public:
-    explicit CWebTextFile(CTextFile::enc e = DEFAULT_ENCODING, LONGLONG llMaxSize = 1024 * 1024);
+    explicit CWebTextFile(const CTextFile::enc e = DEFAULT_ENCODING, const LONGLONG llMaxSize = 1024 * 1024);
 
     [[nodiscard]] bool Open(LPCTSTR lpszFileName);
     [[nodiscard]] bool Save(LPCTSTR lpszFileName, enc e /*= DEFAULT_ENCODING*/);

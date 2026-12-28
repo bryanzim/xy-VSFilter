@@ -49,26 +49,26 @@ namespace ssf
         NodePriority m_priority;
         bool m_predefined;
 
-        Node(NodeFactory* pnf, CStringW name);
+        Node(NodeFactory* const pnf, const CStringW name);
         virtual ~Node() {}
 
-        bool IsNameUnknown();
-        bool IsTypeUnknown();
-        bool IsType(CStringW type);
+        [[nodiscard]] bool IsNameUnknown();
+        [[nodiscard]] bool IsTypeUnknown();
+        [[nodiscard]] bool IsType(const CStringW type);
 
         virtual void AddTail(Node* pNode);
-        virtual void GetChildDefs(CAtlList<Definition*>& l, LPCWSTR type = nullptr, bool fFirst = true);
-        virtual void Dump(OutputStream& s, int level = 0, bool fLast = false) = 0;
+        virtual void GetChildDefs(CAtlList<Definition*>& l, LPCWSTR type = nullptr, const bool fFirst = true);
+        virtual void Dump(OutputStream& s, const int level = 0, const bool fLast = false) = 0;
     };
 
     class Reference : public Node
     {
     public:
-        Reference(NodeFactory* pnf, CStringW name);
+        Reference(NodeFactory* const pnf, const CStringW name);
         virtual ~Reference();
 
-        void GetChildDefs(CAtlList<Definition*>& l, LPCWSTR type = nullptr, bool fFirst = true);
-        void Dump(OutputStream& s, int level = 0, bool fLast = false);
+        void GetChildDefs(CAtlList<Definition*>& l, LPCWSTR type = nullptr, const bool fFirst = true);
+        void Dump(OutputStream& s, const int level = 0, const bool fLast = false);
     };
 
     class Definition : public Node
@@ -103,46 +103,46 @@ namespace ssf
         CStringW m_num_string;
 
         StringMapW<Definition*> m_type2def;
-        void RemoveFromCache(LPCWSTR type = nullptr);
+        void RemoveFromCache(const LPCWSTR type = nullptr);
 
         template <typename T>
-        void GetAsNumber(Number<T>& n, StringMapW<T>* n2n = nullptr);
+        void GetAsNumber(Number<T>& n, StringMapW<T>* const n2n = nullptr);
 
     public:
-        Definition(NodeFactory* pnf, CStringW name);
+        Definition(NodeFactory* const pnf, const CStringW name);
         virtual ~Definition();
 
-        bool IsVisible(Definition* pDef);
+        [[nodiscard]] bool IsVisible(Definition* const pDef);
 
         void AddTail(Node* pNode);
-        void Dump(OutputStream& s, int level = 0, bool fLast = false);
+        void Dump(OutputStream& s, const int level = 0, const bool fLast = false);
 
-        Definition& operator[](LPCWSTR type);
+        Definition& operator[](const LPCWSTR type);
 
-        bool IsValue(status_t s = (status_t)0);
+        [[nodiscard]] bool IsValue(const status_t s = static_cast<status_t>(0));
 
-        void SetAsValue(status_t s, CStringW v, CStringW u = L"");
-        void SetAsNumber(CStringW v, CStringW u = L"");
+        void SetAsValue(const status_t s, const CStringW v, const CStringW u = L"");
+        void SetAsNumber(const CStringW v, const CStringW u = L"");
 
         void GetAsString(CStringW& str);
-        void GetAsNumber(Number<int>& n, StringMapW<int>* n2n = nullptr);
-        void GetAsNumber(Number<DWORD>& n, StringMapW<DWORD>* n2n = nullptr);
-        void GetAsNumber(Number<float>& n, StringMapW<float>* n2n = nullptr);
+        void GetAsNumber(Number<int>& n, StringMapW<int>* const n2n = nullptr);
+        void GetAsNumber(Number<DWORD>& n, StringMapW<DWORD>* const n2n = nullptr);
+        void GetAsNumber(Number<float>& n, StringMapW<float>* const n2n = nullptr);
         template <typename T>
-        void GetAsNumber(T& t, StringMapW<T>* n2n = nullptr)
+        void GetAsNumber(T& t, StringMapW<T>* const n2n = nullptr)
         {
             Number<T> n;
             GetAsNumber(n, n2n);
             t = n.value;
         }
         void GetAsBoolean(bool& b);
-        bool GetAsTime(Time& t, StringMapW<float>& offset, StringMapW<float>* n2n = nullptr, int default_id = 0);
+        bool GetAsTime(Time& t, StringMapW<float>& offset, StringMapW<float>* const n2n = nullptr, const int default_id = 0);
 
         operator LPCWSTR();
         operator float();
         operator bool();
 
-        Definition* SetChildAsValue(CStringW path, status_t s, CStringW v, CStringW u = L"");
-        Definition* SetChildAsNumber(CStringW path, CStringW v, CStringW u = L"");
+        Definition* SetChildAsValue(const CStringW path, const status_t s, const CStringW v, const CStringW u = L"");
+        Definition* SetChildAsNumber(const CStringW path, const CStringW v, const CStringW u = L"");
     };
 }

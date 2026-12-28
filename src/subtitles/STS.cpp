@@ -36,6 +36,7 @@
 #include <regex>
 
 #include "..\dsutil\DSUtil.h"
+#include <array>
 
 // WebVTT helper RegexUtil from mpc-hc
 
@@ -64,7 +65,7 @@ namespace RegexUtil
 
 [[nodiscard]] std::size_t RegexUtil::stringMatch(const std::string& pattern, const std::string& text, regexResults& results)
 {
-    std::regex regex_pattern(pattern, RegexFlags);
+    const std::regex regex_pattern(pattern, RegexFlags);
     return stringMatch(regex_pattern, text, results);
 }
 
@@ -92,7 +93,7 @@ namespace RegexUtil
 
 [[nodiscard]] std::size_t RegexUtil::stringMatch(const std::string& pattern, const std::string& text, regexResult& result)
 {
-    std::regex regex_pattern(pattern, RegexFlags);
+    const std::regex regex_pattern(pattern, RegexFlags);
     return stringMatch(regex_pattern, text, result);
 }
 
@@ -114,7 +115,7 @@ namespace RegexUtil
 
 [[nodiscard]] std::size_t RegexUtil::wstringMatch(const std::wstring& pattern, const std::wstring& text, wregexResults& results)
 {
-    std::wregex regex_pattern(pattern, WRegexFlags);
+    const std::wregex regex_pattern(pattern, WRegexFlags);
     return wstringMatch(regex_pattern, text, results);
 }
 
@@ -142,7 +143,7 @@ namespace RegexUtil
 
 [[nodiscard]] std::size_t RegexUtil::wstringMatch(const std::wstring& pattern, const std::wstring& text, wregexResult& result)
 {
-    std::wregex regex_pattern(pattern, RegexFlags);
+    const std::wregex regex_pattern(pattern, RegexFlags);
     return wstringMatch(regex_pattern, text, result);
 }
 
@@ -176,11 +177,12 @@ namespace RegexUtil
 
 // gathered from http://www.netwave.or.jp/~shikai/shikai/shcolor.htm
 
-static struct htmlcolor
+struct htmlcolor
 {
     const TCHAR* name;
     DWORD color;
-} htmlcolors[] = {
+};
+static std::array<htmlcolor, 138U> htmlcolors{{
     {                _T("white"), 0xffffff },
     {           _T("whitesmoke"), 0xf5f5f5 },
     {           _T("ghostwhite"), 0xf8f8ff },
@@ -325,11 +327,11 @@ static struct htmlcolor
     {               _T("sienna"), 0xa0522d },
     {          _T("saddlebrown"), 0x8b4513 },
     {                _T("brown"), 0xa52a2a },
-};
+}};
 
 CHtmlColorMap::CHtmlColorMap()
 {
-    for (std::size_t i{ 0U }; i < countof(htmlcolors); ++i)
+    for (std::size_t i{ 0U }; i < htmlcolors.size(); ++i)
     {
         SetAt(htmlcolors[i].name, htmlcolors[i].color);
     }
@@ -355,7 +357,7 @@ CHtmlColorMap g_colors;
 
 [[nodiscard]] static std::wstring SSAColorTagCS(std::wstring arg, CStringW ctag = L"c")
 {
-    CStringW _arg{ arg.c_str() };
+    const CStringW _arg{ arg.c_str() };
     return SSAColorTag(_arg, ctag).GetString();
 }
 
@@ -363,7 +365,7 @@ CString g_default_style{ _T("Default") };
 
 //
 
-BYTE CharSetList[] = {
+std::array<BYTE, 20U> CharSetList{
     ANSI_CHARSET,
     DEFAULT_CHARSET,
     SYMBOL_CHARSET,
@@ -386,7 +388,7 @@ BYTE CharSetList[] = {
     BALTIC_CHARSET
 };
 
-const TCHAR* CharSetNames[] = {
+std::array<const TCHAR*, 20U> CharSetNames{
     _T("ANSI"),
     _T("DEFAULT"),
     _T("SYMBOL"),
@@ -409,7 +411,7 @@ const TCHAR* CharSetNames[] = {
     _T("BALTIC"),
 };
 
-int CharSetLen{ countof(CharSetList) };
+int CharSetLen{ static_cast<int>(CharSetList.size()) };
 
 static void LogSegments(const CAtlArray<STSSegment>& segments)
 {
@@ -444,7 +446,7 @@ static void LogStyles(const CSTSStyleMap& styles)
 [[nodiscard]] static DWORD SubtitleCharSetToCodePage(const DWORD dwCharSet)
 {
     CHARSETINFO cs{};
-    DWORD_PTR dwcp{ static_cast<DWORD_PTR>(std::intptr_t(dwCharSet)) };
+    const DWORD_PTR dwcp{ static_cast<DWORD_PTR>(std::intptr_t(dwCharSet)) };
     ::TranslateCharsetInfo(reinterpret_cast<DWORD*>(dwcp), &cs, TCI_SRCCHARSET);
     return cs.ciACP;
 }
@@ -459,11 +461,11 @@ static void LogStyles(const CSTSStyleMap& styles)
     int fStyleMod{ 0 };
 
     DWORD cp{ SubtitleCharSetToCodePage(CharSet) };
-    int OrgCharSet{ CharSet };
+    const int OrgCharSet{ CharSet };
 
     for (int i{ 0 }, j{ str.GetLength() }, k; i < j; ++i)
     {
-        WCHAR c2{ str[i] };
+        const WCHAR c2{ str[i] };
 
         if (IsDBCSLeadByteEx(cp, static_cast<BYTE>(c2)))
         {
@@ -511,15 +513,15 @@ static void LogStyles(const CSTSStyleMap& styles)
 {
     CStringW ret;
 
-    DWORD cp{ SubtitleCharSetToCodePage(CharSet) };
+    const DWORD cp{ SubtitleCharSetToCodePage(CharSet) };
 
     for (int i{ 0 }, j{ str.GetLength() }; i < j; ++i)
     {
-        WCHAR wc{ str.GetAt(i) };
-        char c[8U];
+        const WCHAR wc{ str.GetAt(i) };
+        std::array<char, 8U> c{};
 
         int len;
-        if ((len = WideCharToMultiByte(cp, 0, &wc, 1, c, 8, nullptr, nullptr)) > 0)
+        if ((len = WideCharToMultiByte(cp, 0, &wc, 1, c.data(), 8, nullptr, nullptr)) > 0)
         {
             for (int k{ 0 }; k < len; ++k)
             {
@@ -539,7 +541,7 @@ static void LogStyles(const CSTSStyleMap& styles)
 {
     CStringW ret;
 
-    int OrgCharSet{ static_cast<int>(CharSet) };
+    const int OrgCharSet{ static_cast<int>(CharSet) };
 
     for (int j{ 0 }; j < str.GetLength();)
     {
@@ -557,7 +559,7 @@ static void LogStyles(const CSTSStyleMap& styles)
             }
             else
             {
-                int k{ str.Find(L"\\fe") };
+                const int k{ str.Find(L"\\fe") };
                 if ((k >= 0) && (k < j))
                 {
                     CharSet = 0;
@@ -593,12 +595,12 @@ static void LogStyles(const CSTSStyleMap& styles)
 {
     CStringW ret;
 
-    DWORD cp{ SubtitleCharSetToCodePage(CharSet) };
+    const DWORD cp{ SubtitleCharSetToCodePage(CharSet) };
 
     for (int i{ 0 }, j{ str.GetLength() }; i < j; ++i)
     {
         WCHAR wc{ str.GetAt(i) };
-        char c{ wc & 0xff };
+        const char c{ wc & 0xff };
 
         if (IsDBCSLeadByteEx(cp, static_cast<BYTE>(wc)))
         {
@@ -606,11 +608,11 @@ static void LogStyles(const CSTSStyleMap& styles)
 
             if (i < j)
             {
-                char cc[2U];
+                std::array<char, 2U> cc{};
                 cc[0U] = c;
                 cc[1U] = static_cast<char>(str.GetAt(i));
 
-                MultiByteToWideChar(cp, 0, cc, 2, &wc, 1);
+                MultiByteToWideChar(cp, 0, cc.data(), 2, &wc, 1);
             }
         }
         else
@@ -628,7 +630,7 @@ static void LogStyles(const CSTSStyleMap& styles)
 {
     CStringW ret;
 
-    int OrgCharSet{ CharSet };
+    const int OrgCharSet{ CharSet };
 
     for (int j{ 0 }; j < str.GetLength();)
     {
@@ -648,7 +650,7 @@ static void LogStyles(const CSTSStyleMap& styles)
             }
             else
             {
-                int k{ str.Find(L"\\fe") };
+                const int k{ str.Find(L"\\fe") };
                 if ((k >= 0) && (k < j))
                 {
                     CharSet = 0;
@@ -721,7 +723,7 @@ static void LogStyles(const CSTSStyleMap& styles)
 
 static void WebVTTCueStrip(CStringW& str)
 {
-    int p{ str.Find(L'\n') };
+    const int p{ str.Find(L'\n') };
     if (p > 0)
     {
         if ((str.Left(6) == _T("align:")) || (str.Left(9) == _T("position:")) || (str.Left(9) == _T("vertical:")) || (str.Left(5) == _T("line:")) || (str.Left(5) == _T("size:")))
@@ -783,10 +785,10 @@ static void WebVTT2SSA(CStringW& str, CStringW& cueTags, WebVTTcolorMap clrMap)
         }
     };
 
-    std::wstring clr{ L"" }, bg = L"";
+    std::wstring clr{ L"" }, bg{ L"" };
     if (clrMap.count(L"::cue"))
     { // default cue style
-        WebVTTcolorData colorData{ clrMap[L"::cue"] };
+        const WebVTTcolorData colorData{ clrMap[L"::cue"] };
         clr = colorData.color;
         bg = colorData.bg;
         applyStyle(clr, bg, -1);
@@ -795,12 +797,12 @@ static void WebVTT2SSA(CStringW& str, CStringW& cueTags, WebVTTcolorMap clrMap)
     int tagPos{ str.Find(L"<") };
     while (tagPos != -1)
     {
-        int endTag{ str.Find(L">", tagPos) };
+        const int endTag{ str.Find(L">", tagPos) };
         if (endTag == -1)
         {
             break;
         }
-        CStringW inner{ str.Mid(tagPos + 1, endTag - tagPos - 1) };
+        const CStringW inner{ str.Mid(tagPos + 1, endTag - tagPos - 1) };
         if (inner.Find(L"/") == 0)
         { // close tag
             if (styleStack.size() > 0)
@@ -827,12 +829,12 @@ static void WebVTT2SSA(CStringW& str, CStringW& cueTags, WebVTTcolorMap clrMap)
             continue;
         }
 
-        int dotPos{ inner.Find(L".") };
+        const int dotPos{ inner.Find(L".") };
         if (dotPos == -1)
         { // it's a simple tag, so we can apply a single style to it, if it exists
             if (clrMap.count(inner.GetString()))
             {
-                WebVTTcolorData colorData{ clrMap[inner.GetString()] };
+                const WebVTTcolorData colorData{ clrMap[inner.GetString()] };
                 clr = colorData.color;
                 bg = colorData.bg;
             }
@@ -840,15 +842,15 @@ static void WebVTT2SSA(CStringW& str, CStringW& cueTags, WebVTTcolorMap clrMap)
         else
         { // could find multiple classes
             RegexUtil::wregexResults results;
-            std::wregex clsPattern(LR"((\.?[^\.]+))");
+            const std::wregex clsPattern(LR"((\.?[^\.]+))");
             static_cast<void>(RegexUtil::wstringMatch(clsPattern, static_cast<const wchar_t*>(inner), results));
             if (results.size() > 1)
             {
-                std::wstring type = results[0U][0U];
+                const std::wstring type{ results[0U][0U] };
 
-                for (auto iter = results.begin() + 1; iter != results.end(); ++iter)
+                for (auto iter{ results.begin() + 1 }; iter != results.end(); ++iter)
                 { // loop through all classes--whichever is last gets precedence
-                    std::wstring cls = (*iter)[0U];
+                    const std::wstring cls{ (*iter)[0U] };
                     WebVTTcolorData colorData;
                     if (clrMap.count(type + cls))
                     {
@@ -910,8 +912,8 @@ static void WebVTT2SSA(CStringW& str, CStringW& cueTags, WebVTTcolorMap clrMap)
 
     if (!cueTags.IsEmpty())
     {
-        std::wstring stdTmp(cueTags);
-        std::wregex alignRegex(L"align:(start|left|center|middle|end|right)");
+        const std::wstring stdTmp(cueTags);
+        const std::wregex alignRegex(L"align:(start|left|center|middle|end|right)");
         std::wsmatch match;
 
         if (std::regex_search(stdTmp, match, alignRegex))
@@ -935,11 +937,11 @@ static void WebVTT2SSA(CStringW& str, CStringW& cueTags, WebVTTcolorMap clrMap)
 static void WebVTT2SSA(CStringW& str)
 {
     CStringW discard;
-    WebVTTcolorMap discardMap;
+    const WebVTTcolorMap discardMap;
     WebVTT2SSA(str, discard, discardMap);
 }
 
-static bool OpenVTT(CTextFile* file, CSimpleTextSubtitle& ret, int CharSet)
+static bool OpenVTT(CTextFile* file, CSimpleTextSubtitle& ret, const int CharSet)
 {
     CStringW buff, start, end, cueTags;
 
@@ -951,8 +953,8 @@ static bool OpenVTT(CTextFile* file, CSimpleTextSubtitle& ret, int CharSet)
 
     auto readTimeCode = [](LPCWSTR str, int& hh, int& mm, int& ss, int& ms) {
         WCHAR sep;
-        int c = swscanf_s(str, L"%d%c%d%c%d%c%d",
-                          &hh, &sep, 1, &mm, &sep, 1, &ss, &sep, 1, &ms);
+        const int c{ swscanf_s(str, L"%d%c%d%c%d%c%d",
+                          &hh, &sep, 1, &mm, &sep, 1, &ss, &sep, 1, &ms) };
         if (c == 5)
         {
             // Hours value is absent, shift read values
@@ -966,7 +968,7 @@ static bool OpenVTT(CTextFile* file, CSimpleTextSubtitle& ret, int CharSet)
 
 
     // default cue color classes: https://w3c.github.io/webvtt/#default-text-color
-    WebVTTcolorMap cueColors = {
+    WebVTTcolorMap cueColors{
         {      L".white", WebVTTcolorData({ L"ffffff", L"" }) },
         {       L".lime", WebVTTcolorData({ L"00ff00", L"" }) },
         {       L".cyan", WebVTTcolorData({ L"00ffff", L"" }) },
@@ -986,7 +988,7 @@ static bool OpenVTT(CTextFile* file, CSimpleTextSubtitle& ret, int CharSet)
     };
 
     auto parseStyle = [&file, &cueColors](CStringW& buff) {
-        CStringW styleStr = L"";
+        CStringW styleStr{ L"" };
         while (file->ReadString(buff))
         {
             if (buff.Find(L"-->") != -1)
@@ -1001,10 +1003,10 @@ static bool OpenVTT(CTextFile* file, CSimpleTextSubtitle& ret, int CharSet)
             styleStr += L" " + buff;
         }
 
-        int startComment = styleStr.Find(L"/*");
+        int startComment{ styleStr.Find(L"/*") };
         while (startComment != -1)
         { // remove comments
-            int endComment = styleStr.Find(L"*/", startComment + 2);
+            int endComment{ styleStr.Find(L"*/", startComment + 2) };
             if (endComment == -1)
             {
                 endComment = styleStr.GetLength() - 1;
@@ -1017,20 +1019,20 @@ static bool OpenVTT(CTextFile* file, CSimpleTextSubtitle& ret, int CharSet)
         {
             auto parseColor = [](std::wstring styles, std::wstring attr = L"color") {
                 // we only support color styles for now
-                std::wregex clrPat(attr + LR"(\s*:\s*#?([a-zA-Z0-9]*)\s*;)"); // e.g., 0xffffff or white
-                std::wregex rgbPat(attr + LR"(\s*:\s*rgb\s*\(\s*([0-9]+)\s*,\s*([0-9]+)\s*,\s*([0-9]+)\s*\)\s*;)");
+                const std::wregex clrPat(attr + LR"(\s*:\s*#?([a-zA-Z0-9]*)\s*;)"); // e.g., 0xffffff or white
+                const std::wregex rgbPat(attr + LR"(\s*:\s*rgb\s*\(\s*([0-9]+)\s*,\s*([0-9]+)\s*,\s*([0-9]+)\s*\)\s*;)");
                 std::wsmatch match;
-                std::wstring clrStr = L"";
+                std::wstring clrStr{ L"" };
                 if (std::regex_search(styles, match, clrPat))
                 {
                     clrStr = match[1U];
                 }
                 else if (std::regex_search(styles, match, rgbPat))
                 {
-                    int r = stoi(match[1U]) & 0xff;
-                    int g = stoi(match[2U]) & 0xff;
-                    int b = stoi(match[3U]) & 0xff;
-                    DWORD clr = (r << 16) + (g << 8) + b;
+                    const int r{ stoi(match[1U]) & 0xff };
+                    const int g{ stoi(match[2U]) & 0xff };
+                    const int b{ stoi(match[3U]) & 0xff };
+                    const DWORD clr{ static_cast<DWORD>((r << 16) + (g << 8) + b) };
                     std::wstringstream hexClr;
                     hexClr << std::hex << clr;
                     clrStr = hexClr.str();
@@ -1039,11 +1041,11 @@ static bool OpenVTT(CTextFile* file, CSimpleTextSubtitle& ret, int CharSet)
             };
 
             RegexUtil::wregexResults results;
-            std::wregex cueDefPattern(LR"(::cue\s*\{([^}]*)\})"); // default cue style
+            const std::wregex cueDefPattern(LR"(::cue\s*\{([^}]*)\})"); // default cue style
             static_cast<void>(RegexUtil::wstringMatch(cueDefPattern, static_cast<const wchar_t*>(styleStr), results));
             if (results.size() > 0)
             {
-                auto iter = results[results.size() - 1];
+                auto iter{ results[results.size() - 1] };
                 std::wstring clr, bgClr;
                 clr = parseColor(iter[0U]);
                 bgClr = parseColor(iter[0U], L"background");
@@ -1053,7 +1055,7 @@ static bool OpenVTT(CTextFile* file, CSimpleTextSubtitle& ret, int CharSet)
                 }
             }
 
-            std::wregex cuePattern(LR"(::cue\(([^)]+)\)\s*\{([^}]*)\})");
+            const std::wregex cuePattern(LR"(::cue\(([^)]+)\)\s*\{([^}]*)\})");
             static_cast<void>(RegexUtil::wstringMatch(cuePattern, static_cast<const wchar_t*>(styleStr), results));
             for (const auto& iter : results)
             {
@@ -1069,7 +1071,7 @@ static bool OpenVTT(CTextFile* file, CSimpleTextSubtitle& ret, int CharSet)
     };
 
     CStringW lastStr, lastBuff;
-    bool foundFirstCue = false;
+    bool foundFirstCue{ false };
     while (file->ReadString(buff))
     {
         static_cast<void>(FastTrimRight(buff));
@@ -1085,9 +1087,9 @@ static bool OpenVTT(CTextFile* file, CSimpleTextSubtitle& ret, int CharSet)
             continue;
         }
 
-        int len = buff.GetLength();
+        const int len{ buff.GetLength() };
         cueTags = L"";
-        int c = swscanf_s(buff, L"%s --> %s %[^\n]s", start.GetBuffer(len), len, end.GetBuffer(len), len, cueTags.GetBuffer(len), len);
+        const int c{ swscanf_s(buff, L"%s --> %s %[^\n]s", start.GetBuffer(len), len, end.GetBuffer(len), len, cueTags.GetBuffer(len), len) };
         start.ReleaseBuffer();
         end.ReleaseBuffer();
         cueTags.ReleaseBuffer();
@@ -1133,7 +1135,7 @@ static bool OpenVTT(CTextFile* file, CSimpleTextSubtitle& ret, int CharSet)
 }
 
 
-static bool OpenSubRipper(CTextFile* file, CSimpleTextSubtitle& ret, int CharSet)
+static bool OpenSubRipper(CTextFile* const file, CSimpleTextSubtitle& ret, const int CharSet)
 {
     CStringW buff;
     while (file->ReadString(buff))
@@ -1146,10 +1148,11 @@ static bool OpenSubRipper(CTextFile* file, CSimpleTextSubtitle& ret, int CharSet
 
         WCHAR sep;
         int hh1, mm1, ss1, ms1, hh2, mm2, ss2, ms2;
-        WCHAR msStr1[5U] = { 0 }, msStr2[5U] = { 0 };
-        int c = swscanf_s(buff, L"%d%c%d%c%d%4[^-] --> %d%c%d%c%d%4s\n",
-                          &hh1, &sep, 1, &mm1, &sep, 1, &ss1, msStr1, static_cast<unsigned int>(_countof(msStr1)),
-                          &hh2, &sep, 1, &mm2, &sep, 1, &ss2, msStr2, static_cast<unsigned int>(_countof(msStr2)));
+        std::array<WCHAR, 5U> msStr1{ 0 };
+        std::array<WCHAR, 5U> msStr2{ 0 };
+        const int c{ swscanf_s(buff, L"%d%c%d%c%d%4[^-] --> %d%c%d%c%d%4s\n",
+                          &hh1, &sep, 1, &mm1, &sep, 1, &ss1, msStr1.data(), static_cast<unsigned int>(msStr1.size()),
+                          &hh2, &sep, 1, &mm2, &sep, 1, &ss2, msStr2.data(), static_cast<unsigned int>(msStr2.size())) };
 
         if (c == 1)
         { // numbering
@@ -1157,22 +1160,22 @@ static bool OpenSubRipper(CTextFile* file, CSimpleTextSubtitle& ret, int CharSet
         else if (c >= 11)
         { // time info
             // Parse ms if present
-            if (2 != swscanf_s(msStr1, L"%c%d", &sep, 1, &ms1))
+            if (2 != swscanf_s(msStr1.data(), L"%c%d", &sep, 1, &ms1))
             {
                 ms1 = 0;
             }
-            if (2 != swscanf_s(msStr2, L"%c%d", &sep, 1, &ms2))
+            if (2 != swscanf_s(msStr2.data(), L"%c%d", &sep, 1, &ms2))
             {
                 ms2 = 0;
             }
 
             CStringW str, tmp;
 
-            bool fFoundEmpty = false;
+            bool fFoundEmpty{ false };
 
             while (true)
             {
-                bool fEOF = !file->ReadString(tmp);
+                const bool fEOF{ !file->ReadString(tmp) };
                 if (fEOF && tmp.IsEmpty())
                 {
                     break;
@@ -1214,7 +1217,7 @@ static bool OpenSubRipper(CTextFile* file, CSimpleTextSubtitle& ret, int CharSet
     return !ret.IsEmpty();
 }
 
-static bool OpenOldSubRipper(CTextFile* file, CSimpleTextSubtitle& ret, int CharSet)
+static bool OpenOldSubRipper(CTextFile* const file, CSimpleTextSubtitle& ret, const int CharSet)
 {
     CStringW buff;
     while (file->ReadString(buff))
@@ -1235,7 +1238,7 @@ static bool OpenOldSubRipper(CTextFile* file, CSimpleTextSubtitle& ret, int Char
         }
 
         int hh1, mm1, ss1, hh2, mm2, ss2;
-        int c = swscanf_s(buff, L"{%d:%d:%d}{%d:%d:%d}", &hh1, &mm1, &ss1, &hh2, &mm2, &ss2);
+        const int c{ swscanf_s(buff, L"{%d:%d:%d}{%d:%d:%d}", &hh1, &mm1, &ss1, &hh2, &mm2, &ss2) };
 
         if (c == 6)
         {
@@ -1254,7 +1257,7 @@ static bool OpenOldSubRipper(CTextFile* file, CSimpleTextSubtitle& ret, int Char
     return (!ret.IsEmpty());
 }
 
-static bool OpenSubViewer(CTextFile* file, CSimpleTextSubtitle& ret, int CharSet)
+static bool OpenSubViewer(CTextFile* const file, CSimpleTextSubtitle& ret, const int CharSet)
 {
     STSStyle def;
     CStringW font, color, size;
@@ -1273,13 +1276,13 @@ static bool OpenSubViewer(CTextFile* file, CSimpleTextSubtitle& ret, int CharSet
         {
             for (int i{ 0 }; (i < buff.GetLength()) && (buff[i] == '[');)
             {
-                int j = buff.Find(']', ++i);
+                int j{ buff.Find(']', ++i) };
                 if (j < i)
                 {
                     break;
                 }
 
-                CStringW tag = buff.Mid(i, j - i);
+                CStringW tag{ buff.Mid(i, j - i) };
                 static_cast<void>(FastTrim(tag));
                 tag.MakeLower();
 
@@ -1291,7 +1294,7 @@ static bool OpenSubViewer(CTextFile* file, CSimpleTextSubtitle& ret, int CharSet
                     j = buff.GetLength();
                 }
 
-                CStringW param = buff.Mid(i, j - i);
+                CStringW param{ buff.Mid(i, j - i) };
                 param.Trim(L" \\t,");
 
                 i = j;
@@ -1329,8 +1332,8 @@ static bool OpenSubViewer(CTextFile* file, CSimpleTextSubtitle& ret, int CharSet
 
         WCHAR sep;
         int hh1, mm1, ss1, hs1, hh2, mm2, ss2, hs2;
-        int c = swscanf_s(buff, L"%d:%d:%d%c%d,%d:%d:%d%c%d\n",
-                          &hh1, &mm1, &ss1, &sep, 1, &hs1, &hh2, &mm2, &ss2, &sep, 1, &hs2);
+        const int c{ swscanf_s(buff, L"%d:%d:%d%c%d,%d:%d:%d%c%d\n",
+                          &hh1, &mm1, &ss1, &sep, 1, &hs1, &hh2, &mm2, &ss2, &sep, 1, &hs2) };
 
         if (c == 10)
         {
@@ -1387,9 +1390,9 @@ static bool OpenSubViewer(CTextFile* file, CSimpleTextSubtitle& ret, int CharSet
     return (!ret.IsEmpty());
 }
 
-static STSStyle* GetMicroDVDStyle(CString str, int CharSet)
+[[nodiscard]] static STSStyle* GetMicroDVDStyle(CString str, const int CharSet)
 {
-    STSStyle* ret = DEBUG_NEW STSStyle();
+    STSStyle* const ret{ DEBUG_NEW STSStyle() };
     if (!ret)
     {
         return (nullptr);
@@ -1397,7 +1400,7 @@ static STSStyle* GetMicroDVDStyle(CString str, int CharSet)
 
     for (int i{ 0 }, len{ str.GetLength() }; i < len; ++i)
     {
-        int j = str.Find('{', i);
+        int j{ str.Find('{', i) };
         if (j < 0)
         {
             j = len;
@@ -1408,13 +1411,13 @@ static STSStyle* GetMicroDVDStyle(CString str, int CharSet)
             break;
         }
 
-        int k = str.Find('}', j);
+        int k{ str.Find('}', j) };
         if (k < 0)
         {
             k = len;
         }
 
-        CString code = str.Mid(j, k - j);
+        CString code{ str.Mid(j, k - j) };
         if (code.GetLength() > 2)
         {
             code.SetAt(1, static_cast<TCHAR>(towlower(code[1U])));
@@ -1473,7 +1476,7 @@ static STSStyle* GetMicroDVDStyle(CString str, int CharSet)
     return (ret);
 }
 
-static CStringW MicroDVD2SSA(CStringW str, bool fUnicode, int CharSet)
+static CStringW MicroDVD2SSA(CStringW str, const bool fUnicode, const int CharSet)
 {
     CStringW ret;
 
@@ -1488,9 +1491,9 @@ static CStringW MicroDVD2SSA(CStringW str, bool fUnicode, int CharSet)
         UNDERLINE,
         STRIKEOUT
     };
-    bool fRestore[8U];
-    int fRestoreLen = 8;
-    std::memset(fRestore, 0, sizeof(bool) * fRestoreLen);
+    std::array<bool, 8U> fRestore{};
+    const int fRestoreLen{ 8 };
+    std::memset(fRestore.data(), 0, sizeof(bool) * fRestoreLen);
 
     for (int pos{ 0 }, eol; pos < str.GetLength(); ++pos)
     {
@@ -1499,7 +1502,7 @@ static CStringW MicroDVD2SSA(CStringW str, bool fUnicode, int CharSet)
             eol = str.GetLength();
         }
 
-        CStringW line = str.Mid(pos, eol - pos);
+        const CStringW line{ str.Mid(pos, eol - pos) };
 
         pos = eol;
 
@@ -1523,7 +1526,7 @@ static CStringW MicroDVD2SSA(CStringW str, bool fUnicode, int CharSet)
             }
 
             {
-                CStringW code = line.Mid(j, k - j);
+                CStringW code{ line.Mid(j, k - j) };
 
                 if (!_wcsnicmp(code, L"{c:$", 4))
                 {
@@ -1564,7 +1567,7 @@ static CStringW MicroDVD2SSA(CStringW str, bool fUnicode, int CharSet)
                 }
                 else if (!_wcsnicmp(code, L"{y:", 3))
                 {
-                    bool f = (_istupper(code[1U]) == 0);
+                    const bool f{ (_istupper(code[1U]) == 0) };
 
                     code.MakeLower();
 
@@ -1651,7 +1654,7 @@ static CStringW MicroDVD2SSA(CStringW str, bool fUnicode, int CharSet)
             }
         }
 
-        ZeroMemory(fRestore, sizeof(bool) * fRestoreLen);
+        ZeroMemory(fRestore.data(), sizeof(bool) * fRestoreLen);
 
         ret += L"\\N";
     }
@@ -1659,9 +1662,9 @@ static CStringW MicroDVD2SSA(CStringW str, bool fUnicode, int CharSet)
     return (ret);
 }
 
-bool OpenMicroDVD(CTextFile* file, CSimpleTextSubtitle& ret, int CharSet)
+bool OpenMicroDVD(CTextFile* const file, CSimpleTextSubtitle& ret, int CharSet)
 {
-    bool fCheck = false, fCheck2 = false;
+    bool fCheck{ false }, fCheck2{ false };
 
     CString style(_T("Default"));
 
@@ -1676,7 +1679,7 @@ bool OpenMicroDVD(CTextFile* file, CSimpleTextSubtitle& ret, int CharSet)
         }
 
         int start, end;
-        int c = swscanf_s(buff, L"{%d}{%d}", &start, &end);
+        int c{ swscanf_s(buff, L"{%d}{%d}", &start, &end) };
 
         if (c != 2)
         {
@@ -1690,13 +1693,13 @@ bool OpenMicroDVD(CTextFile* file, CSimpleTextSubtitle& ret, int CharSet)
             int i;
             if (((buff.Find('{') == 0) && ((i = buff.Find('}')) > 1)) && (i < buff.GetLength()))
             {
-                if (STSStyle* s = GetMicroDVDStyle(buff.Mid(i + 1), CharSet))
+                if (STSStyle* const s{ GetMicroDVDStyle(buff.Mid(i + 1), CharSet) })
                 {
                     style = buff.Mid(1, i - 1);
                     style.MakeUpper();
                     if (style.GetLength())
                     {
-                        CString str = style.Mid(1);
+                        CString str{ style.Mid(1) };
                         str.MakeLower();
                         style = style.Left(1) + str;
                     }
@@ -1711,7 +1714,7 @@ bool OpenMicroDVD(CTextFile* file, CSimpleTextSubtitle& ret, int CharSet)
         {
             if (fCheck2 && !ret.IsEmpty())
             {
-                STSEntry& stse = ret.m_entries[ret.m_entries.GetCount() - 1];
+                STSEntry& stse{ ret.m_entries[ret.m_entries.GetCount() - 1] };
                 stse.end = min(stse.end, MS2RT(start));
                 fCheck2 = false;
             }
@@ -1737,9 +1740,9 @@ bool OpenMicroDVD(CTextFile* file, CSimpleTextSubtitle& ret, int CharSet)
     return (!ret.IsEmpty());
 }
 
-static void ReplaceNoCase(CStringW& str, CStringW from, CStringW to)
+static void ReplaceNoCase(CStringW& str, const CStringW from, const CStringW to)
 {
-    CStringW lstr = str;
+    CStringW lstr{ str };
     lstr.MakeLower();
 
     int i, j, k;
@@ -1762,7 +1765,7 @@ static void ReplaceNoCase(CStringW& str, CStringW from, CStringW to)
     }
 }
 
-static CStringW SMI2SSA(CStringW str, int CharSet)
+static CStringW SMI2SSA(CStringW str, const int CharSet)
 {
     ReplaceNoCase(str, L"&nbsp;", L" ");
     ReplaceNoCase(str, L"&quot;", L"\"");
@@ -1772,7 +1775,7 @@ static CStringW SMI2SSA(CStringW str, int CharSet)
     ReplaceNoCase(str, L"<b>", L"{\\b1}");
     ReplaceNoCase(str, L"</b>", L"{\\b}");
 
-    CStringW lstr = str;
+    CStringW lstr{ str };
     lstr.MakeLower();
 
     // maven@maven.de
@@ -1785,19 +1788,19 @@ static CStringW SMI2SSA(CStringW str, int CharSet)
             break;
         }
 
-        int chars_inserted = 0;
+        int chars_inserted{ 0 };
 
-        const int end = lstr.Find('>', k + 1);
+        const int end{ lstr.Find('>', k + 1) };
         if (end < 0)
         {
             break;
         }
-        const int l = end - k + 1;
+        const int l{ end - k + 1 };
 
         // Modified by Cookie Monster
         if (lstr.Find(L"<font ", k) == k)
         {
-            CStringW args = lstr.Mid(k + 6, l - 6); // delete "<font "
+            CStringW args{ lstr.Mid(k + 6, l - 6) }; // delete "<font "
             CStringW arg;
 
             args.Remove('\"');
@@ -1905,9 +1908,9 @@ static CStringW SMI2SSA(CStringW str, int CharSet)
 
 // The caller passes an upper-case tag. Match whole attribute names and skip
 // quoted values so an unrelated ID or title cannot supply the time or class.
-static CStringW SamiAttribute(const CStringW& tag, const wchar_t* name)
+static CStringW SamiAttribute(const CStringW& tag, const wchar_t* const name)
 {
-    const wchar_t* p = tag.GetString() + 1;
+    const wchar_t* p{ tag.GetString() + 1 };
     while (*p && !std::iswspace(*p))
     {
         ++p;
@@ -1918,12 +1921,12 @@ static CStringW SamiAttribute(const CStringW& tag, const wchar_t* name)
         {
             ++p;
         }
-        const wchar_t* key = p;
+        const wchar_t* const key{ p };
         while (*p && !std::iswspace(*p) && (*p != '=') && (*p != '>'))
         {
             ++p;
         }
-        const bool match = (static_cast<std::size_t>(p - key) == std::wcslen(name)) && !std::wcsncmp(key, name, static_cast<std::size_t>(p - key));
+        const bool match{ (static_cast<std::size_t>(p - key) == std::wcslen(name)) && !std::wcsncmp(key, name, static_cast<std::size_t>(p - key)) };
         while (std::iswspace(*p))
         {
             ++p;
@@ -1937,8 +1940,8 @@ static CStringW SamiAttribute(const CStringW& tag, const wchar_t* name)
         {
             ++p;
         }
-        const wchar_t quote = ((*p == '"') || (*p == '\'')) ? *p++ : 0;
-        const wchar_t* value = p;
+        const wchar_t quote{ ((*p == L'"') || (*p == L'\'')) ? *p++ : L'\0' };
+        const wchar_t* const value{ p };
         while (*p && (quote ? (*p != quote) : (!std::iswspace(*p) && (*p != '>'))))
         {
             ++p;
@@ -1961,7 +1964,7 @@ static CStringW SamiAttribute(const CStringW& tag, const wchar_t* name)
 
 static bool ParseSamiStart(const CStringW& tag, int& time)
 {
-    CStringW value = SamiAttribute(tag, L"START");
+    CStringW value{ SamiAttribute(tag, L"START") };
     if (value.Right(2) == L"MS")
     {
         value.Truncate(value.GetLength() - 2);
@@ -1971,8 +1974,8 @@ static bool ParseSamiStart(const CStringW& tag, int& time)
         return false;
     }
 
-    wchar_t* end = nullptr;
-    const unsigned long start = std::wcstoul(value, &end, 10);
+    wchar_t* end{ nullptr };
+    const unsigned long start{ std::wcstoul(value, &end, 10) };
     if (*end || (start > static_cast<unsigned long>(INT_MAX)))
     {
         return false;
@@ -1985,19 +1988,19 @@ using SamiParagraphs = std::map<CStringW, CStringW>;
 using SamiTimeline = std::map<int, SamiParagraphs>;
 
 // Preserve track order from the file, even when languages restart the timestamps.
-static SamiTimeline ReadSamiTimeline(CTextFile* file, const int CharSet, std::vector<CStringW>& classes)
+static SamiTimeline ReadSamiTimeline(CTextFile* const file, const int CharSet, std::vector<CStringW>& classes)
 {
     SamiTimeline timeline;
     CStringW buff, caption;
     CStringW skipUntil, pendingTag;
-    int start = -1;
-    bool collecting = false;
+    int start{ -1 };
+    bool collecting{ false };
     CStringW currentClass;
-    bool hasParagraph = false;
-    bool cueHasContent = false;
+    bool hasParagraph{ false };
+    bool cueHasContent{ false };
 
     auto finishParagraph = [&]() {
-        CStringW text = SMI2SSA(caption, CharSet);
+        CStringW text{ SMI2SSA(caption, CharSet) };
         caption.Empty();
         static_cast<void>(FastTrim(text));
         if (!hasParagraph && text.IsEmpty())
@@ -2011,7 +2014,7 @@ static SamiTimeline ReadSamiTimeline(CTextFile* file, const int CharSet, std::ve
             classes.push_back(currentClass);
         }
         cueHasContent = true;
-        CStringW& lines = timeline[start][currentClass];
+        CStringW& lines{ timeline[start][currentClass] };
         if (!lines.IsEmpty() && !text.IsEmpty())
         {
             lines += L"\\N";
@@ -2045,14 +2048,14 @@ static SamiTimeline ReadSamiTimeline(CTextFile* file, const int CharSet, std::ve
             buff = pendingTag + L" " + buff;
             pendingTag.Empty();
         }
-        CStringW upper = buff;
+        CStringW upper{ buff };
         upper.MakeUpper();
-        int cursor = 0;
+        int cursor{ 0 };
         while (cursor < buff.GetLength())
         {
             if (!skipUntil.IsEmpty())
             {
-                const int close = upper.Find(skipUntil, cursor);
+                const int close{ upper.Find(skipUntil, cursor) };
                 if (close < 0)
                 {
                     break;
@@ -2062,7 +2065,7 @@ static SamiTimeline ReadSamiTimeline(CTextFile* file, const int CharSet, std::ve
                 continue;
             }
 
-            const int begin = upper.Find('<', cursor);
+            const int begin{ upper.Find('<', cursor) };
             if (begin < 0)
             {
                 if (collecting)
@@ -2082,7 +2085,7 @@ static SamiTimeline ReadSamiTimeline(CTextFile* file, const int CharSet, std::ve
                 continue;
             }
 
-            const wchar_t* end = std::wcspbrk(upper.GetString() + begin + 1, L"<>");
+            const wchar_t* const end{ std::wcspbrk(upper.GetString() + begin + 1, L"<>") };
             if (!end)
             {
                 // Carry a split tag across lines without buffering an unclosed tag indefinitely.
@@ -2098,14 +2101,14 @@ static SamiTimeline ReadSamiTimeline(CTextFile* file, const int CharSet, std::ve
                 continue;
             }
             ++cursor;
-            const CStringW tag = upper.Mid(begin, cursor - begin);
+            const CStringW tag{ upper.Mid(begin, cursor - begin) };
             if (tag == L"<TITLE>")
             {
                 skipUntil = L"</TITLE>";
             }
             else if ((tag.Left(5) == L"<SYNC") && std::iswspace(tag[5]))
             {
-                int time = 0;
+                int time{ 0 };
                 collecting = ParseSamiStart(tag, time);
                 if (!collecting)
                 {
@@ -2135,10 +2138,10 @@ static SamiTimeline ReadSamiTimeline(CTextFile* file, const int CharSet, std::ve
     return timeline;
 }
 
-bool OpenSami(CTextFile* file, CSimpleTextSubtitle& ret, int CharSet)
+bool OpenSami(CTextFile* const file, CSimpleTextSubtitle& ret, const int CharSet)
 {
     CStringW buff;
-    const ULONGLONG pos = file->GetPosition();
+    const ULONGLONG pos{ file->GetPosition() };
     while (file->ReadString(buff))
     {
         if (buff.MakeUpper().Find(L"<SAMI>") >= 0)
@@ -2152,16 +2155,16 @@ bool OpenSami(CTextFile* file, CSimpleTextSubtitle& ret, int CharSet)
     }
     static_cast<void>(file->Seek(pos, CFile::begin));
 
-    const SamiTimeline timeline = ReadSamiTimeline(file, CharSet, ret.m_samiClasses);
+    const SamiTimeline timeline{ ReadSamiTimeline(file, CharSet, ret.m_samiClasses) };
     std::map<CStringW, std::size_t> active;
     for (const auto& cue : timeline)
     {
-        const int time = cue.first;
-        const SamiParagraphs& paragraphs = cue.second;
+        const int time{ cue.first };
+        const SamiParagraphs& paragraphs{ cue.second };
         // Languages can have interleaved SYNC times. Only a shared paragraph
         // or an empty SYNC ends every language at once.
-        const bool clearAll = paragraphs.count(CStringW()) != 0;
-        for (auto it = active.begin(); it != active.end();)
+        const bool clearAll{ paragraphs.count(CStringW()) != 0 };
+        for (auto it{ active.begin() }; it != active.end();)
         {
             if (clearAll || it->first.IsEmpty() || paragraphs.count(it->first))
             {
@@ -2179,11 +2182,11 @@ bool OpenSami(CTextFile* file, CSimpleTextSubtitle& ret, int CharSet)
             {
                 continue;
             }
-            const std::size_t index = ret.m_entries.GetCount();
+            const std::size_t index{ ret.m_entries.GetCount() };
             ret.AddSTSEntryOnly(item.second, file->IsUnicode(), MS2RT(time), LONGLONG_MAX);
             if ((ret.m_entries.GetCount() > index) && !item.first.IsEmpty())
             {
-                const std::vector<CStringW>& classes = ret.m_samiClasses;
+                const std::vector<CStringW>& classes{ ret.m_samiClasses };
                 ret.m_entries[index].samiClass = static_cast<int>(std::find(classes.begin(), classes.end(), item.first) - classes.begin());
             }
             active[item.first] = index;
@@ -2192,7 +2195,7 @@ bool OpenSami(CTextFile* file, CSimpleTextSubtitle& ret, int CharSet)
     return true;
 }
 
-static bool OpenVPlayer(CTextFile* file, CSimpleTextSubtitle& ret, int CharSet)
+static bool OpenVPlayer(CTextFile* const file, CSimpleTextSubtitle& ret, const int CharSet)
 {
     CStringW buff;
     while (file->ReadString(buff))
@@ -2213,11 +2216,11 @@ static bool OpenVPlayer(CTextFile* file, CSimpleTextSubtitle& ret, int CharSet)
         }
 
         int hh, mm, ss;
-        int c = swscanf_s(buff, L"%d:%d:%d:", &hh, &mm, &ss);
+        const int c{ swscanf_s(buff, L"%d:%d:%d:", &hh, &mm, &ss) };
 
         if (c == 3)
         {
-            CStringW str = buff.Mid(buff.Find(':', buff.Find(':', buff.Find(':') + 1) + 1) + 1);
+            const CStringW str{ buff.Mid(buff.Find(':', buff.Find(':', buff.Find(':') + 1) + 1) + 1) };
             ret.Add(str,
                     file->IsUnicode(),
                     MS2RT((((hh * 60i64 + mm) * 60i64) + ss) * 1000i64),
@@ -2232,11 +2235,11 @@ static bool OpenVPlayer(CTextFile* file, CSimpleTextSubtitle& ret, int CharSet)
     return (!ret.IsEmpty());
 }
 
-static inline CStringW GetStr(CStringW& buff, WCHAR sep = L',') // throw(...)
+[[nodiscard]] static inline CStringW GetStr(CStringW& buff, const WCHAR sep = L',') // throw(...)
 {
     buff.TrimLeft();
 
-    int pos = buff.Find(sep);
+    int pos{ buff.Find(sep) };
     if (pos < 0)
     {
         pos = buff.GetLength();
@@ -2246,7 +2249,7 @@ static inline CStringW GetStr(CStringW& buff, WCHAR sep = L',') // throw(...)
         }
     }
 
-    CStringW ret = buff.Left(pos);
+    const CStringW ret{ buff.Left(pos) };
     if (pos < buff.GetLength())
     {
         buff.Delete(0, pos + 1);
@@ -2255,17 +2258,17 @@ static inline CStringW GetStr(CStringW& buff, WCHAR sep = L',') // throw(...)
     return (ret);
 }
 
-static inline int GetInt(CStringW& buff, WCHAR sep = L',') // throw(...)
+[[nodiscard]] static inline int GetInt(CStringW& buff, const WCHAR sep = L',') // throw(...)
 {
     CStringW str;
 
     str = GetStr(buff, sep);
     str.MakeLower();
 
-    CStringW fmtstr = (str.GetLength() > 2) && ((str.Left(2) == L"&h") || (str.Left(2) == L"0x"))
+    const CStringW fmtstr{ (str.GetLength() > 2) && ((str.Left(2) == L"&h") || (str.Left(2) == L"0x"))
         ? str = str.Mid(2),
              L"%x"
-        : L"%d";
+        : L"%d" };
 
     int ret;
     if (swscanf(str, fmtstr, &ret) != 1)
@@ -2276,7 +2279,7 @@ static inline int GetInt(CStringW& buff, WCHAR sep = L',') // throw(...)
     return (ret);
 }
 
-static inline double GetFloat(CStringW& buff, WCHAR sep = L',') // throw(...)
+[[nodiscard]] static inline double GetFloat(CStringW& buff, const WCHAR sep = L',') // throw(...)
 {
     CStringW str;
 
@@ -2292,11 +2295,11 @@ static inline double GetFloat(CStringW& buff, WCHAR sep = L',') // throw(...)
     return (static_cast<double>(ret));
 }
 
-static inline CStringW::PCXSTR TryNextStr(CStringW::PXSTR* buff, WCHAR sep = L',')
+static inline CStringW::PCXSTR TryNextStr(CStringW::PXSTR* buff, const WCHAR sep = L',')
 {
-    CStringW::PXSTR start = nullptr;
-    CStringW::PXSTR ret = nullptr;
-    for (start = *buff; (*start != 0) && (*start == WCHAR(' ')); ++start)
+    CStringW::PXSTR start{ nullptr };
+    CStringW::PXSTR ret{ nullptr };
+    for (start = *buff; (*start != 0) && (*start == static_cast<WCHAR>(' ')); ++start)
     {
         ;
     }
@@ -2319,9 +2322,9 @@ static inline CStringW::PCXSTR TryNextStr(CStringW::PXSTR* buff, WCHAR sep = L',
     return (ret);
 }
 
-static inline int NextInt(CStringW::PXSTR* buff, WCHAR sep = L',') // throw(...)
+static inline int NextInt(CStringW::PXSTR* buff, const WCHAR sep = L',') // throw(...)
 {
-    CStringW::PCXSTR str = TryNextStr(buff, sep);
+    CStringW::PCXSTR str{ TryNextStr(buff, sep) };
     CStringW::PXSTR strEnd;
 
     int ret;
@@ -2346,7 +2349,7 @@ static inline int NextInt(CStringW::PXSTR* buff, WCHAR sep = L',') // throw(...)
 
 static bool LoadFont(CString& font)
 {
-    int len = font.GetLength();
+    const int len{ font.GetLength() };
 
     CAutoVectorPtr<BYTE> pData;
     if ((len == 0) || ((len & 3) == 1) || !pData.Allocate(len))
@@ -2354,11 +2357,11 @@ static bool LoadFont(CString& font)
         return (false);
     }
 
-    const TCHAR* s = font;
-    const TCHAR* e = s + len;
+    const TCHAR* s{ font };
+    const TCHAR* const e{ s + len };
     for (BYTE* p{ pData }; s < e; ++s, ++p)
     {
-        *p = BYTE(*s - 33);
+        *p = static_cast<BYTE>(*s - 33);
     }
 
     for (int i{ 0 }, j{ 0 }, k{ len & ~3 }; i < k; i += 4, j += 3)
@@ -2368,7 +2371,7 @@ static bool LoadFont(CString& font)
         pData[j + 2] = ((pData[i + 2] & 3) << 6) | ((pData[i + 3] >> 0) & 63);
     }
 
-    int datalen = (len & ~3) * 3 / 4;
+    int datalen{ (len & ~3) * 3 / 4 };
 
     if ((len & 3) == 2)
     {
@@ -2380,12 +2383,12 @@ static bool LoadFont(CString& font)
         pData[datalen++] = ((pData[(len & ~3) + 1] & 15) << 4) | ((pData[(len & ~3) + 2] >> 2) & 15);
     }
 
-    HANDLE hFont = INVALID_HANDLE_VALUE;
+    HANDLE hFont{ INVALID_HANDLE_VALUE };
 
-    if (HMODULE hModule = LoadLibrary(_T("GDI32.DLL")))
+    if (const HMODULE hModule{ LoadLibrary(_T("GDI32.DLL")) })
     {
         using PAddFontMemResourceEx = HANDLE(WINAPI*)(IN PVOID, IN DWORD, IN PVOID, IN DWORD*);
-        if (PAddFontMemResourceEx f = reinterpret_cast<PAddFontMemResourceEx>(GetProcAddress(hModule, "AddFontMemResourceEx")))
+        if (const PAddFontMemResourceEx f{ reinterpret_cast<PAddFontMemResourceEx>(GetProcAddress(hModule, "AddFontMemResourceEx")) })
         {
             DWORD cFonts;
             hFont = f(pData, datalen, nullptr, &cFonts);
@@ -2396,17 +2399,17 @@ static bool LoadFont(CString& font)
 
     if (hFont == INVALID_HANDLE_VALUE)
     {
-        TCHAR path[MAX_PATH];
-        GetTempPath(MAX_PATH, path);
+        std::array<TCHAR, MAX_PATH> path{};
+        GetTempPath(MAX_PATH, path.data());
 
-        DWORD chksum = 0;
+        DWORD chksum{ 0U };
         for (int i{ 0 }, j{ datalen >> 2 }; i < j; ++i)
         {
             chksum += reinterpret_cast<DWORD*>(static_cast<BYTE*>(pData))[i];
         }
 
         CString fn;
-        fn.Format(_T("%sfont%08lx.ttf"), path, chksum);
+        fn.Format(_T("%sfont%08lx.ttf"), path.data(), chksum);
 
         CFileStatus fs;
         if (!CFileGetStatus(fn, fs))
@@ -2425,7 +2428,7 @@ static bool LoadFont(CString& font)
     return (true);
 }
 
-static bool LoadUUEFont(CTextFile* file)
+static bool LoadUUEFont(CTextFile* const file)
 {
     CString s, font;
     while (file->ReadString(s))
@@ -2480,11 +2483,11 @@ static bool LoadUUEFont(CTextFile* file)
     return (true);
 }
 
-static bool OpenSubStationAlpha(CTextFile* file, CSimpleTextSubtitle& ret, int CharSet)
+static bool OpenSubStationAlpha(CTextFile* const file, CSimpleTextSubtitle& ret, const int CharSet)
 {
-    bool fRet = false;
+    bool fRet{ false };
 
-    int version = 3, sver = 3;
+    int version{ 3 }, sver{ 3 };
 
     ret.m_eYCbCrMatrix = CSimpleTextSubtitle::YCbCrMatrix_BT601;
     ret.m_eYCbCrRange = CSimpleTextSubtitle::YCbCrRange_TV;
@@ -2492,7 +2495,7 @@ static bool OpenSubStationAlpha(CTextFile* file, CSimpleTextSubtitle& ret, int C
     CStringW buff;
     while (true)
     {
-        bool fEOF = !file->ReadString(buff);
+        const bool fEOF{ !file->ReadString(buff) };
         if (fEOF && buff.IsEmpty())
         {
             break;
@@ -2504,7 +2507,7 @@ static bool OpenSubStationAlpha(CTextFile* file, CSimpleTextSubtitle& ret, int C
             continue;
         }
 
-        CStringW entry = GetStr(buff, ':');
+        CStringW entry{ GetStr(buff, ':') };
         //  }
         //      catch(...) {continue;}
 
@@ -2514,8 +2517,8 @@ static bool OpenSubStationAlpha(CTextFile* file, CSimpleTextSubtitle& ret, int C
         {
             try
             {
-                CStringW::PXSTR __buff = buff.GetBuffer();
-                int hh1, mm1, ss1, ms1_div10, hh2, mm2, ss2, ms2_div10, layer = 0;
+                CStringW::PXSTR __buff{ buff.GetBuffer() };
+                int hh1, mm1, ss1, ms1_div10, hh2, mm2, ss2, ms2_div10, layer{ 0 };
                 CString Style, Actor, Effect;
                 CRect marginRect;
 
@@ -2547,8 +2550,8 @@ static bool OpenSubStationAlpha(CTextFile* file, CSimpleTextSubtitle& ret, int C
                 }
                 Effect = TryNextStr(&__buff);
 
-                CStringW buff2 = __buff;
-                int len = min(Effect.GetLength(), buff2.GetLength());
+                const CStringW buff2{ __buff };
+                const int len{ min(Effect.GetLength(), buff2.GetLength()) };
                 if (Effect.Left(len) == buff2.Left(len))
                 {
                     Effect.Empty();
@@ -2577,7 +2580,7 @@ static bool OpenSubStationAlpha(CTextFile* file, CSimpleTextSubtitle& ret, int C
         }
         else if (entry == L"style")
         {
-            STSStyle* style = DEBUG_NEW STSStyle;
+            STSStyle* const style{ DEBUG_NEW STSStyle };
             if (!style)
             {
                 return (false);
@@ -2887,7 +2890,7 @@ static bool OpenSubStationAlpha(CTextFile* file, CSimpleTextSubtitle& ret, int C
     return (fRet);
 }
 
-static bool OpenXombieSub(CTextFile* file, CSimpleTextSubtitle& ret, int CharSet)
+static bool OpenXombieSub(CTextFile* const file, CSimpleTextSubtitle& ret, const int CharSet)
 {
     CStringW buff;
     while (file->ReadString(buff))
@@ -2898,7 +2901,7 @@ static bool OpenXombieSub(CTextFile* file, CSimpleTextSubtitle& ret, int CharSet
             continue;
         }
 
-        CStringW entry = GetStr(buff, L'=');
+        CStringW entry{ GetStr(buff, L'=') };
         //  }
         //      catch(...) {continue;}
 
@@ -2948,7 +2951,7 @@ static bool OpenXombieSub(CTextFile* file, CSimpleTextSubtitle& ret, int CharSet
         }
         else if (entry == L"style")
         {
-            STSStyle* style = DEBUG_NEW STSStyle;
+            STSStyle* const style{ DEBUG_NEW STSStyle };
             if (!style)
             {
                 return (false);
@@ -3016,7 +3019,7 @@ static bool OpenXombieSub(CTextFile* file, CSimpleTextSubtitle& ret, int CharSet
             try
             {
                 CString id;
-                int hh1, mm1, ss1, ms1, hh2, mm2, ss2, ms2, layer = 0;
+                int hh1, mm1, ss1, ms1, hh2, mm2, ss2, ms2, layer{ 0 };
                 CString Style, Actor;
                 CRect marginRect;
 
@@ -3070,7 +3073,7 @@ static bool OpenXombieSub(CTextFile* file, CSimpleTextSubtitle& ret, int CharSet
 
 #include "USFSubtitles.h"
 
-static bool OpenUSF(CTextFile* file, CSimpleTextSubtitle& ret, int CharSet)
+static bool OpenUSF(CTextFile* const file, CSimpleTextSubtitle& ret, const int CharSet)
 {
     CString str;
     while (file->ReadString(str))
@@ -3090,7 +3093,7 @@ static bool OpenUSF(CTextFile* file, CSimpleTextSubtitle& ret, int CharSet)
     return (false);
 }
 
-static CStringW MPL22SSA(CStringW str, bool fUnicode, int CharSet)
+static CStringW MPL22SSA(CStringW str, const bool fUnicode, const int CharSet)
 {
     // Convert MPL2 italic tags to MicroDVD italic tags
     if (str[0U] == L'/')
@@ -3102,7 +3105,7 @@ static CStringW MPL22SSA(CStringW str, bool fUnicode, int CharSet)
     return MicroDVD2SSA(str, fUnicode, CharSet);
 }
 
-static bool OpenMPL2(CTextFile* file, CSimpleTextSubtitle& ret, int CharSet)
+static bool OpenMPL2(CTextFile* const file, CSimpleTextSubtitle& ret, const int CharSet)
 {
     CStringW buff;
     while (file->ReadString(buff))
@@ -3114,7 +3117,7 @@ static bool OpenMPL2(CTextFile* file, CSimpleTextSubtitle& ret, int CharSet)
         }
 
         int start, end;
-        int c = swscanf_s(buff, L"[%d][%d]", &start, &end);
+        const int c{ swscanf_s(buff, L"[%d][%d]", &start, &end) };
 
         if (c == 2)
         {
@@ -3133,7 +3136,7 @@ static bool OpenMPL2(CTextFile* file, CSimpleTextSubtitle& ret, int CharSet)
     return (!ret.IsEmpty());
 }
 
-static bool OpenRealText(CTextFile* file, CSimpleTextSubtitle& ret, int CharSet)
+static bool OpenRealText(CTextFile* const file, CSimpleTextSubtitle& ret, const int CharSet)
 {
     std::wstring szFile;
     CStringW buff;
@@ -3161,9 +3164,9 @@ static bool OpenRealText(CTextFile* file, CSimpleTextSubtitle& ret, int CharSet)
         return false;
     }
 
-    CRealTextParser::Subtitles crRealText = RealTextParser.GetParsedSubtitles();
+    const CRealTextParser::Subtitles crRealText{ RealTextParser.GetParsedSubtitles() };
 
-    for (auto i = crRealText.m_mapLines.cbegin(); i != crRealText.m_mapLines.cend(); ++i)
+    for (auto i{ crRealText.m_mapLines.cbegin() }; i != crRealText.m_mapLines.cend(); ++i)
     {
         ret.Add(
             SubRipper2SSA(i->second.c_str(), CharSet),
@@ -3184,7 +3187,7 @@ struct OpenFunctStruct
     exttype type;
 };
 
-static OpenFunctStruct OpenFuncts[] = {
+static std::array<OpenFunctStruct, 12U> OpenFuncts{{
     { OpenSubStationAlpha,  TIME, EXTSSA },
     {       OpenSubRipper,  TIME, EXTSRT },
     {    OpenOldSubRipper,  TIME, EXTSRT },
@@ -3197,9 +3200,9 @@ static OpenFunctStruct OpenFuncts[] = {
     {             OpenUSF,  TIME, EXTUSF },
     {            OpenMPL2,  TIME, EXTSRT },
     {        OpenRealText,  TIME,  EXTRT },
-};
+}};
 
-static int nOpenFuncts = countof(OpenFuncts);
+static int nOpenFuncts{ static_cast<int>(OpenFuncts.size()) };
 
 //
 
@@ -3248,7 +3251,7 @@ void CSimpleTextSubtitle::Copy(CSimpleTextSubtitle& sts)
 
 void CSTSStyleMap::Free()
 {
-    POSITION pos = GetStartPosition();
+    POSITION pos{ GetStartPosition() };
     while (pos)
     {
         CString key;
@@ -3260,21 +3263,21 @@ void CSTSStyleMap::Free()
     RemoveAll();
 }
 
-bool CSimpleTextSubtitle::CopyStyles(const CSTSStyleMap& styles, bool fAppend)
+bool CSimpleTextSubtitle::CopyStyles(const CSTSStyleMap& styles, const bool fAppend)
 {
     if (!fAppend)
     {
         m_styles.Free();
     }
 
-    POSITION pos = styles.GetStartPosition();
+    POSITION pos{ styles.GetStartPosition() };
     while (pos)
     {
         CString key;
         STSStyle* val;
         styles.GetNextAssoc(pos, key, val);
 
-        STSStyle* s = DEBUG_NEW STSStyle;
+        STSStyle* const s{ DEBUG_NEW STSStyle };
         if (!s)
         {
             return (false);
@@ -3298,13 +3301,13 @@ void CSimpleTextSubtitle::Empty()
     m_samiStream = 0;
 }
 
-static bool SegmentCompStart(const STSSegment& segment, REFERENCE_TIME start)
+static constexpr bool SegmentCompStart(const STSSegment& segment, const REFERENCE_TIME start)
 {
     return (segment.start < start);
 }
 
-void CSimpleTextSubtitle::Add(CStringW str, bool fUnicode, REFERENCE_TIME start, REFERENCE_TIME end,
-                              CString style, const CString& actor, const CString& effect, const CRect& marginRect, int layer, int readorder)
+void CSimpleTextSubtitle::Add(CStringW str, const bool fUnicode, const REFERENCE_TIME start, const REFERENCE_TIME end,
+                              CString style, const CString& actor, const CString& effect, const CRect& marginRect, const int layer, const int readorder)
 {
     TRACE_SUB(ReftimeToCString(start) << " " << ReftimeToCString(end) << " " << str.GetString() << " style:" << style.GetString()
                                       << " Unicode:" << fUnicode
@@ -3352,14 +3355,14 @@ void CSimpleTextSubtitle::Add(CStringW str, bool fUnicode, REFERENCE_TIME start,
     sub.readorder = readorder < 0 ? static_cast<int>(m_entries.GetCount()) : readorder;
     sub.samiClass = -1;
 
-    int n = static_cast<int>(m_entries.GetCount());
+    int n{ static_cast<int>(m_entries.GetCount()) };
 
     if (start == end)
     {
         return;
     }
 
-    std::size_t segmentsCount = m_segments.GetCount();
+    const std::size_t segmentsCount{ m_segments.GetCount() };
 
     if (segmentsCount == 0)
     { // First segment
@@ -3371,9 +3374,9 @@ void CSimpleTextSubtitle::Add(CStringW str, bool fUnicode, REFERENCE_TIME start,
     }
     else
     {
-        STSSegment* segmentsStart = m_segments.GetData();
-        STSSegment* segmentsEnd = segmentsStart + segmentsCount;
-        STSSegment* segment = std::lower_bound(segmentsStart, segmentsEnd, start, SegmentCompStart);
+        STSSegment* const segmentsStart{ m_segments.GetData() };
+        STSSegment* const segmentsEnd{ segmentsStart + segmentsCount };
+        STSSegment* const segment{ std::lower_bound(segmentsStart, segmentsEnd, start, SegmentCompStart) };
 
         if ((m_subtitleType == EXTVTT) && (start == segment->start) && (end == segment->end))
         {
@@ -3384,7 +3387,7 @@ void CSimpleTextSubtitle::Add(CStringW str, bool fUnicode, REFERENCE_TIME start,
 
         n = static_cast<int>(m_entries.Add(sub));
 
-        std::size_t i = segment - segmentsStart;
+        std::size_t i{ static_cast<std::size_t>(segment - segmentsStart) };
         if ((i > 0) && (m_segments[i - 1].end > start))
         {
             // The beginning of i-1th segment isn't modified
@@ -3404,10 +3407,10 @@ void CSimpleTextSubtitle::Add(CStringW str, bool fUnicode, REFERENCE_TIME start,
             ++i;
         }
 
-        REFERENCE_TIME lastEnd = _I64_MAX;
+        REFERENCE_TIME lastEnd{ _I64_MAX };
         for (; (i < m_segments.GetCount()) && (m_segments[i].start < end); ++i)
         {
-            STSSegment& s = m_segments[i];
+            STSSegment& s{ m_segments[i] };
 
             if (lastEnd < s.start)
             {
@@ -3431,10 +3434,10 @@ void CSimpleTextSubtitle::Add(CStringW str, bool fUnicode, REFERENCE_TIME start,
                 }
 
                 // The array might have been reallocated so create a new reference
-                STSSegment& sAdd = m_segments[i];
+                STSSegment& sAdd{ m_segments[i] };
 
                 // Add the entry to the current segment now that we are you it belongs to it
-                std::size_t entriesCount = sAdd.subs.GetCount();
+                const std::size_t entriesCount{ sAdd.subs.GetCount() };
                 // Take a shortcut when possible
                 if (!entriesCount || (sub.readorder >= m_entries.GetAt(sAdd.subs[entriesCount - 1]).readorder))
                 {
@@ -3467,7 +3470,7 @@ void CSimpleTextSubtitle::Add(CStringW str, bool fUnicode, REFERENCE_TIME start,
     }
 }
 
-void CSimpleTextSubtitle::AddSTSEntryOnly(CStringW str, bool fUnicode, REFERENCE_TIME start, REFERENCE_TIME end, CString style /*= _T("Default")*/, const CString& actor /*= _T("")*/, const CString& effect /*= _T("")*/, const CRect& marginRect /*= CRect(0,0,0,0)*/, int layer /*= 0*/, int readorder /*= -1*/)
+void CSimpleTextSubtitle::AddSTSEntryOnly(CStringW str, const bool fUnicode, const REFERENCE_TIME start, const REFERENCE_TIME end, CString style /*= _T("Default")*/, const CString& actor /*= _T("")*/, const CString& effect /*= _T("")*/, const CRect& marginRect /*= CRect(0,0,0,0)*/, const int layer /*= 0*/, const int readorder /*= -1*/)
 {
     static_cast<void>(FastTrim(str));
     if (str.IsEmpty() || (start > end))
@@ -3499,7 +3502,7 @@ void CSimpleTextSubtitle::AddSTSEntryOnly(CStringW str, bool fUnicode, REFERENCE
     return;
 }
 
-STSStyle* CSimpleTextSubtitle::CreateDefaultStyle(int CharSet)
+STSStyle* CSimpleTextSubtitle::CreateDefaultStyle(const int CharSet)
 {
     m_defaultStyle = STSStyle();
     m_defaultStyle.charSet = CharSet;
@@ -3509,12 +3512,12 @@ STSStyle* CSimpleTextSubtitle::CreateDefaultStyle(int CharSet)
 void CSimpleTextSubtitle::ChangeUnknownStylesToDefault()
 {
     CAtlMap<CString, STSStyle*, CStringElementTraits<CString>> unknown;
-    bool fReport = true;
-    CString last_style = _T("!@dkdfjlakfkjjklezdv^5132ae");
-    bool last_style_changed_to_unknow = false;
+    bool fReport{ true };
+    CString last_style{ _T("!@dkdfjlakfkjjklezdv^5132ae") };
+    bool last_style_changed_to_unknow{ false };
     for (std::size_t i{ 0U }; i < m_entries.GetCount(); ++i)
     {
-        STSEntry& stse = m_entries.GetAt(i);
+        STSEntry& stse{ m_entries.GetAt(i) };
 
         STSStyle* val;
         if (last_style == stse.style)
@@ -3553,7 +3556,7 @@ void CSimpleTextSubtitle::ChangeUnknownStylesToDefault()
     }
 }
 
-void CSimpleTextSubtitle::AddStyle(CString name, STSStyle* style)
+void CSimpleTextSubtitle::AddStyle(CString name, STSStyle* const style)
 {
     int i;
 
@@ -3570,18 +3573,18 @@ void CSimpleTextSubtitle::AddStyle(CString name, STSStyle* style)
             delete style;
             return;
         }
-        const CString& name_str = name;
+        const CString& name_str{ name };
 
-        int len = name_str.GetLength();
+        const int len{ name_str.GetLength() };
 
         for (i = len; (i > 0) && _istdigit(name_str[i - 1]); --i)
         {
             ;
         }
 
-        int idx = 1;
+        int idx{ 1 };
 
-        CString name2 = name_str;
+        CString name2{ name_str };
 
         if ((i < len) && (_stscanf_s(name_str.Right(len - i), _T("%d"), &idx) == 1))
         {
@@ -3604,7 +3607,7 @@ void CSimpleTextSubtitle::AddStyle(CString name, STSStyle* style)
 
         for (std::size_t j{ 0U }, count{ m_entries.GetCount() }; j < count; ++j)
         {
-            STSEntry& stse = m_entries.GetAt(j);
+            STSEntry& stse{ m_entries.GetAt(j) };
             if (stse.style == name)
             {
                 stse.style = name3;
@@ -3629,12 +3632,12 @@ bool CSimpleTextSubtitle::GetDefaultStyle(STSStyle& s)
     return true;
 }
 
-void CSimpleTextSubtitle::SetForceDefaultStyle(bool value)
+void CSimpleTextSubtitle::SetForceDefaultStyle(const bool value)
 {
     m_fForcedDefaultStyle = value;
 }
 
-void CSimpleTextSubtitle::ConvertToTimeBased(double fps)
+void CSimpleTextSubtitle::ConvertToTimeBased(const double fps)
 {
     if (m_mode == TIME)
     {
@@ -3643,7 +3646,7 @@ void CSimpleTextSubtitle::ConvertToTimeBased(double fps)
 
     for (int i{ 0 }, j{ static_cast<int>(m_entries.GetCount()) }; i < j; ++i)
     {
-        STSEntry& stse = m_entries[i];
+        STSEntry& stse{ m_entries[i] };
         stse.start = std::llround(stse.start * UNITS_FLOAT / fps);
         stse.end = std::llround(stse.end * UNITS_FLOAT / fps);
     }
@@ -3653,7 +3656,7 @@ void CSimpleTextSubtitle::ConvertToTimeBased(double fps)
     CreateSegments();
 }
 
-void CSimpleTextSubtitle::ConvertToFrameBased(double fps)
+void CSimpleTextSubtitle::ConvertToFrameBased(const double fps)
 {
     if (m_mode == FRAME)
     {
@@ -3662,7 +3665,7 @@ void CSimpleTextSubtitle::ConvertToFrameBased(double fps)
 
     for (int i{ 0 }, j{ static_cast<int>(m_entries.GetCount()) }; i < j; ++i)
     {
-        STSEntry& stse = m_entries[i];
+        STSEntry& stse{ m_entries[i] };
         stse.start = std::llround(stse.start * fps / UNITS);
         stse.end = std::llround(stse.end * fps / UNITS);
     }
@@ -3672,9 +3675,9 @@ void CSimpleTextSubtitle::ConvertToFrameBased(double fps)
     CreateSegments();
 }
 
-int CSimpleTextSubtitle::SearchSub(REFERENCE_TIME t, double fps)
+int CSimpleTextSubtitle::SearchSub(const REFERENCE_TIME t, const double fps)
 {
-    int i = 0, j = m_entries.GetCount() - 1, ret = -1;
+    int i{ 0 }, j{ static_cast<int>(m_entries.GetCount()) - 1 }, ret{ -1 };
 
     if ((j >= 0) && (t >= TranslateStart(j, fps)))
     {
@@ -3683,9 +3686,9 @@ int CSimpleTextSubtitle::SearchSub(REFERENCE_TIME t, double fps)
 
     while (i < j)
     {
-        int mid = (i + j) >> 1;
+        int mid{ (i + j) >> 1 };
 
-        REFERENCE_TIME midt = TranslateStart(mid, fps);
+        const REFERENCE_TIME midt{ TranslateStart(mid, fps) };
 
         if (t == midt)
         {
@@ -3719,10 +3722,10 @@ int CSimpleTextSubtitle::SearchSub(REFERENCE_TIME t, double fps)
     return (ret);
 }
 
-const STSSegment* CSimpleTextSubtitle::SearchSubs(REFERENCE_TIME t, double fps, /*[out]*/ int* iSegment, int* nSegments)
+const STSSegment* CSimpleTextSubtitle::SearchSubs(const REFERENCE_TIME t, const double fps, /*[out]*/ int* iSegment, int* nSegments)
 {
-    int segmentsCount = m_segments.GetCount();
-    int i = 0, j = segmentsCount - 1;
+    const int segmentsCount{ static_cast<int>(m_segments.GetCount()) };
+    int i{ 0 }, j{ segmentsCount - 1 };
 
     if (nSegments)
     {
@@ -3751,9 +3754,9 @@ const STSSegment* CSimpleTextSubtitle::SearchSubs(REFERENCE_TIME t, double fps, 
 
     while (i < j - 1)
     {
-        int mid = (i + j) >> 1;
+        const int mid{ (i + j) >> 1 };
 
-        REFERENCE_TIME midt = TranslateSegmentEnd(mid, fps);
+        const REFERENCE_TIME midt{ TranslateSegmentEnd(mid, fps) };
 
         if (t < midt)
         {
@@ -3776,10 +3779,10 @@ const STSSegment* CSimpleTextSubtitle::SearchSubs(REFERENCE_TIME t, double fps, 
     return (nullptr);
 }
 
-STSSegment* CSimpleTextSubtitle::SearchSubs2(REFERENCE_TIME t, double fps, /*[out]*/ int* iSegment, int* nSegments)
+STSSegment* CSimpleTextSubtitle::SearchSubs2(const REFERENCE_TIME t, const double fps, /*[out]*/ int* iSegment, int* nSegments)
 {
-    int segmentsCount = m_segments.GetCount();
-    int i = 0, j = segmentsCount - 1;
+    const int segmentsCount{ static_cast<int>(m_segments.GetCount()) };
+    int i{ 0 }, j{ segmentsCount - 1 };
 
     if (iSegment)
     {
@@ -3812,9 +3815,9 @@ STSSegment* CSimpleTextSubtitle::SearchSubs2(REFERENCE_TIME t, double fps, /*[ou
 
     while (i < j - 1)
     {
-        int mid = (i + j) >> 1;
+        const int mid{ (i + j) >> 1 };
 
-        REFERENCE_TIME midt = TranslateSegmentEnd(mid, fps);
+        const REFERENCE_TIME midt{ TranslateSegmentEnd(mid, fps) };
 
         if (t < midt)
         {
@@ -3836,41 +3839,41 @@ STSSegment* CSimpleTextSubtitle::SearchSubs2(REFERENCE_TIME t, double fps, /*[ou
     return (nullptr);
 }
 
-REFERENCE_TIME CSimpleTextSubtitle::TranslateStart(int i, double fps)
+REFERENCE_TIME CSimpleTextSubtitle::TranslateStart(const int i, const double fps)
 {
-    int n = m_entries.GetCount();
+    const int n{ static_cast<int>(m_entries.GetCount()) };
     return ((i < 0) || (n <= i) ? -1 : m_mode == TIME ? m_entries.GetAt(i).start
                                    : m_mode == FRAME  ? std::llround(m_entries.GetAt(i).start * UNITS_FLOAT / fps)
                                                       : 0);
 }
 
-REFERENCE_TIME CSimpleTextSubtitle::TranslateEnd(int i, double fps)
+REFERENCE_TIME CSimpleTextSubtitle::TranslateEnd(const int i, const double fps)
 {
-    int n = m_entries.GetCount();
+    const int n{ static_cast<int>(m_entries.GetCount()) };
     return ((i < 0) || (n <= i) ? -1 : m_mode == TIME ? m_entries.GetAt(i).end
                                    : m_mode == FRAME  ? std::llround(m_entries.GetAt(i).end * UNITS_FLOAT / fps)
                                                       : 0);
 }
 
-REFERENCE_TIME CSimpleTextSubtitle::TranslateSegmentStart(int i, double fps)
+REFERENCE_TIME CSimpleTextSubtitle::TranslateSegmentStart(const int i, const double fps)
 {
-    int n = m_segments.GetCount();
+    const int n{ static_cast<int>(m_segments.GetCount()) };
     return ((i < 0) || (n <= i) ? -1 : m_mode == TIME ? m_segments[i].start
                                    : m_mode == FRAME  ? std::llround(m_segments[i].start * UNITS_FLOAT / fps)
                                                       : 0);
 }
 
-REFERENCE_TIME CSimpleTextSubtitle::TranslateSegmentEnd(int i, double fps)
+REFERENCE_TIME CSimpleTextSubtitle::TranslateSegmentEnd(const int i, const double fps)
 {
-    int n = m_segments.GetCount();
+    const int n{ static_cast<int>(m_segments.GetCount()) };
     return ((i < 0) || (n <= i) ? -1 : m_mode == TIME ? m_segments[i].end
                                    : m_mode == FRAME  ? std::llround(m_segments[i].end * UNITS_FLOAT / fps)
                                                       : 0);
 }
 
-void CSimpleTextSubtitle::TranslateSegmentStartEnd(int i, double fps, /*out*/ REFERENCE_TIME& start, /*out*/ REFERENCE_TIME& end)
+void CSimpleTextSubtitle::TranslateSegmentStartEnd(const int i, const double fps, /*out*/ REFERENCE_TIME& start, /*out*/ REFERENCE_TIME& end)
 {
-    int n = m_segments.GetCount();
+    const int n{ static_cast<int>(m_segments.GetCount()) };
     if ((i < 0) || (n <= i))
     {
         start = -1;
@@ -3891,9 +3894,9 @@ void CSimpleTextSubtitle::TranslateSegmentStartEnd(int i, double fps, /*out*/ RE
     }
 }
 
-STSStyle* CSimpleTextSubtitle::GetStyle(int i)
+STSStyle* CSimpleTextSubtitle::GetStyle(const int i)
 {
-    STSStyle* style = nullptr;
+    STSStyle* style{ nullptr };
     if (!m_fForcedDefaultStyle)
     {
         if (!m_styles.Lookup(m_entries.GetAt(i).style, style) &&
@@ -3911,31 +3914,31 @@ STSStyle* CSimpleTextSubtitle::GetStyle(int i)
     return style;
 }
 
-bool CSimpleTextSubtitle::GetStyle(int i, STSStyle* const stss)
+bool CSimpleTextSubtitle::GetStyle(const int i, STSStyle* const stss)
 {
     *stss = *GetStyle(i);
 
     return true;
 }
 
-int CSimpleTextSubtitle::GetCharSet(int i)
+int CSimpleTextSubtitle::GetCharSet(const int i)
 {
-    STSStyle* style = GetStyle(i);
+    STSStyle* const style{ GetStyle(i) };
     return style != nullptr ? style->charSet : -1;
 }
 
-bool CSimpleTextSubtitle::IsEntryUnicode(int i)
+bool CSimpleTextSubtitle::IsEntryUnicode(const int i)
 {
     return (m_entries.GetAt(i).fUnicode);
 }
 
-void CSimpleTextSubtitle::ConvertUnicode(int i, bool fUnicode)
+void CSimpleTextSubtitle::ConvertUnicode(const int i, const bool fUnicode)
 {
-    STSEntry& stse = m_entries.GetAt(i);
+    STSEntry& stse{ m_entries.GetAt(i) };
 
     if (stse.fUnicode ^ fUnicode)
     {
-        int CharSet = GetCharSet(i);
+        const int CharSet{ GetCharSet(i) };
 
         stse.str = fUnicode
                        ? MBCSSSAToUnicode(stse.str, CharSet)
@@ -3945,12 +3948,12 @@ void CSimpleTextSubtitle::ConvertUnicode(int i, bool fUnicode)
     }
 }
 
-CStringW CSimpleTextSubtitle::GetStrW(int i, bool fSSA)
+CStringW CSimpleTextSubtitle::GetStrW(const int i, const bool fSSA)
 {
-    STSEntry const& stse = m_entries.GetAt(i);
-    int CharSet = GetCharSet(i);
+    const STSEntry& stse{ m_entries.GetAt(i) };
+    const int CharSet{ GetCharSet(i) };
 
-    CStringW str = stse.str;
+    CStringW str{ stse.str };
 
     if (!stse.fUnicode)
     {
@@ -3965,12 +3968,12 @@ CStringW CSimpleTextSubtitle::GetStrW(int i, bool fSSA)
     return str;
 }
 
-CStringW CSimpleTextSubtitle::GetStrWA(int i, bool fSSA)
+CStringW CSimpleTextSubtitle::GetStrWA(const int i, const bool fSSA)
 {
-    STSEntry const& stse = m_entries.GetAt(i);
-    int CharSet = GetCharSet(i);
+    const STSEntry& stse{ m_entries.GetAt(i) };
+    const int CharSet{ GetCharSet(i) };
 
-    CStringW str = stse.str;
+    CStringW str{ stse.str };
 
     if (stse.fUnicode)
     {
@@ -3985,9 +3988,9 @@ CStringW CSimpleTextSubtitle::GetStrWA(int i, bool fSSA)
     return str;
 }
 
-void CSimpleTextSubtitle::SetStr(int i, CStringW str, bool fUnicode)
+void CSimpleTextSubtitle::SetStr(const int i, CStringW str, const bool fUnicode)
 {
-    STSEntry& stse = m_entries.GetAt(i);
+    STSEntry& stse{ m_entries.GetAt(i) };
 
     str.Replace(L"\n", L"\\N");
 
@@ -4011,9 +4014,9 @@ int SGN(T val)
     return (T(0) < val) - (val < T(0));
 }
 
-static int comp1(const void* a, const void* b)
+static int comp1(const void* const a, const void* const b)
 {
-    int ret = SGN((reinterpret_cast<const STSEntry*>(a))->start - (reinterpret_cast<const STSEntry*>(b))->start);
+    int ret{ SGN((reinterpret_cast<const STSEntry*>(a))->start - (reinterpret_cast<const STSEntry*>(b))->start) };
     if (ret == 0)
     {
         ret = (reinterpret_cast<const STSEntry*>(a))->layer - (reinterpret_cast<const STSEntry*>(b))->layer;
@@ -4025,12 +4028,12 @@ static int comp1(const void* a, const void* b)
     return (ret);
 }
 
-static int comp2(const void* a, const void* b)
+static int comp2(const void* const a, const void* const b)
 {
     return ((reinterpret_cast<const STSEntry*>(a))->readorder - (reinterpret_cast<const STSEntry*>(b))->readorder);
 }
 
-void CSimpleTextSubtitle::Sort(bool fRestoreReadorder)
+void CSimpleTextSubtitle::Sort(const bool fRestoreReadorder)
 {
     std::qsort(m_entries.GetData(), m_entries.GetCount(), sizeof(STSEntry), !fRestoreReadorder ? comp1 : comp2);
     CreateSegments();
@@ -4050,7 +4053,7 @@ void CSimpleTextSubtitle::CreateSegments()
         breakpoints.reserve(2 * m_entries.GetCount());
         for (std::size_t i{ 0U }; i < m_entries.GetCount(); ++i)
         {
-            const STSEntry& stse = m_entries.GetAt(i);
+            const STSEntry& stse{ m_entries.GetAt(i) };
             if (!stse.AppliesToStream(m_samiStream))
             {
                 continue;
@@ -4069,11 +4072,11 @@ void CSimpleTextSubtitle::CreateSegments()
             }
         }
 
-        std::size_t segmentCount = tempSegments.GetCount();
+        const std::size_t segmentCount{ tempSegments.GetCount() };
 
         for (std::size_t i{ 0U }; i < m_entries.GetCount(); ++i)
         {
-            STSEntry& stse = m_entries.GetAt(i);
+            const STSEntry& stse{ m_entries.GetAt(i) };
             if (!stse.AppliesToStream(m_samiStream))
             {
                 continue;
@@ -4109,7 +4112,7 @@ void CSimpleTextSubtitle::CreateSegments()
     LogSegments(m_segments);
 }
 
-bool CSimpleTextSubtitle::Open(CString fn, int CharSet, CString name)
+bool CSimpleTextSubtitle::Open(CString fn, const int CharSet, CString name)
 {
     Empty();
 
@@ -4130,9 +4133,9 @@ bool CSimpleTextSubtitle::Open(CString fn, int CharSet, CString name)
     return (Open(&f, CharSet, name));
 }
 
-static std::size_t CountLines(CTextFile* f, ULONGLONG from, ULONGLONG to, CString& s)
+[[nodiscard]] static std::size_t CountLines(CTextFile* const f, const ULONGLONG from, const ULONGLONG to, CString& s)
 {
-    std::size_t n = 0;
+    std::size_t n{ 0U };
     static_cast<void>(f->Seek(from, CFile::begin));
     while (f->ReadString(s) && (f->GetPosition() < to))
     {
@@ -4141,14 +4144,14 @@ static std::size_t CountLines(CTextFile* f, ULONGLONG from, ULONGLONG to, CStrin
     return (n);
 }
 
-bool CSimpleTextSubtitle::Open(CTextFile* f, int CharSet, CString name)
+bool CSimpleTextSubtitle::Open(CTextFile* const f, const int CharSet, const CString name)
 {
     Empty();
 
-    ULONGLONG pos = f->GetPosition();
+    const ULONGLONG pos{ f->GetPosition() };
 
 #if ENABLE_XY_LOG
-    const TCHAR* func_name[] = {
+    std::array<const TCHAR*, 12U> func_name{
         TEXT("OpenSubStationAlpha"),
         TEXT("OpenSubRipper"),
         TEXT("OpenOldSubRipper"),
@@ -4172,7 +4175,7 @@ bool CSimpleTextSubtitle::Open(CTextFile* f, int CharSet, CString name)
             if (m_entries.GetCount() > 0)
             {
                 CString lastLine;
-                std::size_t n = CountLines(f, pos, f->GetPosition(), lastLine);
+                const std::size_t n{ CountLines(f, pos, f->GetPosition(), lastLine) };
                 CString msg;
                 msg.Format(_T("Unable to parse the subtitle file. Syntax error at line %Iu:\n\"%s\""), n + 1, lastLine.GetString());
                 AfxMessageBox(msg, MB_OK | MB_ICONERROR);
@@ -4215,27 +4218,27 @@ bool CSimpleTextSubtitle::Open(CTextFile* f, int CharSet, CString name)
     return (false);
 }
 
-bool CSimpleTextSubtitle::Open(BYTE* data, int len, int CharSet, CString name)
+bool CSimpleTextSubtitle::Open(BYTE* data, const int len, const int CharSet, const CString name)
 {
-    TCHAR path[MAX_PATH];
-    if (!GetTempPath(MAX_PATH, path))
+    std::array<TCHAR, MAX_PATH> path{};
+    if (!GetTempPath(MAX_PATH, path.data()))
     {
         return (false);
     }
 
-    TCHAR fn[MAX_PATH];
-    if (!GetTempFileName(path, _T("vs"), 0, fn))
+    std::array<TCHAR, MAX_PATH> fn{};
+    if (!GetTempFileName(path.data(), _T("vs"), 0, fn.data()))
     {
         return (false);
     }
 
-    FILE* tmp = _tfopen(fn, _T("wb"));
+    FILE* const tmp{ _tfopen(fn.data(), _T("wb")) };
     if (!tmp)
     {
         return (false);
     }
 
-    int i = 0;
+    int i{ 0 };
     for (; i <= (len - 1024); i += 1024)
     {
         std::fwrite(&data[i], 1024, 1, tmp);
@@ -4247,14 +4250,14 @@ bool CSimpleTextSubtitle::Open(BYTE* data, int len, int CharSet, CString name)
 
     std::fclose(tmp);
 
-    bool fRet = Open(fn, CharSet, name);
+    const bool fRet{ Open(fn.data(), CharSet, name) };
 
-    _tremove(fn);
+    _tremove(fn.data());
 
     return (fRet);
 }
 
-bool CSimpleTextSubtitle::SaveAs(CString fn, exttype et, double fps, CTextFile::enc e)
+bool CSimpleTextSubtitle::SaveAs(CString fn, exttype et, const double fps, const CTextFile::enc e)
 {
     if (fn.Mid(fn.ReverseFind('.') + 1).CompareNoCase(G_EXTTYPESTR[et]))
     {
@@ -4332,7 +4335,7 @@ bool CSimpleTextSubtitle::SaveAs(CString fn, exttype et, double fps, CTextFile::
                   ? _T("Style: %s,%s,%d,&H%06x,&H%06x,&H%06x,&H%06x,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d\n")
                   : _T("Style: %s,%s,%d,&H%08x,&H%08x,&H%08x,&H%08x,%d,%d,%d,%d,%d,%d,%d,%.2f,%d,%d,%d,%d,%d,%d,%d,%d\n");
 
-        POSITION pos = m_styles.GetStartPosition();
+        POSITION pos{ m_styles.GetStartPosition() };
         while (pos)
         {
             CString key;
@@ -4394,47 +4397,46 @@ bool CSimpleTextSubtitle::SaveAs(CString fn, exttype et, double fps, CTextFile::
         }
     }
 
-    CStringW fmt =
-        et == EXTSRT ? L"%d\n%02d:%02d:%02d,%03d --> %02d:%02d:%02d,%03d\n%s\n\n" : et == EXTSUB ? L"{%d}{%d}%s\n"
+    const CStringW fmt{ et == EXTSRT ? L"%d\n%02d:%02d:%02d,%03d --> %02d:%02d:%02d,%03d\n%s\n\n" : et == EXTSUB ? L"{%d}{%d}%s\n"
                                                                                 : et == EXTSMI   ? L"<SYNC Start=%d><P Class=UNKNOWNCC>\n%s\n<SYNC Start=%d><P Class=UNKNOWNCC>&nbsp;\n"
                                                                                 : et == EXTPSB   ? L"{%d:%02d:%02d}{%d:%02d:%02d}%s\n"
                                                                                 : et == EXTSSA   ? L"Dialogue: Marked=0,%d:%02d:%02d.%02d,%d:%02d:%02d.%02d,%s,%s,%04d,%04d,%04d,%s,%s\n"
                                                                                 : et == EXTASS   ? L"Dialogue: %d,%d:%02d:%02d.%02d,%d:%02d:%02d.%02d,%s,%s,%04d,%04d,%04d,%s,%s\n"
-                                                                                                 : L"";
+                                                                                                 : L"" };
     //  Sort(true);
 
     for (int i{ 0 }, j{ static_cast<int>(m_entries.GetCount()) }, k{ 0 }; i < j; ++i)
     {
-        STSEntry& stse = m_entries.GetAt(i);
+        const STSEntry& stse{ m_entries.GetAt(i) };
         if (!stse.AppliesToStream(m_samiStream))
         {
             ++k;
             continue;
         }
 
-        const int delay = 0;
+        const int delay{ 0 };
 
-        int t1 = static_cast<int>((RT2MS(TranslateStart(i, fps)) + delay));
+        const int t1{ static_cast<int>((RT2MS(TranslateStart(i, fps)) + delay)) };
         if (t1 < 0)
         {
             ++k;
             continue;
         }
 
-        int t2 = static_cast<int>((RT2MS(TranslateEnd(i, fps)) + delay));
+        const int t2{ static_cast<int>((RT2MS(TranslateEnd(i, fps)) + delay)) };
 
-        int hh1 = (t1 / 60 / 60 / 1000);
-        int mm1 = (t1 / 60 / 1000) % 60;
-        int ss1 = (t1 / 1000) % 60;
-        int ms1 = (t1) % 1000;
-        int hh2 = (t2 / 60 / 60 / 1000);
-        int mm2 = (t2 / 60 / 1000) % 60;
-        int ss2 = (t2 / 1000) % 60;
-        int ms2 = (t2) % 1000;
+        const int hh1{ (t1 / 60 / 60 / 1000) };
+        const int mm1{ (t1 / 60 / 1000) % 60 };
+        const int ss1{ (t1 / 1000) % 60 };
+        const int ms1{ (t1) % 1000 };
+        const int hh2{ (t2 / 60 / 60 / 1000) };
+        const int mm2{ (t2 / 60 / 1000) % 60 };
+        const int ss2{ (t2 / 1000) % 60 };
+        const int ms2{ (t2) % 1000 };
 
-        CStringW str = f.IsUnicode()
+        CStringW str{ f.IsUnicode()
                            ? GetStrW(i, ((et == EXTSSA) || (et == EXTASS)))
-                           : GetStrWA(i, ((et == EXTSSA) || (et == EXTASS)));
+                           : GetStrWA(i, ((et == EXTSSA) || (et == EXTASS))) };
 
         CStringW str2;
 
@@ -4445,7 +4447,7 @@ bool CSimpleTextSubtitle::SaveAs(CString fn, exttype et, double fps, CTextFile::
         else if (et == EXTSUB)
         {
             str.Replace('\n', '|');
-            str2.Format(fmt, int(t1 * fps / 1000), int(t2 * fps / 1000), str.GetString());
+            str2.Format(fmt, static_cast<int>(t1 * fps / 1000), static_cast<int>(t2 * fps / 1000), str.GetString());
         }
         else if (et == EXTSMI)
         {
@@ -4602,7 +4604,7 @@ void STSStyle::operator=(const LOGFONT& lf)
 {
     charSet = lf.lfCharSet;
     fontName = lf.lfFaceName;
-    HDC hDC = GetDC(0);
+    const HDC hDC{ GetDC(0) };
     fontSize = -MulDiv(lf.lfHeight, 72, GetDeviceCaps(hDC, LOGPIXELSY));
     ReleaseDC(0, hDC);
     //  fontAngleZ = (float)(1.0*lf.lfEscapement/10);
@@ -4616,7 +4618,7 @@ LOGFONTA& operator<<=(LOGFONTA& lfa, const STSStyleBase& s)
 {
     lfa.lfCharSet = s.charSet;
     strncpy_s(lfa.lfFaceName, LF_FACESIZE, CStringA(s.fontName), _TRUNCATE);
-    HDC hDC = GetDC(0);
+    const HDC hDC{ GetDC(0) };
     lfa.lfHeight = -MulDiv(static_cast<int>((s.fontSize + 0.5)), GetDeviceCaps(hDC, LOGPIXELSY), 72);
     ReleaseDC(0, hDC);
     lfa.lfWeight = s.fontWeight;
@@ -4630,7 +4632,7 @@ LOGFONTW& operator<<=(LOGFONTW& lfw, const STSStyleBase& s)
 {
     lfw.lfCharSet = s.charSet;
     wcsncpy_s(lfw.lfFaceName, LF_FACESIZE, CStringW(s.fontName), _TRUNCATE);
-    HDC hDC = GetDC(0);
+    const HDC hDC{ GetDC(0) };
     lfw.lfHeight = -MulDiv(static_cast<int>((s.fontSize + 0.5)), GetDeviceCaps(hDC, LOGPIXELSY), 72);
     ReleaseDC(0, hDC);
     lfw.lfWeight = s.fontWeight;
@@ -4670,7 +4672,7 @@ STSStyle& operator<<=(STSStyle& s, const CString& style)
 
     try
     {
-        CStringW str = style;
+        CStringW str{ style };
         if (str.Find(';') >= 0)
         {
             CRect tmp_rect;

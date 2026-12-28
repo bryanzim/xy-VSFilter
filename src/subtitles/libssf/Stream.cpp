@@ -21,7 +21,7 @@
 
 #include "stdafx.h"
 #include "Stream.h"
-#include <stdio.h>
+#include <cstdio>
 
 namespace ssf
 {
@@ -34,11 +34,11 @@ namespace ssf
     {
     }
 
-    void Stream::ThrowError(LPCTSTR fmt, ...)
+    void Stream::ThrowError(const LPCTSTR fmt, ...)
     {
         va_list args;
         va_start(args, fmt);
-        int len{ _vsctprintf(fmt, args) + 1 };
+        const int len{ _vsctprintf(fmt, args) + 1 };
         CString str;
         if (len > 0)
         {
@@ -49,7 +49,7 @@ namespace ssf
         throw Exception(_T("Error (Ln %d Col %d): %s"), m_line + 1, m_col + 1, str.GetString());
     }
 
-    bool Stream::IsWhiteSpace(int c, LPCWSTR morechars)
+    bool Stream::IsWhiteSpace(const int c, const LPCWSTR morechars)
     {
         return ((c != 0xa0) && iswspace(static_cast<wint_t>(c))) || (morechars && std::wcschr(morechars, static_cast<WCHAR>(c)));
     }
@@ -151,7 +151,7 @@ namespace ssf
 
     int InputStream::PushChar()
     {
-        int c{ NextChar() };
+        const int c{ NextChar() };
         m_queue.AddTail(c);
         return c;
     }
@@ -163,7 +163,7 @@ namespace ssf
             ThrowError(_T("fatal stream error"));
         }
 
-        int c{ m_queue.RemoveHead() };
+        const int c{ m_queue.RemoveHead() };
 
         if (c != EOS)
         {
@@ -230,7 +230,7 @@ namespace ssf
         return PopChar();
     }
 
-    int InputStream::SkipWhiteSpace(LPCWSTR morechars)
+    int InputStream::SkipWhiteSpace(const LPCWSTR morechars)
     {
         int c{ PeekChar() };
         for (; IsWhiteSpace(c, morechars); c = PeekChar())
@@ -242,7 +242,7 @@ namespace ssf
 
     // FileInputStream
 
-    FileInputStream::FileInputStream(const TCHAR* fn)
+    FileInputStream::FileInputStream(const TCHAR* const fn)
         : m_file(nullptr)
     {
         if (_tfopen_s(&m_file, fn, _T("r")) != 0)
@@ -271,7 +271,7 @@ namespace ssf
 
     // MemoryInputStream
 
-    MemoryInputStream::MemoryInputStream(BYTE* pBytes, int len, bool fCopy, bool fFree)
+    MemoryInputStream::MemoryInputStream(BYTE* const pBytes, const int len, const bool fCopy, const bool fFree)
         : m_pBytes(nullptr), m_pos(0), m_len(len)
     {
         if (fCopy)
@@ -319,7 +319,7 @@ namespace ssf
 
     // WCharInputStream
 
-    WCharInputStream::WCharInputStream(CStringW str)
+    WCharInputStream::WCharInputStream(const CStringW str)
         : m_str(str), m_pos(0)
     {
         m_encoding = Stream::wchar; // HACK: it should return real bytes from NextByte (two per wchar_t), but this way it's a lot more simple...
@@ -336,7 +336,7 @@ namespace ssf
 
     // OutputStream
 
-    OutputStream::OutputStream(encoding_t e)
+    OutputStream::OutputStream(const encoding_t e)
     {
         m_encoding = e;
         m_bof = true;
@@ -346,7 +346,7 @@ namespace ssf
     {
     }
 
-    void OutputStream::PutChar(WCHAR c)
+    void OutputStream::PutChar(const WCHAR c)
     {
         if (m_bof)
         {
@@ -406,20 +406,20 @@ namespace ssf
         }
     }
 
-    void OutputStream::PutString(LPCWSTR fmt, ...)
+    void OutputStream::PutString(const LPCWSTR fmt, ...)
     {
         CStringW str;
 
         va_list args;
         va_start(args, fmt);
-        int len{ _vscwprintf(fmt, args) + 1 };
+        const int len{ _vscwprintf(fmt, args) + 1 };
         if (len > 0)
         {
             vswprintf_s(str.GetBufferSetLength(len), len, fmt, args);
         }
         va_end(args);
 
-        LPCWSTR s = str;
+        LPCWSTR s{ str };
         while (*s)
         {
             PutChar(*s++);
@@ -433,7 +433,7 @@ namespace ssf
     {
     }
 
-    void WCharOutputStream::NextByte(int b)
+    void WCharOutputStream::NextByte(const int b)
     {
         m_str += static_cast<WCHAR>(b);
     }
@@ -450,7 +450,7 @@ namespace ssf
         TRACE(_T("%s\n"), m_str);
     }
 
-    void DebugOutputStream::NextByte(int b)
+    void DebugOutputStream::NextByte(const int b)
     {
         if (b == '\n')
         {

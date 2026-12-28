@@ -25,11 +25,12 @@
 #include "Exception.h"
 #include "Split.h"
 
-#include <math.h>
+#include <cmath>
+#include <array>
 
 namespace ssf
 {
-    Node::Node(NodeFactory* pnf, CStringW name)
+    Node::Node(NodeFactory* const pnf, const CStringW name)
         : m_pnf(pnf), m_parent(nullptr), m_type('?'), m_name(name), m_priority(PNormal), m_predefined(false)
     {
         ASSERT(m_pnf);
@@ -37,7 +38,7 @@ namespace ssf
 
     void Node::AddTail(Node* pNode)
     {
-        if (POSITION pos = m_nodes.Find(pNode)) // TODO: slow
+        if (const POSITION pos{ m_nodes.Find(pNode) }) // TODO: slow
         {
             m_nodes.MoveToTail(pos);
             return;
@@ -57,27 +58,27 @@ namespace ssf
         return m_type.IsEmpty() || (m_type == '?');
     }
 
-    bool Node::IsType(CStringW type)
+    bool Node::IsType(const CStringW type)
     {
         return m_type == type;
     }
 
-    void Node::GetChildDefs(CAtlList<Definition*>& l, LPCWSTR type, bool fFirst)
+    void Node::GetChildDefs(CAtlList<Definition*>& l, LPCWSTR type, const bool fFirst)
     {
-        CAtlList<Definition*> rdl[3U];
+        std::array<CAtlList<Definition*>, 3U> rdl{};
 
         if (fFirst)
         {
-            if (Definition* pDef = m_pnf->GetDefByName(m_type))
+            if (Definition* pDef{ m_pnf->GetDefByName(m_type) })
             {
                 pDef->GetChildDefs(rdl[pDef->m_priority], type, false);
             }
         }
 
-        POSITION pos = m_nodes.GetHeadPosition();
+        POSITION pos{ m_nodes.GetHeadPosition() };
         while (pos)
         {
-            if (Node* pNode = m_nodes.GetNext(pos))
+            if (Node* pNode{ m_nodes.GetNext(pos) })
             {
                 pNode->GetChildDefs(rdl[pNode->m_priority], type, false);
             }
@@ -91,7 +92,7 @@ namespace ssf
 
     // Reference
 
-    Reference::Reference(NodeFactory* pnf, CStringW name)
+    Reference::Reference(NodeFactory* const pnf, const CStringW name)
         : Node(pnf, name)
     {
     }
@@ -100,14 +101,14 @@ namespace ssf
     {
     }
 
-    void Reference::GetChildDefs(CAtlList<Definition*>& l, LPCWSTR type, bool fFirst)
+    void Reference::GetChildDefs(CAtlList<Definition*>& l, LPCWSTR type, const bool fFirst)
     {
-        CAtlList<Definition*> rdl[3U];
+        std::array<CAtlList<Definition*>, 3U> rdl{};
 
-        POSITION pos = m_nodes.GetHeadPosition();
+        POSITION pos{ m_nodes.GetHeadPosition() };
         while (pos)
         {
-            if (Definition* pDef = dynamic_cast<Definition*>(m_nodes.GetNext(pos)))
+            if (Definition* const pDef{ dynamic_cast<Definition*>(m_nodes.GetNext(pos)) })
             {
                 if (!type || (pDef->m_type == type)) // TODO: faster lookup
                 {
@@ -122,24 +123,24 @@ namespace ssf
         }
     }
 
-    void Reference::Dump(OutputStream& s, int level, bool fLast)
+    void Reference::Dump(OutputStream& s, const int level, const bool fLast)
     {
         if (m_predefined)
         {
             return;
         }
 
-        CStringW tabs(' ', level * 4);
+        const CStringW tabs(' ', level * 4);
 
         // s.PutString(tabs + '\n' + tabs + L" {\n");
         s.PutString(L" {\n");
 
-        POSITION pos = m_nodes.GetHeadPosition();
+        POSITION pos{ m_nodes.GetHeadPosition() };
         while (pos)
         {
-            Node* pNode = m_nodes.GetNext(pos);
+            Node* const pNode{ m_nodes.GetNext(pos) };
 
-            if (Definition* pDef = dynamic_cast<Definition*>(pNode))
+            if (Definition* pDef{ dynamic_cast<Definition*>(pNode) })
             {
                 pDef->Dump(s, level + 1, pos == nullptr);
             }
@@ -150,7 +151,7 @@ namespace ssf
 
     // Definition
 
-    Definition::Definition(NodeFactory* pnf, CStringW name)
+    Definition::Definition(NodeFactory* const pnf, const CStringW name)
         : Node(pnf, name), m_status(node), m_autotype(false)
     {
     }
@@ -160,9 +161,9 @@ namespace ssf
         RemoveFromCache();
     }
 
-    bool Definition::IsVisible(Definition* pDef)
+    bool Definition::IsVisible(Definition* const pDef)
     {
-        Node* pNode = m_parent;
+        Node* pNode{ m_parent };
 
         while (pNode)
         {
@@ -197,9 +198,9 @@ namespace ssf
         __super::AddTail(pNode);
     }
 
-    Definition& Definition::operator[](LPCWSTR type)
+    Definition& Definition::operator[](const LPCWSTR type)
     {
-        Definition* pRetDef = nullptr;
+        Definition* pRetDef{ nullptr };
         if (m_type2def.Lookup(type, pRetDef))
         {
             return *pRetDef;
@@ -215,7 +216,7 @@ namespace ssf
 
         while (!l.IsEmpty())
         {
-            Definition* pDef = l.RemoveHead();
+            Definition* pDef{ l.RemoveHead() };
 
             pRetDef->m_priority = pDef->m_priority;
             pRetDef->m_parent = pDef->m_parent;
@@ -234,29 +235,29 @@ namespace ssf
         return *pRetDef;
     }
 
-    void Definition::RemoveFromCache(LPCWSTR type)
+    void Definition::RemoveFromCache(const LPCWSTR type)
     {
         if (!type)
         {
-            POSITION pos = m_type2def.GetStartPosition();
+            POSITION pos{ m_type2def.GetStartPosition() };
             while (pos)
             {
                 delete m_type2def.GetNextValue(pos);
             }
         }
-        else if (StringMapW<Definition*>::CPair* p = m_type2def.Lookup(type))
+        else if (StringMapW<Definition*>::CPair* const p= m_type2def.Lookup(type))
         {
             delete p->m_value;
             m_type2def.RemoveKey(type);
         }
     }
 
-    bool Definition::IsValue(status_t s)
+    bool Definition::IsValue(const status_t s)
     {
         return s ? m_status == s : m_status != node;
     }
 
-    void Definition::SetAsValue(status_t s, CStringW v, CStringW u)
+    void Definition::SetAsValue(const status_t s, const CStringW v, const CStringW u)
     {
         ASSERT(s != node);
 
@@ -269,7 +270,7 @@ namespace ssf
         m_unit = u;
     }
 
-    void Definition::SetAsNumber(CStringW v, CStringW u)
+    void Definition::SetAsNumber(const CStringW v, const CStringW u)
     {
         SetAsValue(number, v, u);
 
@@ -278,7 +279,7 @@ namespace ssf
     }
 
     template <class T>
-    void Definition::GetAsNumber(Number<T>& n, StringMapW<T>* n2n)
+    void Definition::GetAsNumber(Number<T>& n, StringMapW<T>* const n2n)
     {
         CStringW str{ m_value };
         str.Replace(L" ", L"");
@@ -294,7 +295,7 @@ namespace ssf
                 throw Exception(_T("expected value type"));
             }
 
-            if (typename StringMapW<T>::CPair* p = n2n->Lookup(str))
+            if (typename StringMapW<T>::CPair* const p= n2n->Lookup(str))
             {
                 n.value = p->m_value;
                 return;
@@ -321,7 +322,7 @@ namespace ssf
         }
         else
         {
-            CStringW num_string{ m_value + m_unit };
+            const CStringW num_string{ m_value + m_unit };
 
             if (m_num_string != num_string)
             {
@@ -389,9 +390,9 @@ namespace ssf
         str = m_value;
     }
 
-    void Definition::GetAsNumber(Number<int>& n, StringMapW<int>* n2n) { return GetAsNumber<int>(n, n2n); }
-    void Definition::GetAsNumber(Number<DWORD>& n, StringMapW<DWORD>* n2n) { return GetAsNumber<DWORD>(n, n2n); }
-    void Definition::GetAsNumber(Number<float>& n, StringMapW<float>* n2n) { return GetAsNumber<float>(n, n2n); }
+    void Definition::GetAsNumber(Number<int>& n, StringMapW<int>* const n2n) { return GetAsNumber<int>(n, n2n); }
+    void Definition::GetAsNumber(Number<DWORD>& n, StringMapW<DWORD>* const n2n) { return GetAsNumber<DWORD>(n, n2n); }
+    void Definition::GetAsNumber(Number<float>& n, StringMapW<float>* const n2n) { return GetAsNumber<float>(n, n2n); }
 
     void Definition::GetAsBoolean(bool& b)
     {
@@ -415,9 +416,9 @@ namespace ssf
         }
     }
 
-    bool Definition::GetAsTime(Time& t, StringMapW<float>& offset, StringMapW<float>* n2n, int default_id)
+    bool Definition::GetAsTime(Time& t, StringMapW<float>& offset, StringMapW<float>* const n2n, const int default_id)
     {
-        Definition& time = (*this)[L"time"];
+        Definition& time{ (*this)[L"time"] };
 
         CStringW id;
         if (time[L"id"].IsValue())
@@ -429,7 +430,7 @@ namespace ssf
             id.Format(L"%d", default_id);
         }
 
-        float scale{ time[L"scale"].IsValue() ? time[L"scale"] : 1.0f };
+        const float scale{ time[L"scale"].IsValue() ? time[L"scale"] : 1.0f };
 
         if (time[L"start"].IsValue() && time[L"stop"].IsValue())
         {
@@ -486,29 +487,29 @@ namespace ssf
         return b;
     }
 
-    Definition* Definition::SetChildAsValue(CStringW path, status_t s, CStringW v, CStringW u)
+    Definition* Definition::SetChildAsValue(const CStringW path, const status_t s, const CStringW v, const CStringW u)
     {
-        Definition* pDef = this;
+        Definition* pDef{ this };
 
         Split split('.', path);
 
         for (std::size_t i{ 0U }, j{ split - 1U }; i <= j; ++i)
         {
-            CStringW type{ split[i] };
+            const CStringW type{ split[i] };
 
             if (pDef->m_nodes.IsEmpty() || (!dynamic_cast<Reference*>(pDef->m_nodes.GetTail())))
             {
                 EXECUTE_ASSERT(m_pnf->CreateRef(pDef) != nullptr);
             }
 
-            if (Reference* pRef = dynamic_cast<Reference*>(pDef->m_nodes.GetTail()))
+            if (Reference* const pRef{ dynamic_cast<Reference*>(pDef->m_nodes.GetTail()) })
             {
                 pDef = nullptr;
 
-                POSITION pos = pRef->m_nodes.GetTailPosition();
+                POSITION pos{ pRef->m_nodes.GetTailPosition() };
                 while (pos)
                 {
-                    Definition* pChildDef = dynamic_cast<Definition*>(pRef->m_nodes.GetPrev(pos));
+                    Definition* const pChildDef{ dynamic_cast<Definition*>(pRef->m_nodes.GetPrev(pos)) };
 
                     if (pChildDef->IsType(type))
                     {
@@ -536,9 +537,9 @@ namespace ssf
         return nullptr;
     }
 
-    Definition* Definition::SetChildAsNumber(CStringW path, CStringW v, CStringW u)
+    Definition* Definition::SetChildAsNumber(const CStringW path, const CStringW v, const CStringW u)
     {
-        Definition* pDef = SetChildAsValue(path, number, v, u);
+        Definition* const pDef{ SetChildAsValue(path, number, v, u) };
 
         Number<float> n;
         pDef->GetAsNumber(n); // will throw an exception if not a number
@@ -546,14 +547,14 @@ namespace ssf
         return pDef;
     }
 
-    void Definition::Dump(OutputStream& s, int level, bool fLast)
+    void Definition::Dump(OutputStream& s, const int level, const bool fLast)
     {
         if (m_predefined)
         {
             return;
         }
 
-        CStringW tabs(' ', level * 4);
+        const CStringW tabs(' ', level * 4);
 
         CStringW str{ tabs };
         if (m_predefined)
@@ -581,12 +582,12 @@ namespace ssf
 
         if (!m_nodes.IsEmpty())
         {
-            POSITION pos = m_nodes.GetHeadPosition();
+            POSITION pos{ m_nodes.GetHeadPosition() };
             while (pos)
             {
-                Node* pNode = m_nodes.GetNext(pos);
+                Node* const pNode{ m_nodes.GetNext(pos) };
 
-                if (Reference* pRef = dynamic_cast<Reference*>(pNode))
+                if (Reference* pRef{ dynamic_cast<Reference*>(pNode) })
                 {
                     pRef->Dump(s, level, fLast);
                 }

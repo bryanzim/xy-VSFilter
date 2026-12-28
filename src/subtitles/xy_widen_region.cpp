@@ -3,7 +3,7 @@
 #include "Rasterizer.h"
 #include <vector>
 #include "xy_circular_array_queue.h"
-#include <math.h>
+#include <cmath>
 
 // terminology
 //   @left arc : left part of an ellipse
@@ -66,16 +66,16 @@ public:
     /***
      * ry must >0 and rx must >=0
      **/
-    [[nodiscard]] int init(int rx, int ry);
+    [[nodiscard]] int init(const int rx, const int ry);
 
-    [[nodiscard]] inline int get_left_arc_x(int y) const;
-    [[nodiscard]] inline int get_left_arc_x(XY_POINT center, int y) const;
+    [[nodiscard]] inline int get_left_arc_x(const int y) const;
+    [[nodiscard]] inline int get_left_arc_x(const XY_POINT center, const int y) const;
 
-    [[nodiscard]] inline int get_right_arc_x(int y) const;
-    [[nodiscard]] inline int get_right_arc_x(XY_POINT center, int y) const;
+    [[nodiscard]] inline int get_right_arc_x(const int y) const;
+    [[nodiscard]] inline int get_right_arc_x(const XY_POINT center, const int y) const;
 
-    [[nodiscard]] int cross_left(XY_POINT c1, XY_POINT base) const;
-    [[nodiscard]] int cross_right(XY_POINT c1, XY_POINT base) const;
+    [[nodiscard]] int cross_left(const XY_POINT c1, const XY_POINT base) const;
+    [[nodiscard]] int cross_right(const XY_POINT c1, const XY_POINT base) const;
 
     [[nodiscard]] int init_cross_point();
 
@@ -90,7 +90,7 @@ public:
     int* m_cross_matrix_base;
 
 private:
-    int cross_left(int dx, int dy) const;
+    int cross_left(const int dx, const int dy) const;
 
     XyEllipse(const XyEllipse&);
     void operator=(const XyEllipse&);
@@ -102,14 +102,14 @@ public:
     explicit WidenRegionCreaterImpl();
     ~WidenRegionCreaterImpl();
 
-    void xy_overlap_region(SpanBuffer* dst, const SpanBuffer& src, int rx, int ry);
+    void xy_overlap_region(SpanBuffer* const dst, const SpanBuffer& src, const int rx, const int ry);
 
 private:
     // return <ry if arc(o)<inner_pl, >ry if arc(0)>inner_pl, else cross_line exists
-    int cross_left(const LinkArc& arc, XY_POINT center);
+    int cross_left(const LinkArc& arc, const XY_POINT center);
 
-    void add_left(LinkArc* arc, XY_POINT center);
-    void add_right(LinkArc* arc, XY_POINT center);
+    void add_left(LinkArc* const arc, const XY_POINT center);
+    void add_right(LinkArc* const arc, const XY_POINT center);
     void add_span(LinkSpan* spans, const Span& span);
     void add_line(SpanBuffer* dst, LinkSpanList& spans, int cur_line, int dead_line); // add all line<dead_line to dst
 
@@ -139,7 +139,7 @@ WidenRegionCreater::~WidenRegionCreater()
 {
 }
 
-void WidenRegionCreater::xy_overlap_region(SpanBuffer* dst, const SpanBuffer& src, const int rx, const int ry)
+void WidenRegionCreater::xy_overlap_region(SpanBuffer* const dst, const SpanBuffer& src, const int rx, const int ry)
 {
     m_impl->xy_overlap_region(dst, src, rx, ry);
 }
@@ -158,7 +158,7 @@ WidenRegionCreaterImpl::~WidenRegionCreaterImpl()
     delete m_ellipse;
 }
 
-void WidenRegionCreaterImpl::xy_overlap_region(SpanBuffer* dst, const SpanBuffer& src, const int rx, const int ry)
+void WidenRegionCreaterImpl::xy_overlap_region(SpanBuffer* const dst, const SpanBuffer& src, const int rx, const int ry)
 {
     if ((m_ellipse != nullptr) && ((m_ellipse->m_rx != rx) || (m_ellipse->m_ry != ry)))
     {
@@ -173,7 +173,7 @@ void WidenRegionCreaterImpl::xy_overlap_region(SpanBuffer* dst, const SpanBuffer
             ASSERT(0);
             return;
         }
-        int rv{ m_ellipse->init(rx, ry) };
+        const int rv{ m_ellipse->init(rx, ry) };
         if (rv < 0)
         {
             ASSERT(0);
@@ -186,7 +186,7 @@ void WidenRegionCreaterImpl::xy_overlap_region(SpanBuffer* dst, const SpanBuffer
     int dst_line{ 0 };
 
     SpanBuffer::const_iterator it_src{ src.begin() };
-    SpanBuffer::const_iterator it_src_end{ src.end() };
+    const SpanBuffer::const_iterator it_src_end{ src.end() };
 
     LinkSpan& sentinel{ link_span_list.GetAt(link_span_list.AddTail()) };
     static_cast<void>(sentinel.left.init(2 * ry + 2));
@@ -198,7 +198,7 @@ void WidenRegionCreaterImpl::xy_overlap_region(SpanBuffer* dst, const SpanBuffer
     for (; it_src != it_src_end; ++it_src)
     {
         const XY_POINT& left{ SPAN_PTR_LEFT(it_src) };
-        int line{ static_cast<int>(XY_POINT_Y(left)) }; // fix me
+        const int line{ static_cast<int>(XY_POINT_Y(left)) }; // fix me
         if (line - ry > dst_line)
         {
             add_line(dst, link_span_list, dst_line, line - ry);
@@ -211,8 +211,8 @@ void WidenRegionCreaterImpl::xy_overlap_region(SpanBuffer* dst, const SpanBuffer
         while (true)
         {
             LinkSpan& spans{ link_span_list.GetAt(pos) };
-            LinkArc& arc{ spans.left };
-            int y{ cross_left(arc, left) };
+            const LinkArc& arc{ spans.left };
+            const int y{ cross_left(arc, left) };
             if (y > ry)
             {
                 link_span_list.GetNext(pos);
@@ -270,14 +270,14 @@ void WidenRegionCreaterImpl::add_span(LinkSpan* spans, const Span& span)
     add_right(&spans->right, SPAN_RIGHT(span));
 }
 
-void WidenRegionCreaterImpl::add_left(LinkArc* arc, const XY_POINT center)
+void WidenRegionCreaterImpl::add_left(LinkArc* const arc, const XY_POINT center)
 {
-    int ry{ m_ellipse->m_ry };
+    const int ry{ m_ellipse->m_ry };
     ASSERT(arc);
     ASSERT((!arc->empty() && (m_ellipse->cross_left(arc->get_at(0).arc_center, center) >= -ry)));
     int y{ 0 };
     int i{ 0 };
-    int line{ static_cast<int>(XY_POINT_Y(center)) };
+    const int line{ static_cast<int>(XY_POINT_Y(center)) };
     for (i = arc->size() - 1; i >= 1; --i)
     {
         y = m_ellipse->cross_left(arc->get_at(i).arc_center, center);
@@ -313,14 +313,14 @@ void WidenRegionCreaterImpl::add_left(LinkArc* arc, const XY_POINT center)
     item.dead_line = line + ry + 1;
 }
 
-void WidenRegionCreaterImpl::add_right(LinkArc* arc, const XY_POINT center)
+void WidenRegionCreaterImpl::add_right(LinkArc* const arc, const XY_POINT center)
 {
-    int ry{ m_ellipse->m_ry };
+    const int ry{ m_ellipse->m_ry };
     ASSERT(arc);
     ASSERT(!arc->empty());
     int y{ 0 };
     int i{ 0 };
-    int line{ static_cast<int>(XY_POINT_Y(center)) };
+    const int line{ static_cast<int>(XY_POINT_Y(center)) };
     for (i = arc->size() - 1; i >= 1; --i)
     {
         y = m_ellipse->cross_right(arc->get_at(i).arc_center, center);
@@ -356,7 +356,7 @@ void WidenRegionCreaterImpl::add_right(LinkArc* arc, const XY_POINT center)
     item.dead_line = line + ry + 1;
 }
 
-void WidenRegionCreaterImpl::add_line(SpanBuffer* dst, LinkSpanList& spans, int cur_dst_line, const int dead_line)
+void WidenRegionCreaterImpl::add_line(SpanBuffer* const dst, LinkSpanList& spans, int cur_dst_line, const int dead_line)
 {
     ASSERT(dst);
 
@@ -457,7 +457,7 @@ void WidenRegionCreaterImpl::add_line(SpanBuffer* dst, LinkSpanList& spans, int 
         return 0;
     }
 
-    int* left_arc2{ left_arc + ry };
+    int* const left_arc2{ left_arc + ry };
     if (rx == 0)
     {
         for (int y{ -ry }; y <= ry; ++y)
@@ -474,10 +474,10 @@ void WidenRegionCreaterImpl::add_line(SpanBuffer* dst, LinkSpanList& spans, int 
 
     rx = std::abs(rx);
     ry = std::abs(ry);
-    __int64 a{ rx };
-    __int64 b{ ry };
-    __int64 a2{ 2 * a * a };
-    __int64 b2{ 2 * b * b };
+    const __int64 a{ rx };
+    const __int64 b{ ry };
+    const __int64 a2{ 2 * a * a };
+    const __int64 b2{ 2 * b * b };
     __int64 x{ a };
     __int64 y{ 0 };
     __int64 dx{ b * b * (1 - 2 * a) };
@@ -631,11 +631,11 @@ XyEllipse::~XyEllipse()
 
 
     ASSERT(m_f_ry > 0);
-    float rx_divide_ry{ m_f_rx / m_f_ry };
-    float ry_2{ static_cast<float>(m_ry * m_ry) };
+    const float rx_divide_ry{ m_f_rx / m_f_ry };
+    const float ry_2{ static_cast<float>(m_ry * m_ry) };
 
     std::vector<int> cross_x_base(2 * m_ry + 1 + 1);
-    int* cross_x{ &cross_x_base[0U] + m_ry + 1 };
+    int* const cross_x{ &cross_x_base[0U] + m_ry + 1 };
     cross_x[-m_ry - 1] = m_rx;
     for (int dy{ -2 * m_ry }; dy <= -1; ++dy)
     {
@@ -644,24 +644,24 @@ XyEllipse::~XyEllipse()
         {
             // f_cross_x = rx_divide_ry * ( sqrt(ry_2-(y-dy)*(y-dy))-sqrt(ry_2-y*y) )
             //  But we have to do it this way because ry_2 may < y*y due to float rounding error
-            float fxo_2{ ry_2 - float(y - dy) * float(y - dy) };
+            float fxo_2{ ry_2 - static_cast<float>(y - dy) * static_cast<float>(y - dy) };
             if (fxo_2 < 0)
             {
                 fxo_2 = 0;
             }
-            float fx_2{ ry_2 - float(y) * float(y) };
+            float fx_2{ ry_2 - static_cast<float>(y) * static_cast<float>(y) };
             if (fx_2 < 0)
             {
                 fx_2 = 0;
             }
-            float f_cross_x{ rx_divide_ry * (std::sqrt(fxo_2) - std::sqrt(fx_2)) };
+            const float f_cross_x{ rx_divide_ry * (std::sqrt(fxo_2) - std::sqrt(fx_2)) };
             cross_x[y] = std::ceil(f_cross_x);
             // This assertion may fail, e.g. when (m_rx,m_ry)=(15,19) and dy=y=-19, because of rounding of float
             //  ASSERT(cross_x[y]<=cross_x[y-1] && abs(cross_x[y])<=m_rx);
             cross_x[y] = min(cross_x[y - 1], max(min(cross_x[y], m_rx), -m_rx));
         }
 
-        int* cross_matrix{ m_cross_matrix + dy * (2 * m_rx + 1) };
+        int* const cross_matrix{ m_cross_matrix + dy * (2 * m_rx + 1) };
 
         --y;
         //[ -m_rx, cross_x[y] )
@@ -689,15 +689,15 @@ XyEllipse::~XyEllipse()
 
 [[nodiscard]] int XyEllipse::cross_left(const XY_POINT c1, const XY_POINT base) const
 {
-    int dx{ static_cast<int>(XY_POINT_X(c1) - XY_POINT_X(base)) };
-    int dy{ static_cast<int>(XY_POINT_Y(c1) - XY_POINT_Y(base)) };
+    const int dx{ static_cast<int>(XY_POINT_X(c1) - XY_POINT_X(base)) };
+    const int dy{ static_cast<int>(XY_POINT_Y(c1) - XY_POINT_Y(base)) };
     return cross_left(dx, dy);
 }
 
 [[nodiscard]] int XyEllipse::cross_right(const XY_POINT c1, const XY_POINT base) const
 {
-    int dx{ static_cast<int>(XY_POINT_X(base) - XY_POINT_X(c1)) };
-    int dy{ static_cast<int>(XY_POINT_Y(c1) - XY_POINT_Y(base)) };
+    const int dx{ static_cast<int>(XY_POINT_X(base) - XY_POINT_X(c1)) };
+    const int dy{ static_cast<int>(XY_POINT_Y(c1) - XY_POINT_Y(base)) };
     return cross_left(dx, dy);
 }
 
@@ -724,8 +724,8 @@ XyEllipse::~XyEllipse()
         // unit circle with center at (0,0) and unit circle with center at (dx,dy) cross at points:
         //   x = 0.5*dx +/- 0.5*dy*sqrt(4/(dx*dx+dy*dy)-1)
         //   y = 0.5*dy -/+ 0.5*dx*sqrt(4/(dx*dx+dy*dy)-1)
-        float f_half_dy{ static_cast<float>(dy * m_f_half_inv_ry) };
-        float f_half_dx{ static_cast<float>(dx * m_f_half_inv_rx) };
+        const float f_half_dy{ static_cast<float>(dy * m_f_half_inv_ry) };
+        const float f_half_dx{ static_cast<float>(dx * m_f_half_inv_rx) };
         float f_tmp{ 1.0f / (f_half_dx * f_half_dx + f_half_dy * f_half_dy) - 1.0f };
         if (f_tmp >= 0)
         {

@@ -60,12 +60,12 @@ public:
     {
         return s_default_alpha_blender->AlphaBlend(src_plans, dst_plans, dst_pos, size);
     }
-    [[nodiscard]] static BaseAlphaBlender* SetupDefaultAlphaBlender(int src_type, int dst_type, int cpu_flags);
-    [[nodiscard]] static BaseAlphaBlender* CreateAlphaBlender(int src_type, int dst_type, int cpu_flags);
+    [[nodiscard]] static BaseAlphaBlender* SetupDefaultAlphaBlender(const int src_type, const int dst_type, const int cpu_flags);
+    [[nodiscard]] static BaseAlphaBlender* CreateAlphaBlender(const int src_type, const int dst_type, const int cpu_flags);
 
-    static inline void ClipTopLeftToZero(CPoint* src_point, CPoint* dst_point);
-    static inline void LimitPoint(int limit_x, int limit_y, CPoint& p);
-    static void ClipRect(int src_w, int src_h, int dst_w, int dst_h, CRect* src_point, CPoint* dst_point);
+    static inline void ClipTopLeftToZero(CPoint* const src_point, CPoint* const dst_point);
+    static inline void LimitPoint(const int limit_x, const int limit_y, CPoint& p);
+    static void ClipRect(const int src_w, const int src_h, const int dst_w, const int dst_h, CRect* src_point, CPoint* const dst_point);
 
 private:
     static BaseAlphaBlender* s_default_alpha_blender;
@@ -78,5 +78,5 @@ public:
     ~AlphaBlenderArgbC() {}
     void AlphaBlendNoClip(const XySubPicPlan src_plans[], const CRect& src_rect,
                           const XySubPicPlan dst_plans[], CPoint dst_pos);
-    virtual void AlphaBlend(const BYTE* src, int w, int h, int pitch, BYTE* dst, int dst_pitch);
+    virtual void AlphaBlend(const BYTE* src, const int w, const int h, const int pitch, BYTE* dst, const int dst_pitch);
 };

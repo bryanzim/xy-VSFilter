@@ -24,7 +24,7 @@
 #include <atlcoll.h>
 
 template <class T, typename SEP>
-T Explode(const T& str, CAtlList<T>& sl, SEP sep, std::size_t limit = 0U)
+T Explode(const T& str, CAtlList<T>& sl, const SEP sep, const std::size_t limit = 0U)
 {
     sl.RemoveAll();
 
@@ -47,7 +47,7 @@ T Explode(const T& str, CAtlList<T>& sl, SEP sep, std::size_t limit = 0U)
 }
 
 template <class T, typename SEP>
-T ExplodeNoTrim(const T& str, CAtlList<T>& sl, SEP sep, std::size_t limit = 0U)
+T ExplodeNoTrim(const T& str, CAtlList<T>& sl, const SEP sep, const std::size_t limit = 0U)
 {
     sl.RemoveAll();
 
@@ -70,7 +70,7 @@ T ExplodeNoTrim(const T& str, CAtlList<T>& sl, SEP sep, std::size_t limit = 0U)
 }
 
 template <class T, typename SEP>
-T ExplodeMin(const T& str, CAtlList<T>& sl, SEP sep, std::size_t limit = 0U)
+T ExplodeMin(const T& str, CAtlList<T>& sl, const SEP sep, const std::size_t limit = 0U)
 {
     Explode(str, sl, sep, limit);
     POSITION pos{ sl.GetHeadPosition() };
@@ -91,7 +91,7 @@ T ExplodeMin(const T& str, CAtlList<T>& sl, SEP sep, std::size_t limit = 0U)
 }
 
 template <class T, typename SEP>
-T ExplodeEsc(T str, CAtlList<T>& sl, SEP sep, std::size_t limit = 0U, SEP esc = _T('\\'))
+T ExplodeEsc(T str, CAtlList<T>& sl, const SEP sep, const std::size_t limit = 0U, SEP esc = _T('\\'))
 {
     sl.RemoveAll();
 
@@ -126,7 +126,7 @@ T ExplodeEsc(T str, CAtlList<T>& sl, SEP sep, std::size_t limit = 0U, SEP esc = 
 }
 
 template <class T, typename SEP>
-T Implode(const CAtlList<T>& sl, SEP sep)
+T Implode(const CAtlList<T>& sl, const SEP sep)
 {
     T ret;
     POSITION pos{ sl.GetHeadPosition() };
@@ -142,7 +142,7 @@ T Implode(const CAtlList<T>& sl, SEP sep)
 }
 
 template <class T, typename SEP>
-T ImplodeEsc(const CAtlList<T>& sl, SEP sep, SEP esc = _T('\\'))
+T ImplodeEsc(const CAtlList<T>& sl, const SEP sep, const SEP esc = _T('\\'))
 {
     T ret;
     T escsep{ explicit T(esc) + explicit T(sep) };
@@ -161,23 +161,23 @@ T ImplodeEsc(const CAtlList<T>& sl, SEP sep, SEP esc = _T('\\'))
 }
 
 [[nodiscard]] extern CString ExtractTag(CString tag, CMapStringToString& attribs, bool& fClosing);
-[[nodiscard]] extern CStringA ConvertMBCS(CStringA str, DWORD SrcCharSet, DWORD DstCharSet);
-[[nodiscard]] extern CStringA UrlEncode(CStringA str_in, bool fArg = false);
+[[nodiscard]] extern CStringA ConvertMBCS(CStringA str, const DWORD SrcCharSet, const DWORD DstCharSet);
+[[nodiscard]] extern CStringA UrlEncode(CStringA str_in, const bool fArg = false);
 [[nodiscard]] extern CStringA UrlDecode(CStringA str_in);
-[[nodiscard]] extern CStringA HtmlSpecialChars(CStringA str, bool bQuotes = false);
-[[nodiscard]] extern DWORD CharSetToCodePage(DWORD dwCharSet);
+[[nodiscard]] extern CStringA HtmlSpecialChars(CStringA str, const bool bQuotes = false);
+[[nodiscard]] extern DWORD CharSetToCodePage(const DWORD dwCharSet);
 [[nodiscard]] extern CAtlList<CString>& MakeLower(CAtlList<CString>& sl);
 [[nodiscard]] extern CAtlList<CString>& MakeUpper(CAtlList<CString>& sl);
 
-[[nodiscard]] CString FormatNumber(CString szNumber, bool bNoFractionalDigits = true);
+[[nodiscard]] CString FormatNumber(CString szNumber, const bool bNoFractionalDigits = true);
 
 template <class T>
 [[nodiscard]] T& FastTrimRight(T& str)
 {
     if (!str.IsEmpty())
     {
-        typename T::PCXSTR szStart{ str };
-        typename T::PCXSTR szEnd{ szStart + str.GetLength() - 1 };
+        const typename T::PCXSTR szStart{ str };
+        const typename T::PCXSTR szEnd{ szStart + str.GetLength() - 1 };
         typename T::PCXSTR szCur{ szEnd };
         for (; szCur >= szStart; --szCur)
         {
@@ -189,7 +189,7 @@ template <class T>
 
         if (szCur != szEnd)
         {
-            str.Truncate(int(szCur - szStart + 1));
+            str.Truncate(static_cast<int>(szCur - szStart + 1));
         }
     }
 

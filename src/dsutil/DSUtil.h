@@ -35,101 +35,102 @@
 
 #define LCID_NOSUBTITLES -1
 
-extern void DumpStreamConfig(TCHAR* fn, IAMStreamConfig* pAMVSCCap);
-[[nodiscard]] extern int CountPins(IBaseFilter* pBF, int& nIn, int& nOut, int& nInC, int& nOutC);
-[[nodiscard]] extern bool IsSplitter(IBaseFilter* pBF, bool fCountConnectedOnly = false);
-[[nodiscard]] extern bool IsMultiplexer(IBaseFilter* pBF, bool fCountConnectedOnly = false);
-[[nodiscard]] extern bool IsStreamStart(IBaseFilter* pBF);
-[[nodiscard]] extern bool IsStreamEnd(IBaseFilter* pBF);
-[[nodiscard]] extern bool IsVideoRenderer(IBaseFilter* pBF);
-[[nodiscard]] extern bool IsAudioWaveRenderer(IBaseFilter* pBF);
-[[nodiscard]] extern IBaseFilter* GetUpStreamFilter(IBaseFilter* pBF, IPin* pInputPin = nullptr);
-[[nodiscard]] extern IPin* GetUpStreamPin(IBaseFilter* pBF, IPin* pInputPin = nullptr);
-[[nodiscard]] extern IPin* GetFirstPin(IBaseFilter* pBF, PIN_DIRECTION dir = PINDIR_INPUT);
-[[nodiscard]] extern IPin* GetFirstDisconnectedPin(IBaseFilter* pBF, PIN_DIRECTION dir);
+extern void DumpStreamConfig(TCHAR* const fn, IAMStreamConfig* const pAMVSCCap);
+[[nodiscard]] extern int CountPins(IBaseFilter* const pBF, int& nIn, int& nOut, int& nInC, int& nOutC);
+[[nodiscard]] extern bool IsSplitter(IBaseFilter* const pBF, const bool fCountConnectedOnly = false);
+[[nodiscard]] extern bool IsMultiplexer(IBaseFilter* const pBF, const bool fCountConnectedOnly = false);
+[[nodiscard]] extern bool IsStreamStart(IBaseFilter* const pBF);
+[[nodiscard]] extern bool IsStreamEnd(IBaseFilter* const pBF);
+[[nodiscard]] extern bool IsVideoRenderer(IBaseFilter* const pBF);
+[[nodiscard]] extern bool IsAudioWaveRenderer(IBaseFilter* const pBF);
+[[nodiscard]] extern IBaseFilter* GetUpStreamFilter(IBaseFilter* const pBF, IPin* const pInputPin = nullptr);
+[[nodiscard]] extern IPin* GetUpStreamPin(IBaseFilter* const pBF, IPin* const pInputPin = nullptr);
+[[nodiscard]] extern IPin* GetFirstPin(IBaseFilter* const pBF, const PIN_DIRECTION dir = PINDIR_INPUT);
+[[nodiscard]] extern IPin* GetFirstDisconnectedPin(IBaseFilter* const pBF, const PIN_DIRECTION dir);
 extern void NukeDownstream(IBaseFilter* pBF, IFilterGraph* pFG);
 extern void NukeDownstream(IPin* pPin, IFilterGraph* pFG);
-[[nodiscard]] extern IBaseFilter* FindFilter(LPCWSTR clsid, IFilterGraph* pFG);
-[[nodiscard]] extern IBaseFilter* FindFilter(const CLSID& clsid, IFilterGraph* pFG);
-[[nodiscard]] extern CStringW GetFilterName(IBaseFilter* pBF);
-[[nodiscard]] extern CStringW GetPinName(IPin* pPin);
-[[nodiscard]] extern IFilterGraph* GetGraphFromFilter(IBaseFilter* pBF);
-[[nodiscard]] extern IBaseFilter* GetFilterFromPin(IPin* pPin);
-[[nodiscard]] extern IPin* AppendFilter(IPin* pPin, CString DisplayName, IGraphBuilder* pGB);
-[[nodiscard]] extern IPin* InsertFilter(IPin* pPin, CString DisplayName, IGraphBuilder* pGB);
-extern void ExtractMediaTypes(IPin* pPin, CAtlArray<GUID>& types);
-extern void ExtractMediaTypes(IPin* pPin, CAtlList<CMediaType>& mts);
-extern void ShowPPage(CString DisplayName, HWND hParentWnd);
-extern void ShowPPage(IUnknown* pUnknown, HWND hParentWnd);
-[[nodiscard]] extern CLSID GetCLSID(IBaseFilter* pBF);
-[[nodiscard]] extern CLSID GetCLSID(IPin* pPin);
-[[nodiscard]] extern bool IsCLSIDRegistered(LPCTSTR clsid);
+[[nodiscard]] extern IBaseFilter* FindFilter(const LPCWSTR clsid, IFilterGraph* const pFG);
+[[nodiscard]] extern IBaseFilter* FindFilter(const CLSID& clsid, IFilterGraph* const pFG);
+[[nodiscard]] extern CStringW GetFilterName(IBaseFilter* const pBF);
+[[nodiscard]] extern CStringW GetPinName(IPin* const pPin);
+[[nodiscard]] extern IFilterGraph* GetGraphFromFilter(IBaseFilter* const pBF);
+[[nodiscard]] extern IBaseFilter* GetFilterFromPin(IPin* const pPin);
+[[nodiscard]] extern IPin* AppendFilter(IPin* const pPin, const CString DisplayName, IGraphBuilder* const pGB);
+[[nodiscard]] extern IPin* InsertFilter(IPin* pPin, const CString DisplayName, IGraphBuilder* const pGB);
+extern void ExtractMediaTypes(IPin* const pPin, CAtlArray<GUID>& types);
+extern void ExtractMediaTypes(IPin* const pPin, CAtlList<CMediaType>& mts);
+extern void ShowPPage(const CString DisplayName, const HWND hParentWnd);
+extern void ShowPPage(IUnknown* const pUnknown, const HWND hParentWnd);
+[[nodiscard]] extern CLSID GetCLSID(IBaseFilter* const pBF);
+[[nodiscard]] extern CLSID GetCLSID(IPin* const pPin);
+[[nodiscard]] extern bool IsCLSIDRegistered(const LPCTSTR clsid);
 [[nodiscard]] extern bool IsCLSIDRegistered(const CLSID& clsid);
 extern void CStringToBin(CString str, CAtlArray<BYTE>& data);
 [[nodiscard]] extern CString BinToCString(BYTE* ptr, int len);
-using cdrom_t = enum {
+using cdrom_t = enum
+{
     CDROM_NotFound,
     CDROM_Audio,
     CDROM_VideoCD,
     CDROM_DVDVideo,
     CDROM_Unknown
 };
-[[nodiscard]] extern cdrom_t GetCDROMType(TCHAR drive, CAtlList<CString>& files);
-[[nodiscard]] extern CString GetDriveLabel(TCHAR drive);
-[[nodiscard]] extern bool GetKeyFrames(CString fn, CUIntArray& kfs);
-[[nodiscard]] extern DVD_HMSF_TIMECODE RT2HMSF(REFERENCE_TIME rt, double fps = 0);
+[[nodiscard]] extern cdrom_t GetCDROMType(const TCHAR drive, CAtlList<CString>& files);
+[[nodiscard]] extern CString GetDriveLabel(const TCHAR drive);
+[[nodiscard]] extern bool GetKeyFrames(const CString fn, CUIntArray& kfs);
+[[nodiscard]] extern DVD_HMSF_TIMECODE RT2HMSF(const REFERENCE_TIME rt, const double fps = 0);
 [[nodiscard]] extern REFERENCE_TIME HMSF2RT(DVD_HMSF_TIMECODE hmsf, double fps = 0);
-extern void memsetd(void* dst, unsigned int c, std::size_t nbytes);
-extern void memsetw(void* dst, unsigned short c, std::size_t nbytes);
-[[nodiscard]] extern bool ExtractBIH(const AM_MEDIA_TYPE* pmt, BITMAPINFOHEADER* bih);
-[[nodiscard]] extern bool ExtractBIH(IMediaSample* pMS, BITMAPINFOHEADER* bih);
-[[nodiscard]] extern bool ExtractDim(const AM_MEDIA_TYPE* pmt, int& w, int& h, int& arx, int& ary);
-[[nodiscard]] extern bool MakeMPEG2MediaType(CMediaType& mt, BYTE* seqhdr, DWORD len, int w, int h);
-[[nodiscard]] extern unsigned __int64 GetFileVersion(LPCTSTR fn);
-[[nodiscard]] extern bool CreateFilter(CStringW DisplayName, IBaseFilter** ppBF, CStringW& FriendlyName);
-[[nodiscard]] extern IBaseFilter* AppendFilter(IPin* pPin, IMoniker* pMoniker, IGraphBuilder* pGB);
-[[nodiscard]] extern CStringW GetFriendlyName(CStringW DisplayName);
-[[nodiscard]] extern HRESULT LoadExternalObject(LPCTSTR path, REFCLSID clsid, REFIID iid, void** ppv);
-[[nodiscard]] extern HRESULT LoadExternalFilter(LPCTSTR path, REFCLSID clsid, IBaseFilter** ppBF);
-[[nodiscard]] extern HRESULT LoadExternalPropertyPage(IPersist* pP, REFCLSID clsid, IPropertyPage** ppPP);
+extern void memsetd(void* const dst, const unsigned int c, const std::size_t nbytes);
+extern void memsetw(void* const dst, const unsigned short c, const std::size_t nbytes);
+[[nodiscard]] extern bool ExtractBIH(const AM_MEDIA_TYPE* const pmt, BITMAPINFOHEADER* const bih);
+[[nodiscard]] extern bool ExtractBIH(IMediaSample* const pMS, BITMAPINFOHEADER* const bih);
+[[nodiscard]] extern bool ExtractDim(const AM_MEDIA_TYPE* const pmt, int& w, int& h, int& arx, int& ary);
+[[nodiscard]] extern bool MakeMPEG2MediaType(CMediaType& mt, BYTE* const seqhdr, DWORD len, const int w, const int h);
+[[nodiscard]] extern unsigned __int64 GetFileVersion(const LPCTSTR fn);
+[[nodiscard]] extern bool CreateFilter(const CStringW DisplayName, IBaseFilter** ppBF, CStringW& FriendlyName);
+[[nodiscard]] extern IBaseFilter* AppendFilter(IPin* const pPin, IMoniker* const pMoniker, IGraphBuilder* const pGB);
+[[nodiscard]] extern CStringW GetFriendlyName(const CStringW DisplayName);
+[[nodiscard]] extern HRESULT LoadExternalObject(const LPCTSTR path, REFCLSID clsid, REFIID iid, void** const ppv);
+[[nodiscard]] extern HRESULT LoadExternalFilter(const LPCTSTR path, REFCLSID clsid, IBaseFilter** const ppBF);
+[[nodiscard]] extern HRESULT LoadExternalPropertyPage(IPersist* const pP, REFCLSID clsid, IPropertyPage** const ppPP);
 extern void UnloadExternalObjects();
-[[nodiscard]] extern CString MakeFullPath(LPCTSTR path);
+[[nodiscard]] extern CString MakeFullPath(const LPCTSTR path);
 [[nodiscard]] extern CString GetMediaTypeName(const GUID& guid);
 [[nodiscard]] extern GUID GUIDFromCString(CString str);
 [[nodiscard]] extern HRESULT GUIDFromCString(CString str, GUID& guid);
 [[nodiscard]] extern CString CStringFromGUID(const GUID& guid);
-[[nodiscard]] extern CStringW UTF8To16(LPCSTR utf8);
-[[nodiscard]] extern CStringA UTF16To8(LPCWSTR utf16);
-[[nodiscard]] extern CString ISO6391ToLanguage(LPCSTR code);
-[[nodiscard]] extern CString ISO6392ToLanguage(LPCSTR code);
-[[nodiscard]] extern LCID ISO6391ToLcid(LPCSTR code);
-[[nodiscard]] extern LCID ISO6392ToLcid(LPCSTR code);
-[[nodiscard]] extern CString ISO6391To6392(LPCSTR code);
-[[nodiscard]] extern CString ISO6392To6391(LPCSTR code);
-[[nodiscard]] extern CString LanguageToISO6392(LPCTSTR lang);
-[[nodiscard]] extern int MakeAACInitData(BYTE* pData, int profile, int freq, int channels);
-[[nodiscard]] extern BOOL CFileGetStatus(LPCTSTR lpszFileName, CFileStatus& status);
-[[nodiscard]] extern bool DeleteRegKey(LPCTSTR pszKey, LPCTSTR pszSubkey);
-[[nodiscard]] extern bool SetRegKeyValue(LPCTSTR pszKey, LPCTSTR pszSubkey, LPCTSTR pszValueName, LPCTSTR pszValue);
-[[nodiscard]] extern bool SetRegKeyValue(LPCTSTR pszKey, LPCTSTR pszSubkey, LPCTSTR pszValue);
-extern void RegisterSourceFilter(const CLSID& clsid, const GUID& subtype2, LPCTSTR chkbytes, LPCTSTR ext = nullptr, ...);
+[[nodiscard]] extern CStringW UTF8To16(const LPCSTR utf8);
+[[nodiscard]] extern CStringA UTF16To8(const LPCWSTR utf16);
+[[nodiscard]] extern CString ISO6391ToLanguage(const LPCSTR code);
+[[nodiscard]] extern CString ISO6392ToLanguage(const LPCSTR code);
+[[nodiscard]] extern LCID ISO6391ToLcid(const LPCSTR code);
+[[nodiscard]] extern LCID ISO6392ToLcid(const LPCSTR code);
+[[nodiscard]] extern CString ISO6391To6392(const LPCSTR code);
+[[nodiscard]] extern CString ISO6392To6391(const LPCSTR code);
+[[nodiscard]] extern CString LanguageToISO6392(const LPCTSTR lang);
+[[nodiscard]] extern int MakeAACInitData(BYTE* const pData, const int profile, int freq, const int channels);
+[[nodiscard]] extern BOOL CFileGetStatus(const LPCTSTR lpszFileName, CFileStatus& status);
+[[nodiscard]] extern bool DeleteRegKey(const LPCTSTR pszKey, const LPCTSTR pszSubkey);
+[[nodiscard]] extern bool SetRegKeyValue(const LPCTSTR pszKey, const LPCTSTR pszSubkey, const LPCTSTR pszValueName, const LPCTSTR pszValue);
+[[nodiscard]] extern bool SetRegKeyValue(const LPCTSTR pszKey, const LPCTSTR pszSubkey, const LPCTSTR pszValue);
+extern void RegisterSourceFilter(const CLSID& clsid, const GUID& subtype2, const LPCTSTR chkbytes, LPCTSTR ext = nullptr, ...);
 extern void RegisterSourceFilter(const CLSID& clsid, const GUID& subtype2, const CAtlList<CString>& chkbytes, LPCTSTR ext = nullptr, ...);
 extern void UnRegisterSourceFilter(const GUID& subtype);
 [[nodiscard]] extern LPCTSTR GetDXVAMode(const GUID* guidDecoder);
-extern void DumpBuffer(BYTE* pBuffer, int nSize);
+extern void DumpBuffer(BYTE* pBuffer, const int nSize);
 [[nodiscard]] extern CString ReftimeToString(const REFERENCE_TIME& rtVal);
 [[nodiscard]] extern CString ReftimeToString2(const REFERENCE_TIME& rtVal);
-[[nodiscard]] extern CString DVDtimeToString(const DVD_HMSF_TIMECODE& rtVal, bool bAlwaysShowHours = false);
-[[nodiscard]] REFERENCE_TIME StringToReftime(LPCTSTR strVal);
-[[nodiscard]] extern COLORREF YCrCbToRGB_Rec601(BYTE Y, BYTE Cr, BYTE Cb);
-[[nodiscard]] extern COLORREF YCrCbToRGB_Rec709(BYTE Y, BYTE Cr, BYTE Cb);
-[[nodiscard]] extern DWORD YCrCbToRGB_Rec601(BYTE A, BYTE Y, BYTE Cr, BYTE Cb);
-[[nodiscard]] extern DWORD YCrCbToRGB_Rec709(BYTE A, BYTE Y, BYTE Cr, BYTE Cb);
+[[nodiscard]] extern CString DVDtimeToString(const DVD_HMSF_TIMECODE& rtVal, const bool bAlwaysShowHours = false);
+[[nodiscard]] REFERENCE_TIME StringToReftime(const LPCTSTR strVal);
+[[nodiscard]] extern COLORREF YCrCbToRGB_Rec601(const BYTE Y, const BYTE Cr, const BYTE Cb);
+[[nodiscard]] extern COLORREF YCrCbToRGB_Rec709(const BYTE Y, const BYTE Cr, const BYTE Cb);
+[[nodiscard]] extern DWORD YCrCbToRGB_Rec601(const BYTE A, const BYTE Y, const BYTE Cr, const BYTE Cb);
+[[nodiscard]] extern DWORD YCrCbToRGB_Rec709(const BYTE A, const BYTE Y, const BYTE Cr, const BYTE Cb);
 extern void TraceFilterInfo(IBaseFilter* pBF);
 extern void TracePinInfo(IPin* pPin);
-extern void SetThreadName(DWORD dwThreadID, LPCSTR szThreadName);
-extern void HexDump(CString fName, BYTE* buf, int size);
-[[nodiscard]] extern DWORD GetDefChannelMask(WORD nChannels);
+extern void SetThreadName(const DWORD dwThreadID, LPCSTR szThreadName);
+extern void HexDump(CString fName, BYTE* buf, const int size);
+[[nodiscard]] extern DWORD GetDefChannelMask(const WORD nChannels);
 extern void CorrectComboListWidth(CComboBox& m_pComboBox);
 
 class CPinInfo : public PIN_INFO
@@ -202,7 +203,7 @@ public:
         CComPtr<IEnumMediaTypes> pEnumMediaTypes;                                                                             \
         if (pPin && SUCCEEDED(pPin->EnumMediaTypes(&pEnumMediaTypes)))                                                        \
         {                                                                                                                     \
-            AM_MEDIA_TYPE* pMediaType = nullptr;                                                                              \
+            AM_MEDIA_TYPE* pMediaType{ nullptr };                                                                              \
             for (; S_OK == pEnumMediaTypes->Next(1, &pMediaType, nullptr); DeleteMediaType(pMediaType), pMediaType = nullptr) \
             {
 
@@ -230,8 +231,8 @@ public:
     }                 \
     }
 
-#define QI(i) (riid == __uuidof(i)) ? GetInterface((i*)this, ppv):
-#define QI2(i) (riid == IID_##i) ? GetInterface((i*)this, ppv):
+#define QI(i) (riid == __uuidof(i)) ? GetInterface(static_cast<i*>(this), ppv):
+#define QI2(i) (riid == IID_##i) ? GetInterface(static_cast<i*>(this), ppv):
 
 template <typename T>
 __inline void INITDDSTRUCT(T& dd)
@@ -246,7 +247,7 @@ template <class T>
 static CUnknown* WINAPI CreateInstance(LPUNKNOWN lpunk, HRESULT* phr)
 {
     *phr = S_OK;
-    CUnknown* punk{ new T(lpunk, phr) };
+    CUnknown* const punk{ new T(lpunk, phr) };
     if (punk == nullptr)
     {
         *phr = E_OUTOFMEMORY;

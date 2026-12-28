@@ -113,14 +113,14 @@ extern "C" BOOL WINAPI DllEntryPoint(HINSTANCE, ULONG, LPVOID);
 
 [[nodiscard]] UINT CVSFilterApp::GetProfileInt(const LPCTSTR lpszSection, const LPCTSTR lpszEntry, const int nDefault)
 {
-    UINT rv{ __super::GetProfileInt(lpszSection, lpszEntry, nDefault) };
+    const UINT rv{ __super::GetProfileInt(lpszSection, lpszEntry, nDefault) };
     TRACE_REG_CONFIG(lpszSection << " " << lpszEntry << " " << rv);
     return rv;
 }
 
 [[nodiscard]] CString CVSFilterApp::GetProfileString(const LPCTSTR lpszSection, const LPCTSTR lpszEntry, const LPCTSTR lpszDefault /*= NULL*/)
 {
-    CString rv{ __super::GetProfileString(lpszSection, lpszEntry, lpszDefault) };
+    const CString rv{ __super::GetProfileString(lpszSection, lpszEntry, lpszDefault) };
     TRACE_REG_CONFIG(lpszSection << " " << lpszEntry << " '" << rv.GetString() << "'");
     return rv;
 }

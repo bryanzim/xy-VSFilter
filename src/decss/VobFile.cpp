@@ -19,7 +19,7 @@ CDVDSession::~CDVDSession()
     EndSession();
 }
 
-bool CDVDSession::Open(LPCTSTR path)
+bool CDVDSession::Open(const LPCTSTR path)
 {
     Close();
 
@@ -61,7 +61,7 @@ bool CDVDSession::BeginSession()
         if (!DeviceIoControl(m_hDrive, IOCTL_DVD_END_SESSION, &m_session, sizeof(m_session), nullptr, 0, &BytesReturned, nullptr) || !DeviceIoControl(m_hDrive, IOCTL_DVD_START_SESSION, nullptr, 0, &m_session, sizeof(m_session), &BytesReturned, nullptr))
         {
             CloseHandle(m_hDrive);
-            DWORD err{ GetLastError() };
+            const DWORD err{ GetLastError() };
             return (false);
         }
     }
@@ -86,19 +86,20 @@ bool CDVDSession::Authenticate()
         return (false);
     }
 
-    BYTE Challenge[10U], Key[10U];
+    std::array<BYTE, 10U> Challenge{};
+    std::array<BYTE, 10U> Key{};
 
     for (int i{ 0 }; i < 10; ++i)
     {
-        Challenge[i] = i;
+        Challenge[static_cast<std::size_t>(i)] = static_cast<BYTE>(i);
     }
 
-    if (!SendKey(DvdChallengeKey, Challenge))
+    if (!SendKey(DvdChallengeKey, Challenge.data()))
     {
         return (false);
     }
 
-    if (!ReadKey(DvdBusKey1, Key))
+    if (!ReadKey(DvdBusKey1, Key.data()))
     {
         return (false);
     }
@@ -107,27 +108,27 @@ bool CDVDSession::Authenticate()
 
     for (int i{ 31 }; i >= 0; --i)
     {
-        BYTE KeyCheck[5U];
-        CSSkey1(i, Challenge, KeyCheck);
-        if (!std::memcmp(KeyCheck, Key, 5))
+        std::array<BYTE, 5U> KeyCheck{};
+        CSSkey1(i, Challenge.data(), KeyCheck.data());
+        if (!std::memcmp(KeyCheck.data(), Key.data(), 5))
         {
             varient = i;
         }
     }
 
-    if (!ReadKey(DvdChallengeKey, Challenge))
+    if (!ReadKey(DvdChallengeKey, Challenge.data()))
     {
         return (false);
     }
 
-    CSSkey2(varient, Challenge, &Key[5U]);
+    CSSkey2(varient, Challenge.data(), &Key[5U]);
 
     if (!SendKey(DvdBusKey2, &Key[5U]))
     {
         return (false);
     }
 
-    CSSbuskey(varient, Key, m_SessionKey);
+    CSSbuskey(varient, Key.data(), m_SessionKey.data());
 
     return (true);
 }
@@ -139,8 +140,8 @@ bool CDVDSession::GetDiscKey()
         return (false);
     }
 
-    BYTE DiscKeys[2048U];
-    if (!ReadKey(DvdDiskKey, DiscKeys))
+    std::array<BYTE, 2048U> DiscKeys{};
+    if (!ReadKey(DvdDiskKey, DiscKeys.data()))
     {
         return (false);
     }
@@ -149,21 +150,21 @@ bool CDVDSession::GetDiscKey()
     {
         for (int j{ 1 }; j < 409; ++j)
         {
-            BYTE DiscKey[6U];
-            std::memcpy(DiscKey, &DiscKeys[j * 5], 5);
+            std::array<BYTE, 6U> DiscKey{};
+            std::memcpy(DiscKey.data(), &DiscKeys[static_cast<std::size_t>(j * 5)], 5);
             DiscKey[5U] = 0;
 
-            CSSdisckey(DiscKey, g_PlayerKeys[i]);
+            CSSdisckey(DiscKey.data(), g_PlayerKeys[i].data());
 
-            BYTE Hash[6U];
-            std::memcpy(Hash, &DiscKeys[0U], 5);
+            std::array<BYTE, 6U> Hash{};
+            std::memcpy(Hash.data(), &DiscKeys[0U], 5);
             Hash[5U] = 0;
 
-            CSSdisckey(Hash, DiscKey);
+            CSSdisckey(Hash.data(), DiscKey.data());
 
-            if (!std::memcmp(Hash, DiscKey, 6))
+            if (!std::memcmp(Hash.data(), DiscKey.data(), 6))
             {
-                std::memcpy(m_DiscKey, DiscKey, 6);
+                std::memcpy(m_DiscKey.data(), DiscKey.data(), 6);
                 return (true);
             }
         }
@@ -172,7 +173,7 @@ bool CDVDSession::GetDiscKey()
     return (false);
 }
 
-bool CDVDSession::GetTitleKey(int lba, BYTE* pKey)
+bool CDVDSession::GetTitleKey(const int lba, BYTE* const pKey)
 {
     if (m_session == DVD_END_ALL_SESSIONS)
     {
@@ -191,12 +192,12 @@ bool CDVDSession::GetTitleKey(int lba, BYTE* pKey)
 
     pKey[5U] = 0;
 
-    CSStitlekey(pKey, m_DiscKey);
+    CSStitlekey(pKey, m_DiscKey.data());
 
     return (true);
 }
 
-static void Reverse(BYTE* d, BYTE* s, int len)
+static void Reverse(BYTE* d, BYTE* s, const int len)
 {
     if (d == s)
     {
@@ -214,7 +215,7 @@ static void Reverse(BYTE* d, BYTE* s, int len)
     }
 }
 
-bool CDVDSession::SendKey(DVD_KEY_TYPE KeyType, BYTE* pKeyData)
+bool CDVDSession::SendKey(const DVD_KEY_TYPE KeyType, BYTE* const pKeyData)
 {
     CAutoPtr<DVD_COPY_PROTECT_KEY> key;
 
@@ -247,7 +248,7 @@ bool CDVDSession::SendKey(DVD_KEY_TYPE KeyType, BYTE* pKeyData)
     return (!!DeviceIoControl(m_hDrive, IOCTL_DVD_SEND_KEY, key, key->KeyLength, nullptr, 0, &BytesReturned, nullptr));
 }
 
-bool CDVDSession::ReadKey(DVD_KEY_TYPE KeyType, BYTE* pKeyData, int lba)
+bool CDVDSession::ReadKey(const DVD_KEY_TYPE KeyType, BYTE* const pKeyData, const int lba)
 {
     CAutoPtr<DVD_COPY_PROTECT_KEY> key;
 
@@ -289,7 +290,7 @@ bool CDVDSession::ReadKey(DVD_KEY_TYPE KeyType, BYTE* pKeyData, int lba)
     DWORD BytesReturned;
     if (!DeviceIoControl(m_hDrive, IOCTL_DVD_READ_KEY, key, key->KeyLength, key, key->KeyLength, &BytesReturned, nullptr))
     {
-        DWORD err = GetLastError();
+        const DWORD err{ GetLastError() };
         return (false);
     }
 
@@ -364,12 +365,12 @@ int CLBAFile::GetPosition()
     return static_cast<int>(CFile::GetPosition() / 2048);
 }
 
-int CLBAFile::Seek(int lba)
+int CLBAFile::Seek(const int lba)
 {
     return static_cast<int>(CFile::Seek(2048i64 * lba, CFile::begin) / 2048);
 }
 
-bool CLBAFile::Read(BYTE* buff)
+bool CLBAFile::Read(BYTE* const buff)
 {
     return CFile::Read(buff, 2048) == 2048;
 }
@@ -392,20 +393,20 @@ bool CVobFile::IsDVD()
     return m_fDVD;
 }
 
-bool CVobFile::HasDiscKey(BYTE* key)
+bool CVobFile::HasDiscKey(BYTE* const key)
 {
     if (key)
     {
-        std::memcpy(key, m_DiscKey, 5U);
+        std::memcpy(key, m_DiscKey.data(), 5U);
     }
     return m_fHasDiscKey;
 }
 
-bool CVobFile::HasTitleKey(BYTE* key)
+bool CVobFile::HasTitleKey(BYTE* const key)
 {
     if (key)
     {
-        std::memcpy(key, m_TitleKey, 5U);
+        std::memcpy(key, m_TitleKey.data(), 5U);
     }
     return m_fHasTitleKey;
 }
@@ -418,17 +419,17 @@ bool CVobFile::Open(CString fn, CAtlList<CString>& vobs)
         return (false);
     }
 
-    char hdr[13U];
-    f.Read(hdr, 12);
+    std::array<char, 13U> hdr{};
+    f.Read(hdr.data(), 12);
     hdr[12U] = 0;
-    if (std::strcmp(hdr, "DVDVIDEO-VTS"))
+    if (std::strcmp(hdr.data(), "DVDVIDEO-VTS"))
     {
         return (false);
     }
 
     f.Close();
 
-    int offset = -1;
+    int offset{ -1 };
 
     vobs.RemoveAll();
 
@@ -488,13 +489,13 @@ bool CVobFile::Open(CAtlList<CString>& vobs, int offset)
 
     m_offset = offset;
 
-    POSITION pos = vobs.GetHeadPosition();
+    POSITION pos{ vobs.GetHeadPosition() };
     while (pos)
     {
-        CString fn = vobs.GetNext(pos);
+        CString fn{ vobs.GetNext(pos) };
 
         WIN32_FIND_DATA fd;
-        HANDLE h = FindFirstFile(fn, &fd);
+        HANDLE h{ FindFirstFile(fn, &fd) };
         if (h == INVALID_HANDLE_VALUE)
         {
             m_files.RemoveAll();
@@ -523,7 +524,7 @@ bool CVobFile::Open(CAtlList<CString>& vobs, int offset)
             }
             else
             {
-                CString fn = m_files[0U].fn;
+                CString fn{ m_files[0U].fn };
                 fn.MakeLower();
 
                 if ((fn.Find(_T(":\\video_ts")) == 1) && (GetDriveType(fn.Left(3)) == DRIVE_CDROM))
@@ -534,7 +535,7 @@ bool CVobFile::Open(CAtlList<CString>& vobs, int offset)
                 break;
             }
 
-            if (tp_udf_file f = udf_find_file(m_hDrive, 0, CStringA(m_files[i].fn.Mid(m_files[i].fn.Find(':') + 1))))
+            if (tp_udf_file f{ udf_find_file(m_hDrive, 0, CStringA(m_files[i].fn.Mid(m_files[i].fn.Find(':') + 1))) })
             {
                 DWORD start, end;
                 if (udf_get_lba(m_hDrive, f, &start, &end))
@@ -542,7 +543,7 @@ bool CVobFile::Open(CAtlList<CString>& vobs, int offset)
                     if (BeginSession())
                     {
                         Authenticate();
-                        m_fHasTitleKey = GetTitleKey(start + f->partition_lba, m_TitleKey);
+                        m_fHasTitleKey = GetTitleKey(start + f->partition_lba, m_TitleKey.data());
                         EndSession();
                     }
                 }
@@ -550,8 +551,8 @@ bool CVobFile::Open(CAtlList<CString>& vobs, int offset)
                 udf_free(f);
             }
 
-            BYTE key[5U];
-            if (HasTitleKey(key) && (i == 0) && (offset >= 0))
+            std::array<BYTE, 5U> key{};
+            if (HasTitleKey(key.data()) && (i == 0) && (offset >= 0))
             {
                 ++i;
 
@@ -567,7 +568,7 @@ bool CVobFile::Open(CAtlList<CString>& vobs, int offset)
                     break;
                 }
 
-                if (tp_udf_file f = udf_find_file(m_hDrive, 0, CStringA(m_files[i].fn.Mid(m_files[i].fn.Find(':') + 1))))
+                if (tp_udf_file f{ udf_find_file(m_hDrive, 0, CStringA(m_files[i].fn.Mid(m_files[i].fn.Find(':') + 1))) })
                 {
                     DWORD start, end;
                     if (udf_get_lba(m_hDrive, f, &start, &end))
@@ -575,7 +576,7 @@ bool CVobFile::Open(CAtlList<CString>& vobs, int offset)
                         if (BeginSession())
                         {
                             Authenticate();
-                            m_fHasTitleKey = GetTitleKey(start + f->partition_lba, m_TitleKey);
+                            m_fHasTitleKey = GetTitleKey(start + f->partition_lba, m_TitleKey.data());
                             EndSession();
                         }
                     }
@@ -585,7 +586,7 @@ bool CVobFile::Open(CAtlList<CString>& vobs, int offset)
 
                 if (!m_fHasTitleKey)
                 {
-                    std::memcpy(m_TitleKey, key, 5);
+                    std::memcpy(m_TitleKey.data(), key.data(), 5);
                     m_fHasTitleKey = true;
                 }
             }
@@ -632,8 +633,8 @@ int CVobFile::Seek(int pos)
 {
     pos = min(max(pos + m_offset, m_offset), m_size - 1);
 
-    int i = -1;
-    int size = 0;
+    int i{ -1 };
+    int size{ 0 };
 
     // this suxx, but won't take long
     do
@@ -659,7 +660,7 @@ int CVobFile::Seek(int pos)
     return (GetPosition());
 }
 
-bool CVobFile::Read(BYTE* buff)
+bool CVobFile::Read(BYTE* const buff)
 {
     if (m_pos >= m_size)
     {
@@ -697,7 +698,7 @@ bool CVobFile::Read(BYTE* buff)
     {
         if (m_fHasTitleKey)
         {
-            CSSdescramble(buff, m_TitleKey);
+            CSSdescramble(buff, m_TitleKey.data());
             buff[0x14U] &= ~0x30;
         }
         else

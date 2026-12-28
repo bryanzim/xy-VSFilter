@@ -127,18 +127,18 @@ public:
         REFERENCE_TIME m_rtDuration;
     };
 
-    explicit CHdmvClipInfo(void);
+    explicit CHdmvClipInfo();
     ~CHdmvClipInfo();
 
-    [[nodiscard]] HRESULT ReadInfo(LPCTSTR strFile);
-    [[nodiscard]] Stream* FindStream(short wPID);
+    [[nodiscard]] HRESULT ReadInfo(const LPCTSTR strFile);
+    [[nodiscard]] Stream* FindStream(const short wPID);
     [[nodiscard]] bool IsHdmv() const { return m_bIsHdmv; }
     [[nodiscard]] std::size_t GetStreamNumber() { return m_Streams.GetCount(); }
     [[nodiscard]] Stream* GetStreamByIndex(const std::size_t nIndex) { return (nIndex < m_Streams.GetCount()) ? &m_Streams[nIndex] : nullptr; }
 
-    [[nodiscard]] HRESULT FindMainMovie(LPCTSTR strFolder, CString& strPlaylistFile, CAtlList<PlaylistItem>& MainPlaylist, CAtlList<PlaylistItem>& MPLSPlaylists);
-    [[nodiscard]] HRESULT ReadPlaylist(CString strPlaylistFile, REFERENCE_TIME& rtDuration, CAtlList<PlaylistItem>& Playlist);
-    [[nodiscard]] HRESULT ReadChapters(CString strPlaylistFile, CAtlList<CHdmvClipInfo::PlaylistItem>& PlaylistItems, CAtlList<PlaylistChapter>& Chapters);
+    [[nodiscard]] HRESULT FindMainMovie(const LPCTSTR strFolder, CString& strPlaylistFile, CAtlList<PlaylistItem>& MainPlaylist, CAtlList<PlaylistItem>& MPLSPlaylists);
+    [[nodiscard]] HRESULT ReadPlaylist(const CString strPlaylistFile, REFERENCE_TIME& rtDuration, CAtlList<PlaylistItem>& Playlist);
+    [[nodiscard]] HRESULT ReadChapters(const CString strPlaylistFile, CAtlList<CHdmvClipInfo::PlaylistItem>& PlaylistItems, CAtlList<PlaylistChapter>& Chapters);
 
 private:
     DWORD SequenceInfo_start_address;
@@ -152,8 +152,8 @@ private:
     DWORD ReadDword();
     [[nodiscard]] short ReadShort();
     BYTE ReadByte();
-    void ReadBuffer(BYTE* pBuff, DWORD nLen);
+    void ReadBuffer(BYTE* const pBuff, const DWORD nLen);
 
     HRESULT ReadProgramInfo();
-    [[nodiscard]] HRESULT CloseFile(HRESULT hr);
+    [[nodiscard]] HRESULT CloseFile(const HRESULT hr);
 };

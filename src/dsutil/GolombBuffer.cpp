@@ -21,7 +21,7 @@
 #include "stdafx.h"
 #include "GolombBuffer.h"
 
-CGolombBuffer::CGolombBuffer(BYTE* pBuffer, int nSize)
+CGolombBuffer::CGolombBuffer(BYTE* const pBuffer, const int nSize)
     : m_pBuffer(pBuffer), m_nSize(nSize)
 {
     Reset();
@@ -50,7 +50,7 @@ CGolombBuffer::~CGolombBuffer()
         m_bitlen += 8;
     }
 
-    int bitlen{ m_bitlen - nBits };
+    const int bitlen{ m_bitlen - nBits };
 
     UINT64 ret;
     // The shift to 64 bits can give incorrect results.
@@ -87,7 +87,7 @@ CGolombBuffer::~CGolombBuffer()
 [[nodiscard]] INT64 CGolombBuffer::SExpGolombRead()
 
 {
-    UINT64 k{ UExpGolombRead() };
+    const UINT64 k{ UExpGolombRead() };
     return ((k & 1) ? 1 : -1) * ((k + 1) >> 1);
 }
 
@@ -103,7 +103,7 @@ void CGolombBuffer::BitByteAlign()
     return m_nBitPos - (m_bitlen >> 3);
 }
 
-void CGolombBuffer::ReadBuffer(BYTE* pDest, int nSize)
+void CGolombBuffer::ReadBuffer(BYTE* const pDest, int nSize)
 {
     ASSERT(m_nBitPos + nSize <= m_nSize);
     ASSERT(m_bitlen == 0);
@@ -120,7 +120,7 @@ void CGolombBuffer::Reset()
     m_bitbuff = 0;
 }
 
-void CGolombBuffer::Reset(BYTE* pNewBuffer, const int nNewSize)
+void CGolombBuffer::Reset(BYTE* const pNewBuffer, const int nNewSize)
 {
     m_pBuffer = pNewBuffer;
     m_nSize = nNewSize;

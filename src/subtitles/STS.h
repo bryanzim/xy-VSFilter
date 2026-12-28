@@ -21,6 +21,7 @@
 
 #pragma once
 
+#include <array>
 #include <atlcoll.h>
 #include <vector>
 #include <wxutil.h>
@@ -69,8 +70,8 @@ public:
     int borderStyle;   // 0: outline, 1: opaque box
     double outlineWidthX, outlineWidthY;
     double shadowDepthX, shadowDepthY;
-    COLORREF colors[4U]; // usually: {primary, secondary, outline/background, shadow}
-    BYTE alpha[4U];
+    std::array<COLORREF, 4U> colors{}; // usually: {primary, secondary, outline/background, shadow}
+    std::array<BYTE, 4U> alpha{};
 
     double fontScaleX, fontScaleY; // percent
     double fontSpacing;            // +/- pixels
@@ -164,7 +165,7 @@ public:
     CAtlArray<int> subs;
 
     explicit STSSegment() { animated = false; }
-    STSSegment(REFERENCE_TIME s, REFERENCE_TIME e)
+    STSSegment(const REFERENCE_TIME s, const REFERENCE_TIME e)
     {
         start = s;
         end = e;
@@ -247,83 +248,83 @@ public:
 
     [[nodiscard]] bool IsEmpty();
 
-    void Sort(bool fRestoreReadorder = false);
+    void Sort(const bool fRestoreReadorder = false);
     void RemoveAllEntries();
     void CreateSegments();
 
-    [[nodiscard]] bool Open(CString fn, int CharSet, CString name = _T(""));
-    [[nodiscard]] bool Open(CTextFile* f, int CharSet, CString name);
-    [[nodiscard]] bool Open(BYTE* data, int len, int CharSet, CString name);
-    [[nodiscard]] bool SaveAs(CString fn, exttype et, double fps = -1, CTextFile::enc = CTextFile::DEFAULT_ENCODING);
+    [[nodiscard]] bool Open(CString fn, const int CharSet, CString name = _T(""));
+    [[nodiscard]] bool Open(CTextFile* const f, const int CharSet, const CString name);
+    [[nodiscard]] bool Open(BYTE* data, const int len, const int CharSet, const CString name);
+    [[nodiscard]] bool SaveAs(CString fn, exttype et, const double fps = -1, CTextFile::enc = CTextFile::DEFAULT_ENCODING);
 
-    void Add(CStringW str, bool fUnicode, REFERENCE_TIME start, REFERENCE_TIME end, CString style = CString(_T("Default")),
+    void Add(CStringW str, const bool fUnicode, const REFERENCE_TIME start, const REFERENCE_TIME end, CString style = CString(_T("Default")),
              const CString& actor = CString(_T("")),
              const CString& effect = CString(_T("")),
-             const CRect& marginRect = CRect(0, 0, 0, 0), int layer = 0, int readorder = -1);
+             const CRect& marginRect = CRect(0, 0, 0, 0), const int layer = 0, const int readorder = -1);
     // void Add(CStringW str, bool fUnicode, REFERENCE_TIME start, REFERENCE_TIME end, const CString& style, const CString& actor, const CString& effect, const CRect& marginRect, int layer, int readorder);
     // void Add(CStringW str, bool fUnicode, REFERENCE_TIME start, REFERENCE_TIME end);
 
     // add an STSEntry obj to the array
     // NO addition segments added
     // remember to call sort when all STSEntrys are ready
-    void AddSTSEntryOnly(CStringW str, bool fUnicode, REFERENCE_TIME start, REFERENCE_TIME end, CString style = _T("Default"), const CString& actor = _T(""), const CString& effect = _T(""), const CRect& marginRect = CRect(0, 0, 0, 0), int layer = 0, int readorder = -1);
+    void AddSTSEntryOnly(CStringW str, const bool fUnicode, const REFERENCE_TIME start, const REFERENCE_TIME end, CString style = _T("Default"), const CString& actor = _T(""), const CString& effect = _T(""), const CRect& marginRect = CRect(0, 0, 0, 0), const int layer = 0, const int readorder = -1);
 
-    [[nodiscard]] STSStyle* CreateDefaultStyle(int CharSet);
+    [[nodiscard]] STSStyle* CreateDefaultStyle(const int CharSet);
     void ChangeUnknownStylesToDefault();
-    void AddStyle(CString name, STSStyle* style); // style will be stored and freed in Empty() later
+    void AddStyle(CString name, STSStyle* const style); // style will be stored and freed in Empty() later
 
     [[nodiscard]] bool SetDefaultStyle(STSStyle& s);
     [[nodiscard]] bool GetDefaultStyle(STSStyle& s);
 
-    void SetForceDefaultStyle(bool value);
+    void SetForceDefaultStyle(const bool value);
 
-    void ConvertToTimeBased(double fps);
-    void ConvertToFrameBased(double fps);
+    void ConvertToTimeBased(const double fps);
+    void ConvertToFrameBased(const double fps);
 
-    [[nodiscard]] REFERENCE_TIME TranslateStart(int i, double fps);
-    [[nodiscard]] REFERENCE_TIME TranslateEnd(int i, double fps);
-    [[nodiscard]] int SearchSub(REFERENCE_TIME t, double fps);
+    [[nodiscard]] REFERENCE_TIME TranslateStart(const int i, const double fps);
+    [[nodiscard]] REFERENCE_TIME TranslateEnd(const int i, const double fps);
+    [[nodiscard]] int SearchSub(const REFERENCE_TIME t, const double fps);
 
-    [[nodiscard]] REFERENCE_TIME TranslateSegmentStart(int i, double fps);
-    [[nodiscard]] REFERENCE_TIME TranslateSegmentEnd(int i, double fps);
-    void TranslateSegmentStartEnd(int i, double fps, /*out*/ REFERENCE_TIME& start, /*out*/ REFERENCE_TIME& end);
+    [[nodiscard]] REFERENCE_TIME TranslateSegmentStart(const int i, const double fps);
+    [[nodiscard]] REFERENCE_TIME TranslateSegmentEnd(const int i, const double fps);
+    void TranslateSegmentStartEnd(const int i, const double fps, /*out*/ REFERENCE_TIME& start, /*out*/ REFERENCE_TIME& end);
 
     // find the first STSSegment with stop time > @t
     //@iSegment: return the index, 0 based, of the STSSegment found, return STSSegments count if all STSSegments' stop time are NOT bigger than @t
     //@nSegment: return the STSSegments count
     //@return: the ptr to the STSSegment found, return NULL if such STSSegment not exist
-    [[nodiscard]] const STSSegment* SearchSubs(REFERENCE_TIME t, double fps, /*[out]*/ int* iSegment = nullptr, int* nSegments = nullptr);
+    [[nodiscard]] const STSSegment* SearchSubs(const REFERENCE_TIME t, const double fps, /*[out]*/ int* iSegment = nullptr, int* nSegments = nullptr);
 
     // find STSSegment with a duration containing @t, i.e. with a start time <= @t and a stop time > @t
     //@iSegment: return the index, 0 based, of the STSSegment found. Return -1 if such STSSegment not exist
     //@nSegment: return the STSSegments count
     //@return: the ptr to the STSSegment found, return NULL if such STSSegment not exist
-    [[nodiscard]] STSSegment* SearchSubs2(REFERENCE_TIME t, double fps, /*[out]*/ int* iSegment = nullptr, int* nSegments = nullptr);
+    [[nodiscard]] STSSegment* SearchSubs2(const REFERENCE_TIME t, const double fps, /*[out]*/ int* iSegment = nullptr, int* nSegments = nullptr);
 
     [[nodiscard]] const STSSegment* GetSegment(const int iSegment) { return (iSegment >= 0) && (iSegment < static_cast<int>(m_segments.GetCount())) ? &m_segments[iSegment] : nullptr; }
 
-    [[nodiscard]] STSStyle* GetStyle(int i);
-    [[nodiscard]] bool GetStyle(int i, STSStyle* const stss);
-    [[nodiscard]] int GetCharSet(int i);
-    [[nodiscard]] bool IsEntryUnicode(int i);
-    void ConvertUnicode(int i, bool fUnicode);
+    [[nodiscard]] STSStyle* GetStyle(const int i);
+    [[nodiscard]] bool GetStyle(const int i, STSStyle* const stss);
+    [[nodiscard]] int GetCharSet(const int i);
+    [[nodiscard]] bool IsEntryUnicode(const int i);
+    void ConvertUnicode(const int i, const bool fUnicode);
 
-    [[nodiscard]] CStringW GetStrW(int i, bool fSSA = false);
-    [[nodiscard]] CStringW GetStrWA(int i, bool fSSA = false);
+    [[nodiscard]] CStringW GetStrW(const int i, const bool fSSA = false);
+    [[nodiscard]] CStringW GetStrWA(const int i, const bool fSSA = false);
 
 #define GetStr GetStrW
 
-    void SetStr(int i, CStringW str, bool fUnicode);
+    void SetStr(const int i, CStringW str, const bool fUnicode);
 
-    friend bool OpenSami(CTextFile* file, CSimpleTextSubtitle& ret, int CharSet);
-    friend bool OpenMicroDVD(CTextFile* file, CSimpleTextSubtitle& ret, int CharSet);
+    friend bool OpenSami(CTextFile* const file, CSimpleTextSubtitle& ret, const int CharSet);
+    friend bool OpenMicroDVD(CTextFile* const file, CSimpleTextSubtitle& ret, int CharSet);
 
 private:
-    bool CopyStyles(const CSTSStyleMap& styles, bool fAppend = false);
+    bool CopyStyles(const CSTSStyleMap& styles, const bool fAppend = false);
 };
 
-extern BYTE CharSetList[];
-extern const TCHAR* CharSetNames[];
+extern std::array<BYTE, 20U> CharSetList;
+extern std::array<const TCHAR*, 20U> CharSetNames;
 extern int CharSetLen;
 
 class CHtmlColorMap : public CAtlMap<CString, DWORD, CStringElementTraits<CString>>

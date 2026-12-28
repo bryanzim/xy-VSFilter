@@ -21,6 +21,8 @@
 
 #pragma once
 
+#include <array>
+
 #ifndef PI
 #define PI (3.141592654f)
 #endif
@@ -37,8 +39,8 @@ public:
     float x, y, z;
 
     explicit Vector() { x = y = z = 0; }
-    Vector(float ax, float ay, float az);
-    void Set(float ax, float ay, float az);
+    Vector(const float ax, const float ay, const float az);
+    void Set(const float ax, const float ay, const float az);
 
     [[nodiscard]] Vector Normal(const Vector& a, const Vector& b) const;
     [[nodiscard]] float Angle(const Vector& a, const Vector& b) const;
@@ -52,15 +54,15 @@ public:
     [[nodiscard]] float Sum() const;      // x + y + z
     [[nodiscard]] float CrossSum() const; // xy + xz + yz
     Vector Cross() const;                 // xy, xz, yz
-    [[nodiscard]] Vector Pow(float exp) const;
+    [[nodiscard]] Vector Pow(const float exp) const;
 
     [[nodiscard]] Vector& Min(const Vector& a);
     [[nodiscard]] Vector& Max(const Vector& a);
     Vector Abs() const;
 
     [[nodiscard]] Vector Reflect(const Vector& n) const;
-    [[nodiscard]] Vector Refract(const Vector& n, float nFront, float nBack, float* nOut = nullptr) const;
-    [[nodiscard]] Vector Refract2(const Vector& n, float nFrom, float nTo, float* nOut = nullptr) const;
+    [[nodiscard]] Vector Refract(const Vector& n, const float nFront, const float nBack, float* nOut = nullptr) const;
+    [[nodiscard]] Vector Refract2(const Vector& n, const float nFrom, const float nTo, float* nOut = nullptr) const;
 
     [[nodiscard]] Vector operator-() const;
     float& operator[](int i);
@@ -109,7 +111,7 @@ class XForm
     class Matrix
     {
     public:
-        float mat[4U][4U];
+        std::array<std::array<float, 4U>, 4U> mat{};
 
         explicit Matrix();
         void Initalize();
@@ -122,10 +124,10 @@ class XForm
 
 public:
     explicit XForm() {}
-    XForm(const Ray& r, const Vector& s, bool isWorldToLocal = true);
+    XForm(const Ray& r, const Vector& s, const bool isWorldToLocal = true);
 
     void Initalize();
-    void Initalize(const Ray& r, const Vector& s, bool isWorldToLocal = true);
+    void Initalize(const Ray& r, const Vector& s, const bool isWorldToLocal = true);
 
     void operator*=(const Vector& s);  // scale
     void operator+=(const Vector& t);  // translate

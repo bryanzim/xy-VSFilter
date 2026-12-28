@@ -21,6 +21,7 @@
 #pragma once
 
 #include "Rasterizer.h"
+#include <array>
 
 
 struct HDMV_PALETTE
@@ -69,29 +70,29 @@ public:
     short m_cropping_width;
     short m_cropping_height;
 
-    CompositionObject();
+    explicit CompositionObject();
     ~CompositionObject();
 
     void ClearRLEData();
-    void SetRLEData(const BYTE* pBuffer, int nSize, int nTotalSize);
-    void AppendRLEData(const BYTE* pBuffer, int nSize);
-    const BYTE* GetRLEData() { return m_pRLEData; }
-    int GetRLEDataSize() { return m_nRLEDataSize; }
-    bool IsRLEComplete() const { return m_nRLEDataSize > 0 && m_nRLEPos == m_nRLEDataSize; }
+    void SetRLEData(const BYTE* const pBuffer, const int nSize, const int nTotalSize);
+    void AppendRLEData(const BYTE* const pBuffer, const int nSize);
+    [[nodiscard]] constexpr const BYTE* GetRLEData() const { return m_pRLEData; }
+    [[nodiscard]] constexpr int GetRLEDataSize() const { return m_nRLEDataSize; }
+    [[nodiscard]] constexpr bool IsRLEComplete() const { return (m_nRLEDataSize > 0) && (m_nRLEPos == m_nRLEDataSize); }
     void RenderHdmv(SubPicDesc& spd);
-    void RenderDvb(SubPicDesc& spd, int nX, int nY, BYTE depth, RECT* dirtyRect = nullptr /* in-out */);
+    void RenderDvb(SubPicDesc& spd, const int nX, const int nY, const BYTE depth, RECT* const dirtyRect = nullptr /* in-out */);
     void WriteSeg(SubPicDesc& spd, short nX, short nY, short nCount, short nPaletteIndex);
-    void InitColor(const SubPicDesc& spd, BYTE dvbDepth = 0);
-    void SetPalette(int nNbEntry, HDMV_PALETTE* pPalette, ColorType color_type, YuvRangeType yuv_range);
-    void SetPalette(int nNbEntry, DWORD* dwColors);
-    bool HavePalette()
+    void InitColor(const SubPicDesc& spd, const BYTE dvbDepth = 0);
+    void SetPalette(const int nNbEntry, HDMV_PALETTE* const pPalette, const ColorType color_type, const YuvRangeType yuv_range);
+    void SetPalette(const int nNbEntry, DWORD* dwColors);
+    [[nodiscard]] bool HavePalette()
     {
         return !m_Palette.IsEmpty();
     }
 
     CompositionObject* Copy()
     {
-        CompositionObject* pCompositionObject = DEBUG_NEW CompositionObject();
+        CompositionObject* const pCompositionObject{ DEBUG_NEW CompositionObject() };
 
         pCompositionObject->m_object_id_ref = m_object_id_ref;
         pCompositionObject->m_version_number = m_version_number;
@@ -111,11 +112,11 @@ private:
     ColorType m_OriginalColorType;
     YuvRangeType m_OriginalYuvRangeType;
 
-    DWORD m_Colors[256];
+    std::array<DWORD, 256U> m_Colors{};
     int m_colorType;
 
-    void DvbRenderField(SubPicDesc& spd, CGolombBuffer& gb, int nXStart, int nYStart, int nYEnd, BYTE depth, RECT* dirtyRect = nullptr);
-    void Dvb2PixelsCodeString(SubPicDesc& spd, CGolombBuffer& gb, int& nX, int nY, int nXEnd, const BYTE* map, RECT* dirtyRect = nullptr);
-    void Dvb4PixelsCodeString(SubPicDesc& spd, CGolombBuffer& gb, int& nX, int nY, int nXEnd, const BYTE* map, RECT* dirtyRect = nullptr);
-    void Dvb8PixelsCodeString(SubPicDesc& spd, CGolombBuffer& gb, int& nX, int nY, int nXEnd, RECT* dirtyRect = nullptr);
+    void DvbRenderField(SubPicDesc& spd, CGolombBuffer& gb, const int nXStart, const int nYStart, const int nYEnd, const BYTE depth, RECT* const dirtyRect = nullptr);
+    void Dvb2PixelsCodeString(SubPicDesc& spd, CGolombBuffer& gb, int& nX, const int nY, const int nXEnd, const BYTE* const map, RECT* const dirtyRect = nullptr);
+    void Dvb4PixelsCodeString(SubPicDesc& spd, CGolombBuffer& gb, int& nX, const int nY, const int nXEnd, const BYTE* const map, RECT* const dirtyRect = nullptr);
+    void Dvb8PixelsCodeString(SubPicDesc& spd, CGolombBuffer& gb, int& nX, const int nY, const int nXEnd, RECT* const dirtyRect = nullptr);
 };

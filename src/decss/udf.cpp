@@ -6,6 +6,8 @@
 *************************************************************************/
 
 #include "stdafx.h"
+
+#include <array>
 #include "udf.h"
 #include <cstring>
 
@@ -20,13 +22,13 @@ static bool aspi_GetSectorInfo(const HANDLE hDrive, DWORD* sec_size, DWORD* max_
     return true;
 }
 
-static bool aspi_ReadSectors(const HANDLE hDrive, int lba, int nSectors, DWORD sec_size, BYTE* sector)
+static bool aspi_ReadSectors(const HANDLE hDrive, const int lba, const int nSectors, const DWORD sec_size, BYTE* const sector)
 {
-    DWORD nbr = 0;
+    DWORD nbr{ 0U };
     return (lba * sec_size == SetFilePointer(hDrive, lba * sec_size, nullptr, FILE_BEGIN)) && ReadFile(hDrive, sector, nSectors * sec_size, &nbr, nullptr);
 }
 
-[[nodiscard]] static bool udf_RangeContains(const BYTE* base, const DWORD bytes, const BYTE* ptr, const DWORD need)
+[[nodiscard]] static bool udf_RangeContains(const BYTE* const base, const DWORD bytes, const BYTE* const ptr, const DWORD need)
 {
     if ((base == nullptr) || (ptr < base))
     {
@@ -69,7 +71,7 @@ static bool aspi_ReadSectors(const HANDLE hDrive, int lba, int nSectors, DWORD s
         return false;
     }
 
-    const BYTE* ad{ fe->ExtendedAttributes + fe->LengthofExtendedAttributes };
+    const BYTE* const ad{ fe->ExtendedAttributes + fe->LengthofExtendedAttributes };
     DWORD length{ 0U };
     DWORD location{ 0U };
     switch (fe->ICBTag.Flags & udf_icbf_Mask)
@@ -113,8 +115,8 @@ static bool aspi_ReadSectors(const HANDLE hDrive, int lba, int nSectors, DWORD s
 
 tp_udf_file udf_get_root(const HANDLE hDrive, const WORD partition_number)
 {
-    BYTE sector[fio_SECTOR_SIZE];
-    tp_udf_tag tag = reinterpret_cast<tp_udf_tag>(sector);
+    std::array<BYTE, fio_SECTOR_SIZE> sector{};
+    tp_udf_tag tag{ reinterpret_cast<tp_udf_tag>(sector.data()) };
     DWORD sec_size, max_sec, i, j;
     DWORD MVDS_lba, MVDS_lba_end, MVDS_back_lba, MVDS_back_lba_end;
     DWORD FileDescriptorSequence_lba, FileDescriptorSequence_lba_end;
@@ -133,10 +135,10 @@ tp_udf_file udf_get_root(const HANDLE hDrive, const WORD partition_number)
     }
 
     // read AnchorVolumeDescriptorPointer at 256 (or MaxSec) (Tag == 2)
-    res = aspi_ReadSectors(hDrive, 256, 1, sec_size, sector);
+    res = aspi_ReadSectors(hDrive, 256, 1, sec_size, sector.data());
     if (!res || (tag->TagIdentifier != udf_TAG_AnchorVolumeDescriptor))
     {
-        res = aspi_ReadSectors(hDrive, max_sec, 1, sec_size, sector);
+        res = aspi_ReadSectors(hDrive, max_sec, 1, sec_size, sector.data());
         if (!res || (tag->TagIdentifier != udf_TAG_AnchorVolumeDescriptor))
         {
             return nullptr;
@@ -146,7 +148,7 @@ tp_udf_file udf_get_root(const HANDLE hDrive, const WORD partition_number)
     // check Static Structures
 
     // get MainVolumeDescriptorSequence Location & Length
-    avd = reinterpret_cast<tp_udf_AnchorVolumeDescriptorPointer>(sector);
+    avd = reinterpret_cast<tp_udf_AnchorVolumeDescriptorPointer>(sector.data());
     MVDS_lba = avd->MainVolumeDescriptorSequenceExtent.Location;
     MVDS_lba_end = MVDS_lba + (avd->MainVolumeDescriptorSequenceExtent.Length - 1) / sec_size;
     MVDS_back_lba = avd->ReserveVolumeDescriptorSequenceExtent.Location;
@@ -161,12 +163,12 @@ tp_udf_file udf_get_root(const HANDLE hDrive, const WORD partition_number)
         j = MVDS_lba;
         do
         {
-            res = aspi_ReadSectors(hDrive, j++, 1, sec_size, sector);
+            res = aspi_ReadSectors(hDrive, j++, 1, sec_size, sector.data());
             if (res)
             {
                 if ((tag->TagIdentifier == udf_TAG_PartitionDescriptor) && !part_valid)
                 { // get stuff out of partition
-                    tp_udf_PartitionDescriptor par = reinterpret_cast<tp_udf_PartitionDescriptor>(sector);
+                    tp_udf_PartitionDescriptor par{ reinterpret_cast<tp_udf_PartitionDescriptor>(sector.data()) };
 
                     part_valid = par->PartitionNumber == partition_number;
                     if (part_valid)
@@ -176,7 +178,7 @@ tp_udf_file udf_get_root(const HANDLE hDrive, const WORD partition_number)
                 }
                 else if ((tag->TagIdentifier == udf_TAG_LogicalVolumeDescriptor) && !vol_valid)
                 { // get stuff out of volume
-                    tp_udf_LogicalVolumeDescriptor vol = reinterpret_cast<tp_udf_LogicalVolumeDescriptor>(sector);
+                    tp_udf_LogicalVolumeDescriptor vol{ reinterpret_cast<tp_udf_LogicalVolumeDescriptor>(sector.data()) };
 
                     // check_volume sector size
                     vol_valid = (vol->LogicalBlockSize == sec_size) && (partition_number == vol->FileSetDescriptorSequence.Location.PartitionNumber);
@@ -198,26 +200,26 @@ tp_udf_file udf_get_root(const HANDLE hDrive, const WORD partition_number)
             MVDS_lba = MVDS_back_lba;
             MVDS_lba_end = MVDS_back_lba_end;
         }
-    } while (i-- && ((!part_valid) || (!vol_valid)));
+    } while ((i--) && ((!part_valid) || (!vol_valid)));
 
     if (part_valid && vol_valid)
     { // read FileSetDescriptor, get RootDir Location & Length, RootDir Length != 0
-        res = aspi_ReadSectors(hDrive, FileDescriptorSequence_lba + partition_lba, 1, sec_size, sector);
+        res = aspi_ReadSectors(hDrive, FileDescriptorSequence_lba + partition_lba, 1, sec_size, sector.data());
         if (res && (tag->TagIdentifier == udf_TAG_FileSetDescriptor))
         {
-            tp_udf_FileSetDescriptor fsd = reinterpret_cast<tp_udf_FileSetDescriptor>(sector);
+            tp_udf_FileSetDescriptor fsd{ reinterpret_cast<tp_udf_FileSetDescriptor>(sector.data()) };
 
             if (partition_number == fsd->RootDirectoryICB.Location.PartitionNumber)
             {
                 parent_icb = fsd->RootDirectoryICB.Location.Location;
-                res = aspi_ReadSectors(hDrive, partition_lba + parent_icb, 1, sec_size, sector);
+                res = aspi_ReadSectors(hDrive, partition_lba + parent_icb, 1, sec_size, sector.data());
                 if (res && (tag->TagIdentifier == udf_TAG_FileEntry))
                 {
-                    tp_udf_FileEntry fe = reinterpret_cast<tp_udf_FileEntry>(sector);
+                    tp_udf_FileEntry fe{ reinterpret_cast<tp_udf_FileEntry>(sector.data()) };
 
                     if (fe->ICBTag.FileType == udf_FT_Directory)
                     {
-                        tp_udf_file root = static_cast<tp_udf_file>(std::malloc(sizeof *root);
+                        tp_udf_file root{ static_cast<tp_udf_file>(std::malloc(sizeof *root)) };
 
 						root->partition_lba = partition_lba;
 						if (!udf_GetLBA(fe, sec_size, fio_SECTOR_SIZE, &root->dir_lba, &root->dir_end_lba))
@@ -242,13 +244,13 @@ tp_udf_file udf_get_root(const HANDLE hDrive, const WORD partition_number)
     return nullptr;
 }
 
-static void udf_GetName(const BYTE* data, const DWORD len, char* target)
+static void udf_GetName(const BYTE* const data, const DWORD len, char* const target)
 {
     DWORD p{ 1U };
     DWORD i{ 0U };
     const DWORD cap{ udf_MAX_NAMELEN - 1U };
 
-    if ((data == nullptr) || (len == 0U) || !(data[0U] & 0x18))
+    if ((data == nullptr) || (len == 0U) || (!(data[0U] & 0x18)))
     {
         target[0U] = '\0';
         return;
@@ -283,18 +285,18 @@ tp_udf_file udf_get_sub(const HANDLE hDrive, tp_udf_file f)
 {
     if (f->is_dir && !f->is_parent && f->fid)
     {
-        BYTE sector[fio_SECTOR_SIZE];
-        tp_udf_tag tag = reinterpret_cast<tp_udf_tag>(sector);
+        std::array<BYTE, fio_SECTOR_SIZE> sector{};
+        tp_udf_tag tag{ reinterpret_cast<tp_udf_tag>(sector.data()) };
         bool res;
 
-        res = aspi_ReadSectors(hDrive, f->partition_lba + f->fid->ICB.Location.Location, 1, f->sec_size, sector);
+        res = aspi_ReadSectors(hDrive, f->partition_lba + f->fid->ICB.Location.Location, 1, f->sec_size, sector.data());
         if (res && (tag->TagIdentifier == udf_TAG_FileEntry))
         {
-            tp_udf_FileEntry fe = reinterpret_cast<tp_udf_FileEntry>(sector);
+            tp_udf_FileEntry fe{ reinterpret_cast<tp_udf_FileEntry>(sector.data()) };
 
             if (fe->ICBTag.FileType == udf_FT_Directory)
             {
-                tp_udf_file newf = static_cast<tp_udf_file>(std::malloc(sizeof *newf);
+                tp_udf_file newf{ static_cast<tp_udf_file>(std::malloc(sizeof *newf)) };
 
 				std::strcpy(newf->name, f->name); // maybe just ""?
 				newf->sec_size = f->sec_size;
@@ -318,7 +320,7 @@ tp_udf_file udf_get_sub(const HANDLE hDrive, tp_udf_file f)
 
 tp_udf_file udf_get_next(const HANDLE hDrive, tp_udf_file f)
 {
-    bool res = true;
+    bool res{ true };
 
     if (f->dir_left <= 0)
     {
@@ -331,7 +333,7 @@ tp_udf_file udf_get_next(const HANDLE hDrive, tp_udf_file f)
         const DWORD dirBytes{ (f->sec_size == 0U) || (f->dir_end_lba < f->dir_lba) || ((f->dir_end_lba - f->dir_lba + 1U) > (MAXDWORD / f->sec_size))
                                   ? 0U
                                   : f->sec_size * (f->dir_end_lba - f->dir_lba + 1U) };
-        const BYTE* fidBytes{ reinterpret_cast<const BYTE*>(f->fid) };
+        const BYTE* const fidBytes{ reinterpret_cast<const BYTE*>(f->fid) };
         const DWORD fixed{ static_cast<DWORD>(sizeof(t_udf_FileIdentifierDescriptor)) };
         if (!udf_RangeContains(f->sector, dirBytes, fidBytes, fixed))
         {
@@ -361,7 +363,7 @@ tp_udf_file udf_get_next(const HANDLE hDrive, tp_udf_file f)
             f->fid = nullptr;
             return nullptr;
         }
-        DWORD size = f->sec_size * (f->dir_end_lba - f->dir_lba + 1U);
+        const DWORD size{ f->sec_size * (f->dir_end_lba - f->dir_lba + 1U) };
 
         if (!f->sector)
         {
@@ -386,11 +388,11 @@ tp_udf_file udf_get_next(const HANDLE hDrive, tp_udf_file f)
     if (f->fid && (f->fid->DescriptorTag.TagIdentifier == udf_TAG_FileIdentifierDescriptor))
     {
         const DWORD dirBytes{ f->sec_size * (f->dir_end_lba - f->dir_lba + 1U) };
-        const BYTE* fidBytes{ reinterpret_cast<const BYTE*>(f->fid) };
+        const BYTE* const fidBytes{ reinterpret_cast<const BYTE*>(f->fid) };
         const DWORD fixed{ static_cast<DWORD>(sizeof(t_udf_FileIdentifierDescriptor)) };
         const DWORD body{ static_cast<DWORD>(f->fid->LengthofImplementationUse) + f->fid->LengthofFileIdentifier };
         const DWORD ofs{ 4U * ((fixed + body + 3U) / 4U) };
-        const BYTE* identifier{ f->fid->ImplementationUse + f->fid->LengthofImplementationUse };
+        const BYTE* const identifier{ f->fid->ImplementationUse + f->fid->LengthofImplementationUse };
         if (!udf_RangeContains(f->sector, dirBytes, fidBytes, fixed) || !udf_RangeContains(f->sector, dirBytes, identifier, f->fid->LengthofFileIdentifier))
         {
             f->fid = nullptr;
@@ -427,13 +429,13 @@ void udf_free(tp_udf_file f)
 
 #define udf_PATH_DELIMITERS "/\\"
 
-static tp_udf_file udf_ff_traverse(const HANDLE hDrive, tp_udf_file f, char* token)
+static tp_udf_file udf_ff_traverse(const HANDLE hDrive, tp_udf_file f, char* const token)
 {
     while (udf_get_next(hDrive, f))
     {
         if (stricmp(token, f->name) == 0)
         {
-            char* next_tok = std::strtok(nullptr, udf_PATH_DELIMITERS);
+            char* const next_tok{ std::strtok(nullptr, udf_PATH_DELIMITERS) };
 
             if (!next_tok)
             {
@@ -441,11 +443,11 @@ static tp_udf_file udf_ff_traverse(const HANDLE hDrive, tp_udf_file f, char* tok
             } // found
             else if (f->is_dir)
             {
-                tp_udf_file f2 = udf_get_sub(hDrive, f);
+                tp_udf_file f2{ udf_get_sub(hDrive, f) };
 
                 if (f2)
                 {
-                    tp_udf_file f3 = udf_ff_traverse(hDrive, f2, next_tok);
+                    tp_udf_file f3{ udf_ff_traverse(hDrive, f2, next_tok) };
 
                     if (!f3)
                     {
@@ -459,13 +461,13 @@ static tp_udf_file udf_ff_traverse(const HANDLE hDrive, tp_udf_file f, char* tok
     return nullptr;
 }
 
-tp_udf_file udf_find_file(const HANDLE hDrive, const WORD partition, const char* name)
+tp_udf_file udf_find_file(const HANDLE hDrive, const WORD partition, const char* const name)
 {
-    tp_udf_file f = udf_get_root(hDrive, partition), f2 = nullptr;
+    tp_udf_file f{ udf_get_root(hDrive, partition) }, f2{ nullptr };
 
     if (f)
     {
-        char tokenline[udf_MAX_PATHLEN];
+        std::array<char, udf_MAX_PATHLEN> tokenline{};
         char* token;
 
         if ((name == nullptr) || (std::strlen(name) >= udf_MAX_PATHLEN))
@@ -473,8 +475,8 @@ tp_udf_file udf_find_file(const HANDLE hDrive, const WORD partition, const char*
             udf_free(f);
             return nullptr;
         }
-        std::memcpy(tokenline, name, std::strlen(name) + 1U);
-        token = std::strtok(tokenline, udf_PATH_DELIMITERS);
+        std::memcpy(tokenline.data(), name, std::strlen(name) + 1U);
+        token = std::strtok(tokenline.data(), udf_PATH_DELIMITERS);
         if (token)
         {
             f2 = udf_ff_traverse(hDrive, f, token);
@@ -484,15 +486,15 @@ tp_udf_file udf_find_file(const HANDLE hDrive, const WORD partition, const char*
     return f2;
 }
 
-bool udf_get_lba(const HANDLE hDrive, const tp_udf_file f, DWORD* start_lba, DWORD* end_lba)
+bool udf_get_lba(const HANDLE hDrive, const tp_udf_file f, DWORD* const start_lba, DWORD* const end_lba)
 {
     if (f->fid)
     {
-        BYTE sector[2048U];
-        tp_udf_FileEntry fe = reinterpret_cast<tp_udf_FileEntry>(sector);
+        std::array<BYTE, 2048U> sector{};
+        tp_udf_FileEntry fe{ reinterpret_cast<tp_udf_FileEntry>(sector.data()) };
         bool res;
 
-        res = aspi_ReadSectors(hDrive, f->partition_lba + f->fid->ICB.Location.Location, 1, f->sec_size, sector);
+        res = aspi_ReadSectors(hDrive, f->partition_lba + f->fid->ICB.Location.Location, 1, f->sec_size, sector.data());
         if (res && (fe->DescriptorTag.TagIdentifier == udf_TAG_FileEntry))
         {
             return udf_GetLBA(fe, f->sec_size, sizeof(sector), start_lba, end_lba);

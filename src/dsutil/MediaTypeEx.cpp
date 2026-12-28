@@ -22,7 +22,7 @@ CMediaTypeEx::CMediaTypeEx()
 {
 }
 
-[[nodiscard]] CString CMediaTypeEx::ToString(IPin* pPin)
+[[nodiscard]] CString CMediaTypeEx::ToString(IPin* const pPin)
 {
     CString packing, type, codec, dim, rate, dur;
 
@@ -46,10 +46,10 @@ CMediaTypeEx::CMediaTypeEx()
         type = _T("Video");
 
         BITMAPINFOHEADER bih;
-        bool fBIH{ ExtractBIH(this, &bih) };
+        const bool fBIH{ ExtractBIH(this, &bih) };
 
         int w, h, arx, ary;
-        bool fDim{ ExtractDim(this, w, h, arx, ary) };
+        const bool fDim{ ExtractDim(this, w, h, arx, ary) };
 
         if (fBIH && bih.biCompression)
         {
@@ -83,7 +83,7 @@ CMediaTypeEx::CMediaTypeEx()
 
         if ((formattype == FORMAT_VideoInfo) || (formattype == FORMAT_MPEGVideo))
         {
-            VIDEOINFOHEADER* vih{ reinterpret_cast<VIDEOINFOHEADER*>(pbFormat) };
+            VIDEOINFOHEADER* const vih{ reinterpret_cast<VIDEOINFOHEADER*>(pbFormat) };
             if (vih->AvgTimePerFrame)
             {
                 rate.Format(_T("%0.2ffps "), 10000000.0f / vih->AvgTimePerFrame);
@@ -95,7 +95,7 @@ CMediaTypeEx::CMediaTypeEx()
         }
         else if ((formattype == FORMAT_VideoInfo2) || (formattype == FORMAT_MPEG2_VIDEO) || (formattype == FORMAT_DiracVideoInfo))
         {
-            VIDEOINFOHEADER2* vih{ reinterpret_cast<VIDEOINFOHEADER2*>(pbFormat) };
+            VIDEOINFOHEADER2* const vih{ reinterpret_cast<VIDEOINFOHEADER2*>(pbFormat) };
             if (vih->AvgTimePerFrame)
             {
                 rate.Format(_T("%0.2ffps "), 10000000.0f / vih->AvgTimePerFrame);
@@ -120,7 +120,7 @@ CMediaTypeEx::CMediaTypeEx()
 
         if (formattype == FORMAT_WaveFormatEx)
         {
-            WAVEFORMATEX* wfe{ reinterpret_cast<WAVEFORMATEX*>(Format()) };
+            WAVEFORMATEX* const wfe{ reinterpret_cast<WAVEFORMATEX*>(Format()) };
 
             if ((wfe->wFormatTag /* > WAVE_FORMAT_PCM && wfe->wFormatTag < WAVE_FORMAT_EXTENSIBLE
               && wfe->wFormatTag != WAVE_FORMAT_IEEE_FLOAT*/
@@ -149,7 +149,7 @@ CMediaTypeEx::CMediaTypeEx()
         }
         else if (formattype == FORMAT_VorbisFormat)
         {
-            VORBISFORMAT* vf{ reinterpret_cast<VORBISFORMAT*>(Format()) };
+            VORBISFORMAT* const vf{ reinterpret_cast<VORBISFORMAT*>(Format()) };
 
             codec = GetAudioCodecName(subtype, 0);
             dim.Format(_T("%dHz"), vf->nSamplesPerSec);
@@ -172,7 +172,7 @@ CMediaTypeEx::CMediaTypeEx()
         }
         else if (formattype == FORMAT_VorbisFormat2)
         {
-            VORBISFORMAT2* vf{ reinterpret_cast<VORBISFORMAT2*>(Format()) };
+            VORBISFORMAT2* const vf{ reinterpret_cast<VORBISFORMAT2*>(Format()) };
 
             codec = GetAudioCodecName(subtype, 0);
             dim.Format(_T("%dHz"), vf->SamplesPerSec);
@@ -204,17 +204,17 @@ CMediaTypeEx::CMediaTypeEx()
         type = _T("Unknown");
     }
 
-    if (CComQIPtr<IMediaSeeking> pMS{ pPin })
+    if (const CComQIPtr<IMediaSeeking> pMS{ pPin })
     {
         REFERENCE_TIME rtDur{ 0 };
         if (SUCCEEDED(pMS->GetDuration(&rtDur)) && rtDur)
         {
             rtDur /= 10000000;
-            int s{ static_cast<int>(rtDur % 60) };
+            const int s{ static_cast<int>(rtDur % 60) };
             rtDur /= 60;
-            int m{ static_cast<int>(rtDur % 60) };
+            const int m{ static_cast<int>(rtDur % 60) };
             rtDur /= 60;
-            int h{ static_cast<int>(rtDur) };
+            const int h{ static_cast<int>(rtDur) };
             if (h)
             {
                 dur.Format(_T("%d:%02d:%02d"), h, m, s);
@@ -287,7 +287,7 @@ CMediaTypeEx::CMediaTypeEx()
 
     if (biCompression)
     {
-        BYTE* b{ reinterpret_cast<BYTE*>(const_cast<DWORD*>(&biCompression)) };
+        BYTE* const b{ reinterpret_cast<BYTE*>(const_cast<DWORD*>(&biCompression)) };
 
         for (int i{ 0 }; i < 4; ++i)
         {
@@ -477,9 +477,9 @@ void CMediaTypeEx::Dump(CAtlList<CString>& sl)
 
     int fmtsize{ 0 };
 
-    CString major{ CStringFromGUID(majortype) };
-    CString sub{ CStringFromGUID(subtype) };
-    CString format{ CStringFromGUID(formattype) };
+    const CString major{ CStringFromGUID(majortype) };
+    const CString sub{ CStringFromGUID(subtype) };
+    const CString format{ CStringFromGUID(formattype) };
 
     sl.AddTail(ToString() + _T("\n"));
 
@@ -550,7 +550,7 @@ void CMediaTypeEx::Dump(CAtlList<CString>& sl)
 
         if (formattype == FORMAT_MPEGVideo)
         {
-            MPEG1VIDEOINFO& mvih{ *reinterpret_cast<MPEG1VIDEOINFO*>(pbFormat) };
+            const MPEG1VIDEOINFO& mvih{ *reinterpret_cast<MPEG1VIDEOINFO*>(pbFormat) };
 
             sl.AddTail(_T("MPEG1VIDEOINFO:"));
             str.Format(_T("dwStartTimeCode: %d"), mvih.dwStartTimeCode);
@@ -562,7 +562,7 @@ void CMediaTypeEx::Dump(CAtlList<CString>& sl)
         }
         else if (formattype == FORMAT_MPEG2_VIDEO)
         {
-            MPEG2VIDEOINFO& mvih{ *reinterpret_cast<MPEG2VIDEOINFO*>(pbFormat) };
+            const MPEG2VIDEOINFO& mvih{ *reinterpret_cast<MPEG2VIDEOINFO*>(pbFormat) };
 
             sl.AddTail(_T("MPEG2VIDEOINFO:"));
             str.Format(_T("dwStartTimeCode: %d"), mvih.dwStartTimeCode);
@@ -616,7 +616,7 @@ void CMediaTypeEx::Dump(CAtlList<CString>& sl)
     {
         fmtsize = sizeof(WAVEFORMATEX);
 
-        WAVEFORMATEX& wfe{ *reinterpret_cast<WAVEFORMATEX*>(pbFormat) };
+        const WAVEFORMATEX& wfe{ *reinterpret_cast<WAVEFORMATEX*>(pbFormat) };
 
         sl.AddTail(_T("WAVEFORMATEX:"));
         str.Format(_T("wFormatTag: 0x%04x"), wfe.wFormatTag);
@@ -642,7 +642,7 @@ void CMediaTypeEx::Dump(CAtlList<CString>& sl)
             {
                 fmtsize = sizeof(WAVEFORMATEXTENSIBLE);
 
-                WAVEFORMATEXTENSIBLE& wfext{ *reinterpret_cast<WAVEFORMATEXTENSIBLE*>(pbFormat) };
+                const WAVEFORMATEXTENSIBLE& wfext{ *reinterpret_cast<WAVEFORMATEXTENSIBLE*>(pbFormat) };
 
                 sl.AddTail(_T("WAVEFORMATEXTENSIBLE:"));
                 if (wfext.Format.wBitsPerSample != 0)
@@ -665,7 +665,7 @@ void CMediaTypeEx::Dump(CAtlList<CString>& sl)
             {
                 fmtsize = sizeof(DOLBYAC3WAVEFORMAT);
 
-                DOLBYAC3WAVEFORMAT& wfAc3{ *reinterpret_cast<DOLBYAC3WAVEFORMAT*>(pbFormat) };
+                const DOLBYAC3WAVEFORMAT& wfAc3{ *reinterpret_cast<DOLBYAC3WAVEFORMAT*>(pbFormat) };
 
                 sl.AddTail(_T("DOLBYAC3WAVEFORMAT:"));
                 str.Format(_T("bBigEndian: %d"), wfAc3.bBigEndian);
@@ -687,7 +687,7 @@ void CMediaTypeEx::Dump(CAtlList<CString>& sl)
     {
         fmtsize = sizeof(VORBISFORMAT);
 
-        VORBISFORMAT& vf{ *reinterpret_cast<VORBISFORMAT*>(pbFormat) };
+        const VORBISFORMAT& vf{ *reinterpret_cast<VORBISFORMAT*>(pbFormat) };
 
         sl.AddTail(_T("VORBISFORMAT:"));
         str.Format(_T("nChannels: %d"), vf.nChannels);
@@ -709,7 +709,7 @@ void CMediaTypeEx::Dump(CAtlList<CString>& sl)
     {
         fmtsize = sizeof(VORBISFORMAT2);
 
-        VORBISFORMAT2& vf{ *reinterpret_cast<VORBISFORMAT2*>(pbFormat) };
+        const VORBISFORMAT2& vf{ *reinterpret_cast<VORBISFORMAT2*>(pbFormat) };
 
         sl.AddTail(_T("VORBISFORMAT:"));
         str.Format(_T("Channels: %d"), vf.Channels);
@@ -764,7 +764,7 @@ void CMediaTypeEx::Dump(CAtlList<CString>& sl)
 
             for (ULONG k{ i }, l{ min(i + 16U, cbFormat) }; k < l; ++k)
             {
-                unsigned char c{ static_cast<unsigned char>(pbFormat[k]) };
+                const unsigned char c{ static_cast<unsigned char>(pbFormat[k]) };
                 CStringA ch;
                 ch.Format("%c", c >= 0x20 ? c : '.');
                 str += ch;

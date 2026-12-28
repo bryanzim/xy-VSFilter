@@ -37,7 +37,7 @@ public:
         return _elements ? 0 : -1;
     }
 
-    [[nodiscard]] inline std::size_t capacity()
+    [[nodiscard]] constexpr std::size_t capacity()
 
     {
         return _CAPACITY;
@@ -49,7 +49,7 @@ public:
         return size() >= (_CAPACITY - 1);
     }
 
-    [[nodiscard]] inline bool empty() const
+    [[nodiscard]] constexpr bool empty() const
 
     {
         return _head == _tail;
@@ -58,7 +58,7 @@ public:
     /***
      * @return: the number of elements in the @queue.
      **/
-    [[nodiscard]] inline std::size_t size() const
+    [[nodiscard]] constexpr std::size_t size() const
 
     {
         return (_CAPACITY - _head + _tail) % _CAPACITY;
@@ -67,7 +67,7 @@ public:
     /***
      * @return: the number of free elements in the @queue.
      **/
-    [[nodiscard]] inline std::size_t free() const
+    [[nodiscard]] constexpr std::size_t free() const
 
     {
         return _CAPACITY - (_CAPACITY - _head + _tail) % _CAPACITY;
@@ -98,7 +98,7 @@ public:
     /***
      *  @return: a read/write reference to the last element
      **/
-    [[nodiscard]] inline reference back()
+    [[nodiscard]] constexpr reference back()
 
     {
         return _elements[(_CAPACITY + _tail - 1) % _CAPACITY];
@@ -107,7 +107,7 @@ public:
     /***
      *  @return: a read-only reference to the last element
      **/
-    [[nodiscard]] inline const_reference back() const
+    [[nodiscard]] constexpr const_reference back() const
 
     {
         return _elements[(_CAPACITY + _tail - 1) % _CAPACITY];

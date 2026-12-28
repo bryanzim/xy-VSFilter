@@ -157,9 +157,9 @@ private:
         LOG_WARNING,
         LOG_ERROR
     };
-    void Log(log_t type, LPCTSTR lpszFormat, ...);
-    void Progress(double progress);
-    void Finished(bool bSucceeded);
+    void Log(const log_t type, const LPCTSTR lpszFormat, ...);
+    void Progress(const double progress);
+    void Finished(const bool bSucceeded);
 
     //
 
@@ -168,8 +168,8 @@ private:
     CVobFile m_vob;
     VSFRipperData m_rd;
 
-    [[nodiscard]] bool LoadIfo(CString fn);
-    [[nodiscard]] bool LoadVob(CString fn);
+    [[nodiscard]] bool LoadIfo(const CString fn);
+    [[nodiscard]] bool LoadVob(const CString fn);
     [[nodiscard]] bool LoadChunks(CAtlArray<vcchunk>& chunks);
     [[nodiscard]] bool SaveChunks(CAtlArray<vcchunk>& chunks);
 

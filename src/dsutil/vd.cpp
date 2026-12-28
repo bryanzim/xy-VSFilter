@@ -66,7 +66,7 @@ CCpuID::CCpuID()
 {
     VDCPUTest();
 
-    long lEnableFlags{ CPUGetEnabledExtensions() };
+    const long lEnableFlags{ CPUGetEnabledExtensions() };
 
     int flags{ 0 };
     flags |= !!(lEnableFlags & CPUF_SUPPORTS_MMX) ? mmx : 0;            // STD MMX
@@ -76,10 +76,10 @@ CCpuID::CCpuID()
     flags |= !!(lEnableFlags & CPUF_SUPPORTS_3DNOW) ? _3dnow : 0;       // 3DNow
 
     // result
-    m_flags = (flag_t)flags;
+    m_flags = static_cast<flag_t>(flags);
 }
 
-[[nodiscard]] bool BitBltFromI420ToI420(int w, int h, BYTE* dsty, BYTE* dstu, BYTE* dstv, const int dstpitch, BYTE* srcy, BYTE* srcu, BYTE* srcv, const int srcpitch)
+[[nodiscard]] bool BitBltFromI420ToI420(const int w, const int h, BYTE* const dsty, BYTE* const dstu, BYTE* const dstv, const int dstpitch, BYTE* const srcy, BYTE* const srcu, BYTE* const srcv, const int srcpitch)
 {
     VDPixmap srcbm{};
 
@@ -108,7 +108,7 @@ CCpuID::CCpuID()
     return VDPixmapBlt(dstpxm, srcbm);
 }
 
-[[nodiscard]] bool BitBltFromYUY2ToYUY2(int w, int h, BYTE* dst, const int dstpitch, BYTE* src, const int srcpitch)
+[[nodiscard]] bool BitBltFromYUY2ToYUY2(const int w, const int h, BYTE* const dst, const int dstpitch, BYTE* const src, const int srcpitch)
 {
     VDPixmap srcbm{};
 
@@ -118,7 +118,7 @@ CCpuID::CCpuID()
     srcbm.h = h;
     srcbm.format = nsVDPixmap::kPixFormat_YUV422_YUYV;
 
-    VDPixmap dstpxm = {
+    VDPixmap dstpxm{
         dst,
         nullptr,
         w,
@@ -139,7 +139,7 @@ CCpuID::CCpuID()
     return VDPixmapBlt(dstpxm, srcbm);
 }
 
-[[nodiscard]] bool BitBltFromI420ToRGB(int w, int h, BYTE* dst, const int dstpitch, const int dbpp, BYTE* srcy, BYTE* srcu, BYTE* srcv, const int srcpitch)
+[[nodiscard]] bool BitBltFromI420ToRGB(const int w, const int h, BYTE* const dst, const int dstpitch, const int dbpp, BYTE* const srcy, BYTE* const srcu, BYTE* const srcv, const int srcpitch)
 {
     VDPixmap srcbm{};
 
@@ -153,7 +153,7 @@ CCpuID::CCpuID()
     srcbm.data3 = srcv;
     srcbm.pitch3 = srcpitch / 2;
 
-    VDPixmap dstpxm = {
+    VDPixmap dstpxm{
         reinterpret_cast<char*>(dst) + dstpitch * (h - 1),
         nullptr,
         w,
@@ -187,7 +187,7 @@ CCpuID::CCpuID()
     return VDPixmapBlt(dstpxm, srcbm);
 }
 
-[[nodiscard]] bool BitBltFromI420ToYUY2(int w, int h, BYTE* dst, const int dstpitch, BYTE* srcy, BYTE* srcu, BYTE* srcv, int srcpitch)
+[[nodiscard]] bool BitBltFromI420ToYUY2(const int w, const int h, BYTE* const dst, const int dstpitch, BYTE* const srcy, BYTE* const srcu, BYTE* const srcv, int srcpitch)
 {
     if (srcpitch == 0)
     {
@@ -195,7 +195,7 @@ CCpuID::CCpuID()
     }
 
 #ifndef _WIN64
-    if ((g_cpuid.m_flags & CCpuID::sse2) && !(reinterpret_cast<DWORD_PTR>(srcy) & 15) && !(reinterpret_cast<DWORD_PTR>(srcu) & 15) && !(reinterpret_cast<DWORD_PTR>(srcv) & 15) && !(srcpitch & 31) && !(reinterpret_cast<DWORD_PTR>(dst) & 15) && !(dstpitch & 15))
+    if ((g_cpuid.m_flags & CCpuID::sse2) && (!(reinterpret_cast<DWORD_PTR>(srcy) & 15)) && (!(reinterpret_cast<DWORD_PTR>(srcu) & 15)) && (!(reinterpret_cast<DWORD_PTR>(srcv) & 15)) && (!(srcpitch & 31)) && (!(reinterpret_cast<DWORD_PTR>(dst) & 15)) && (!(dstpitch & 15)))
     {
         if ((w <= 0) || (h <= 0) || (w & 1) || (h & 1))
         {
@@ -219,7 +219,7 @@ CCpuID::CCpuID()
     srcbm.data3 = srcv;
     srcbm.pitch3 = srcpitch / 2;
 
-    VDPixmap dstpxm = {
+    VDPixmap dstpxm{
         dst,
         nullptr,
         w,
@@ -240,9 +240,9 @@ CCpuID::CCpuID()
     return VDPixmapBlt(dstpxm, srcbm);
 }
 
-[[nodiscard]] bool BitBltFromRGBToRGB(const int w, const int h, BYTE* dst, const int dstpitch, const int dbpp, BYTE* src, const int srcpitch, const int sbpp)
+[[nodiscard]] bool BitBltFromRGBToRGB(const int w, const int h, BYTE* const dst, const int dstpitch, const int dbpp, BYTE* const src, const int srcpitch, const int sbpp)
 {
-    VDPixmap srcbm = {
+    VDPixmap srcbm{
         reinterpret_cast<char*>(src) + srcpitch * (h - 1),
         nullptr,
         w,
@@ -276,7 +276,7 @@ CCpuID::CCpuID()
         VDASSERT(false);
     }
 
-    VDPixmap dstpxm = {
+    VDPixmap dstpxm{
         reinterpret_cast<char*>(dst) + dstpitch * (h - 1),
         nullptr,
         w,
@@ -313,7 +313,7 @@ CCpuID::CCpuID()
     return VDPixmapBlt(dstpxm, srcbm);
 }
 
-[[nodiscard]] bool BitBltFromYUY2ToRGB(int w, int h, BYTE* dst, const int dstpitch, const int dbpp, BYTE* src, int srcpitch)
+[[nodiscard]] bool BitBltFromYUY2ToRGB(const int w, const int h, BYTE* const dst, const int dstpitch, const int dbpp, BYTE* const src, int srcpitch)
 {
     if (srcpitch == 0)
     {
@@ -328,7 +328,7 @@ CCpuID::CCpuID()
     srcbm.h = h;
     srcbm.format = nsVDPixmap::kPixFormat_YUV422_YUYV;
 
-    VDPixmap dstpxm = {
+    VDPixmap dstpxm{
         reinterpret_cast<char*>(dst) + dstpitch * (h - 1),
         nullptr,
         w,
@@ -362,7 +362,7 @@ CCpuID::CCpuID()
     return VDPixmapBlt(dstpxm, srcbm);
 }
 
-static void yuvtoyuy2row_c(BYTE* dst, BYTE* srcy, BYTE* srcu, BYTE* srcv, DWORD width)
+static void yuvtoyuy2row_c(BYTE* const dst, BYTE* srcy, BYTE* srcu, BYTE* srcv, DWORD width)
 
 {
     WORD* dstw{ reinterpret_cast<WORD*>(dst) };
@@ -373,7 +373,7 @@ static void yuvtoyuy2row_c(BYTE* dst, BYTE* srcy, BYTE* srcu, BYTE* srcv, DWORD 
     }
 }
 
-static void yuvtoyuy2row_avg_c(BYTE* dst, BYTE* srcy, BYTE* srcu, BYTE* srcv, DWORD width, const DWORD pitchuv)
+static void yuvtoyuy2row_avg_c(BYTE* const dst, BYTE* srcy, BYTE* srcu, BYTE* srcv, DWORD width, const DWORD pitchuv)
 
 {
     WORD* dstw{ reinterpret_cast<WORD*>(dst) };
@@ -400,13 +400,13 @@ static void yuvtoyuy2row_avg_c(BYTE* dst, BYTE* srcy, BYTE* srcu, BYTE* srcv, DW
     void (*yuvtoyuy2row_avg)(BYTE* dst, BYTE* srcy, BYTE* srcu, BYTE* srcv, DWORD width, DWORD pitchuv) = nullptr;
 
 #ifndef _WIN64
-    if ((g_cpuid.m_flags & CCpuID::sse2) && !(reinterpret_cast<DWORD_PTR>(srcy) & 15) && !(reinterpret_cast<DWORD_PTR>(srcu) & 15) && !(reinterpret_cast<DWORD_PTR>(srcv) & 15) && !(srcpitch & 31) && !(reinterpret_cast<DWORD_PTR>(dst) & 15) && !(dstpitch & 15))
+    if ((g_cpuid.m_flags & CCpuID::sse2) && (!(reinterpret_cast<DWORD_PTR>(srcy) & 15)) && (!(reinterpret_cast<DWORD_PTR>(srcu) & 15)) && (!(reinterpret_cast<DWORD_PTR>(srcv) & 15)) && (!(srcpitch & 31)) && (!(reinterpret_cast<DWORD_PTR>(dst) & 15)) && (!(dstpitch & 15)))
     {
         yv12_yuy2_sse2_interlaced(srcy, srcu, srcv, srcpitch / 2, w / 2, h, dst, dstpitch);
         return true;
     }
 
-    if ((g_cpuid.m_flags & CCpuID::mmx) && !(w & 7))
+    if ((g_cpuid.m_flags & CCpuID::mmx) && (!(w & 7)))
     {
         yuvtoyuy2row = yuvtoyuy2row_MMX;
         yuvtoyuy2row_avg = yuvtoyuy2row_avg_MMX;
@@ -448,7 +448,7 @@ static void yuvtoyuy2row_avg_c(BYTE* dst, BYTE* srcy, BYTE* srcu, BYTE* srcv, DW
     return true;
 }
 
-[[nodiscard]] bool BitBltFromP010ToP010(const int w, const int h, BYTE* dst, const int dstpitch, const BYTE* src, const int srcpitch)
+[[nodiscard]] bool BitBltFromP010ToP010(const int w, const int h, BYTE* const dst, const int dstpitch, const BYTE* const src, const int srcpitch)
 {
     if ((w <= 0) || (h <= 0))
     {
@@ -460,7 +460,7 @@ static void yuvtoyuy2row_avg_c(BYTE* dst, BYTE* srcy, BYTE* srcu, BYTE* srcv, DW
     return true;
 }
 
-[[nodiscard]] bool BitBltFromP210ToP210(const int w, const int h, BYTE* dst, const int dstpitch, const BYTE* src, const int srcpitch)
+[[nodiscard]] bool BitBltFromP210ToP210(const int w, const int h, BYTE* const dst, const int dstpitch, const BYTE* const src, const int srcpitch)
 {
     if ((w <= 0) || (h <= 0))
     {
@@ -472,7 +472,7 @@ static void yuvtoyuy2row_avg_c(BYTE* dst, BYTE* srcy, BYTE* srcu, BYTE* srcv, DW
     return true;
 }
 
-[[nodiscard]] bool BitBltFromNV12ToNV12(const int w, const int h, BYTE* dst, const int dstpitch, const BYTE* src, const int srcpitch)
+[[nodiscard]] bool BitBltFromNV12ToNV12(const int w, const int h, BYTE* const dst, const int dstpitch, const BYTE* const src, const int srcpitch)
 {
     if ((w <= 0) || (h <= 0))
     {

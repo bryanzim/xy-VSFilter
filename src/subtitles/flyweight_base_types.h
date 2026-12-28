@@ -60,10 +60,10 @@ public:
     // v will be assigned to a shared pointer
     explicit XyFlyWeight(const V* v) : _v(v)
     {
-        Cacher* cacher{ GetCacher() };
+        Cacher* const cacher{ GetCacher() };
         ASSERT(cacher);
         bool new_item_added{ false };
-        POSITION pos{ cacher->AddHeadIfNotExists(_v, INVALID_ID, &new_item_added) };
+        const POSITION pos{ cacher->AddHeadIfNotExists(_v, INVALID_ID, &new_item_added) };
         if (!new_item_added)
         {
             static_cast<void>(cacher->UpdateCache(pos));
@@ -77,7 +77,7 @@ public:
         }
     }
     [[nodiscard]] inline const V& Get() const { return *_v; }
-    [[nodiscard]] inline IdType GetId() const { return _id; }
+    [[nodiscard]] constexpr IdType GetId() const { return _id; }
 
     [[nodiscard]] static inline Cacher* GetCacher();
 

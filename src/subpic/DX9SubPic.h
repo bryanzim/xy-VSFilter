@@ -45,9 +45,9 @@ public:
     class TCLocker
     {
     public:
-        static void fs_Locker(void* _pLock)
+        static void fs_Locker(void* const _pLock)
         {
-            ((t_Lock*)_pLock)->Unlock();
+            (reinterpret_cast<t_Lock*>(_pLock))->Unlock();
         }
     };
     template <typename t_Lock>
@@ -73,7 +73,7 @@ protected:
 public:
     CDX9SubPicAllocator* m_pAllocator;
     bool m_bExternalRenderer;
-    CDX9SubPic(IDirect3DSurface9* pSurface, CDX9SubPicAllocator* pAllocator, bool bExternalRenderer);
+    CDX9SubPic(IDirect3DSurface9* const pSurface, CDX9SubPicAllocator* const pAllocator, const bool bExternalRenderer);
     ~CDX9SubPic();
 
     // ISubPic
@@ -93,14 +93,14 @@ class CDX9SubPicAllocator : public CSubPicAllocatorImpl, public CCritSec
     CSize m_maxsize;
     bool m_bExternalRenderer;
 
-    [[nodiscard]] bool Alloc(bool fStatic, ISubPic** ppSubPic);
+    [[nodiscard]] bool Alloc(const bool fStatic, ISubPic** ppSubPic);
 
 public:
     static CCritSec ms_SurfaceQueueLock;
     CAtlList<CComPtr<IDirect3DSurface9>> m_FreeSurfaces;
     CAtlList<CDX9SubPic*> m_AllocatedSurfaces;
     void GetStats(int& _nFree, int& _nAlloc);
-    CDX9SubPicAllocator(IDirect3DDevice9* pD3DDev, SIZE maxsize, bool fPow2Textures, bool bExternalRenderer);
+    CDX9SubPicAllocator(IDirect3DDevice9* const pD3DDev, const SIZE maxsize, const bool fPow2Textures, const bool bExternalRenderer);
     ~CDX9SubPicAllocator();
     void ClearCache();
 

@@ -25,7 +25,7 @@
 #include "SubPicAllocatorPresenterImpl.h"
 #include "../dsutil/DSUtil.h"
 
-CSubPicAllocatorPresenterImpl::CSubPicAllocatorPresenterImpl(HWND hWnd, HRESULT& hr, CString* _pError)
+CSubPicAllocatorPresenterImpl::CSubPicAllocatorPresenterImpl(const HWND hWnd, HRESULT& hr, CString* _pError)
     : CUnknown(NAME("CSubPicAllocatorPresenterImpl"), nullptr), m_hWnd(hWnd), m_rtSubtitleDelay(0), m_NativeVideoSize(0, 0), m_AspectRatio(0, 0), m_VideoRect(0, 0, 0, 0), m_WindowRect(0, 0, 0, 0), m_fps(25.0), m_bDeviceResetRequested(false), m_bPendingResetDevice(false)
 {
     if (!IsWindow(m_hWnd))
@@ -53,7 +53,7 @@ CSubPicAllocatorPresenterImpl::~CSubPicAllocatorPresenterImpl()
         QI(ISubPicAllocatorPresenter2) __super::NonDelegatingQueryInterface(riid, ppv);
 }
 
-void CSubPicAllocatorPresenterImpl::AlphaBltSubPic(CSize size, SubPicDesc* pTarget)
+void CSubPicAllocatorPresenterImpl::AlphaBltSubPic(CSize size, SubPicDesc* const pTarget)
 {
     CComPtr<ISubPic> pSubPic;
     if (m_pSubPicQueue->LookupSubPic(m_rtNow, &pSubPic))
@@ -94,7 +94,7 @@ void CSubPicAllocatorPresenterImpl::AlphaBltSubPic(CSize size, SubPicDesc* pTarg
 
     if (fCorrectAR && (m_AspectRatio.cx > 0) && (m_AspectRatio.cy > 0))
     {
-        VideoSize.cx = (LONGLONG(VideoSize.cy) * LONGLONG(m_AspectRatio.cx)) / LONGLONG(m_AspectRatio.cy);
+        VideoSize.cx = (static_cast<LONGLONG>(VideoSize.cy) * static_cast<LONGLONG>(m_AspectRatio.cx)) / static_cast<LONGLONG>(m_AspectRatio.cy);
     }
 
     return (VideoSize);
@@ -102,12 +102,12 @@ void CSubPicAllocatorPresenterImpl::AlphaBltSubPic(CSize size, SubPicDesc* pTarg
 
 DECLSPEC_NOTHROW STDMETHODIMP_(void) CSubPicAllocatorPresenterImpl::SetPosition(RECT w, RECT v)
 {
-    bool fWindowPosChanged{ !!(m_WindowRect != w) };
-    bool fWindowSizeChanged{ !!(m_WindowRect.Size() != CRect(w).Size()) };
+    const bool fWindowPosChanged{ !!(m_WindowRect != w) };
+    const bool fWindowSizeChanged{ !!(m_WindowRect.Size() != CRect(w).Size()) };
 
     m_WindowRect = w;
 
-    bool fVideoRectChanged{ !!(m_VideoRect != v) };
+    const bool fVideoRectChanged{ !!(m_VideoRect != v) };
 
     m_VideoRect = v;
 
@@ -181,7 +181,7 @@ DECLSPEC_NOTHROW STDMETHODIMP_(void) CSubPicAllocatorPresenterImpl::Invalidate(c
     }
 }
 
-#include <math.h>
+#include <cmath>
 
 void CSubPicAllocatorPresenterImpl::Transform(CRect r, Vector v[4U])
 {
@@ -190,8 +190,8 @@ void CSubPicAllocatorPresenterImpl::Transform(CRect r, Vector v[4U])
     v[2U] = Vector(r.left, r.bottom, 0);
     v[3U] = Vector(r.right, r.bottom, 0);
 
-    Vector center(r.CenterPoint().x, r.CenterPoint().y, 0);
-    int l{ static_cast<int>((Vector(r.Size().cx, r.Size().cy, 0).Length() * 1.5f)) + 1 };
+    const Vector center(r.CenterPoint().x, r.CenterPoint().y, 0);
+    const int l{ static_cast<int>((Vector(r.Size().cx, r.Size().cy, 0).Length() * 1.5f)) + 1 };
 
     for (int i{ 0 }; i < 4; ++i)
     {

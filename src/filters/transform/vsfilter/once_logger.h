@@ -9,12 +9,13 @@
 #include <Windows.h>
 #include <sstream>
 #include <map>
+#include <array>
 
 class OnceLogger
 {
 public:
-    OnceLogger(int id, const log4cplus::Logger& l, const log4cplus::tstring& _msg,
-               const char* _file = nullptr, int _line = -1)
+    OnceLogger(const int id, const log4cplus::Logger& l, const log4cplus::tstring& _msg,
+               const char* _file = nullptr, const int _line = -1)
         : logger(l), msg(_msg), file(_file), line(_line)
     {
         using namespace log4cplus;
@@ -24,7 +25,7 @@ public:
             return;
         }
 
-        s_entered[id]++;
+        ++s_entered[id];
         if (logger.isEnabledFor(TRACE_LOG_LEVEL))
         {
             std::wostringstream buff;
@@ -42,7 +43,7 @@ public:
             return;
         }
 
-        s_entered[id]++;
+        ++s_entered[id];
         if (logger.isEnabledFor(TRACE_LOG_LEVEL))
         {
             std::wostringstream buff;
@@ -53,7 +54,7 @@ public:
     }
 
 private:
-    static int s_entered[256U];
+    static std::array<int, 256U> s_entered;
     int id;
 
     log4cplus::Logger logger;

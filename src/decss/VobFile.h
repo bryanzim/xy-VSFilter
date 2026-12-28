@@ -2,6 +2,7 @@
 
 #pragma warning(disable : 4200)
 
+#include <array>
 #include <atlbase.h>
 #include <atlcoll.h>
 // #include <winioctl.h> // platform sdk
@@ -16,25 +17,26 @@ protected:
     bool BeginSession();
     void EndSession();
 
-    BYTE m_SessionKey[5U];
+    std::array<BYTE, 5U> m_SessionKey{};
     bool Authenticate();
 
-    BYTE m_DiscKey[6U], m_TitleKey[6U];
-    bool GetDiscKey();
-    bool GetTitleKey(int lba, BYTE* pKey);
+    std::array<BYTE, 6U> m_DiscKey{};
+    std::array<BYTE, 6U> m_TitleKey{};
+    [[nodiscard]] bool GetDiscKey();
+    [[nodiscard]] bool GetTitleKey(const int lba, BYTE* const pKey);
 
 public:
     explicit CDVDSession();
     virtual ~CDVDSession();
 
-    bool Open(LPCTSTR path);
+    bool Open(const LPCTSTR path);
     void Close();
 
     operator HANDLE() { return m_hDrive; }
     operator DVD_SESSION_ID() { return m_session; }
 
-    bool SendKey(DVD_KEY_TYPE KeyType, BYTE* pKeyData);
-    bool ReadKey(DVD_KEY_TYPE KeyType, BYTE* pKeyData, int lba = 0);
+    bool SendKey(const DVD_KEY_TYPE KeyType, BYTE* const pKeyData);
+    bool ReadKey(const DVD_KEY_TYPE KeyType, BYTE* const pKeyData, const int lba = 0);
 };
 
 class CLBAFile : private CFile
@@ -49,15 +51,15 @@ public:
     explicit CLBAFile();
     virtual ~CLBAFile();
 
-    bool IsOpen();
+    [[nodiscard]] bool IsOpen();
 
-    bool Open(LPCTSTR path);
+    bool Open(const LPCTSTR path);
     void Close();
 
-    int GetLength();
-    int GetPosition();
-    int Seek(int lba);
-    bool Read(BYTE* buff);
+    [[nodiscard]] int GetLength();
+    [[nodiscard]] int GetPosition();
+    int Seek(const int lba);
+    bool Read(BYTE* const buff);
 };
 
 class CVobFile : public CDVDSession
@@ -82,16 +84,16 @@ public:
     explicit CVobFile();
     virtual ~CVobFile();
 
-    bool IsDVD();
-    bool HasDiscKey(BYTE* key);
-    bool HasTitleKey(BYTE* key);
+    [[nodiscard]] bool IsDVD();
+    [[nodiscard]] bool HasDiscKey(BYTE* const key);
+    [[nodiscard]] bool HasTitleKey(BYTE* const key);
 
     bool Open(CString fn, CAtlList<CString>& files /* out */); // vts ifo
     bool Open(CAtlList<CString>& files, int offset = -1);      // vts vobs, video vob offset in lba
     void Close();
 
-    int GetLength();
-    int GetPosition();
+    [[nodiscard]] int GetLength();
+    [[nodiscard]] int GetPosition();
     int Seek(int pos);
-    bool Read(BYTE* buff);
+    bool Read(BYTE* const buff);
 };

@@ -33,11 +33,11 @@ namespace ssf
             Max
         };
         explicit Split();
-        Split(LPCWSTR sep, CStringW str, std::size_t limit = 0U, SplitType type = Def);
-        Split(WCHAR sep, CStringW str, std::size_t limit = 0U, SplitType type = Def);
+        Split(const LPCWSTR sep, const CStringW str, const std::size_t limit = 0U, const SplitType type = Def);
+        Split(const WCHAR sep, const CStringW str, const std::size_t limit = 0U, const SplitType type = Def);
         operator std::size_t() { return GetCount(); }
-        void DoSplit(LPCWSTR sep, CStringW str, std::size_t limit, SplitType type);
-        int GetAtInt(std::size_t i);
-        float GetAtFloat(std::size_t i);
+        void DoSplit(const LPCWSTR sep, const CStringW str, const std::size_t limit, const SplitType type);
+        [[nodiscard]] int GetAtInt(const std::size_t i);
+        [[nodiscard]] float GetAtFloat(const std::size_t i);
     };
 }

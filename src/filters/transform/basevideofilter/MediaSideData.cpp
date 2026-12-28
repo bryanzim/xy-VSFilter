@@ -8,25 +8,25 @@
 #include <stdexcept>
 #include <vector>
 
-const GUID IID_MediaSideDataHDR = {
+const GUID IID_MediaSideDataHDR{
     0x53820dbc, 0xa7b8, 0x49c4, { 0xb1, 0x7b, 0xe5, 0x11, 0x59, 0x1a, 0x79, 0x0c }
 };
-const GUID IID_MediaSideDataHDRContentLightLevel = {
+const GUID IID_MediaSideDataHDRContentLightLevel{
     0xed6ae576, 0x7cbe, 0x41a6, { 0x9d, 0xc3, 0x07, 0xc3, 0x5d, 0xc1, 0x3e, 0xf9 }
 };
-const GUID IID_MediaSideDataHDR10PlusOld = {
+const GUID IID_MediaSideDataHDR10PlusOld{
     0x183ed511, 0x8910, 0x4262, { 0x88, 0xf6, 0x49, 0x46, 0xbc, 0x79, 0x9c, 0x84 }
 };
-const GUID IID_MediaSideDataHDR10Plus = {
+const GUID IID_MediaSideDataHDR10Plus{
     0x6ff47d98, 0x3ef9, 0x4335, { 0xa6, 0x5e, 0xe7, 0x18, 0x80, 0xc1, 0x5b, 0xd9 }
 };
-const GUID IID_MediaSideDataDOVIRPU = {
+const GUID IID_MediaSideDataDOVIRPU{
     0xbae40e6c, 0x5b93, 0x4170, { 0x90, 0xcc, 0x5d, 0x5f, 0x02, 0xa2, 0x96, 0x38 }
 };
-const GUID IID_MediaSideDataDOVIMetadata = {
+const GUID IID_MediaSideDataDOVIMetadata{
     0x277ee779, 0x13f4, 0x434e, { 0xbd, 0xec, 0x3d, 0x6f, 0x8c, 0x0e, 0x15, 0xd2 }
 };
-const GUID IID_MediaSideDataDOVIMetadataV2 = {
+const GUID IID_MediaSideDataDOVIMetadataV2{
     0xf1949f1c, 0x7474, 0x4f0f, { 0xb1, 0x10, 0xfb, 0x73, 0x4c, 0x08, 0x85, 0x1d }
 };
 
@@ -45,11 +45,11 @@ namespace
     {
     public:
         CMediaSampleWithSideData(
-            TCHAR* name,
-            CBaseAllocator* allocator,
-            HRESULT* result,
-            LPBYTE buffer,
-            LONG length)
+            TCHAR* const name,
+            CBaseAllocator* const allocator,
+            HRESULT* const result,
+            const LPBYTE buffer,
+            const LONG length)
             : CMediaSample(name, allocator, result, buffer, length)
         {
         }
@@ -82,7 +82,7 @@ namespace
             return CMediaSample::Release();
         }
 
-        DECLSPEC_NOTHROW STDMETHODIMP SetSideData(GUID guidType, const BYTE* data, std::size_t size)
+        DECLSPEC_NOTHROW STDMETHODIMP SetSideData(GUID guidType, const BYTE* data, const std::size_t size)
         {
             if ((data == nullptr) || (size == 0U))
             {
@@ -145,22 +145,22 @@ namespace
 }
 
 [[nodiscard]] CMediaSample* CreateMediaSampleWithSideData(
-    TCHAR* name,
-    CBaseAllocator* allocator,
-    HRESULT* result,
-    LPBYTE buffer,
-    LONG length)
+    TCHAR* const name,
+    CBaseAllocator* const allocator,
+    HRESULT* const result,
+    const LPBYTE buffer,
+    const LONG length)
 {
     return new (std::nothrow) CMediaSampleWithSideData(name, allocator, result, buffer, length);
 }
 
-[[nodiscard]] HRESULT CopyHDRMediaSideData(IMediaSample* source, IMediaSample* destination)
+[[nodiscard]] HRESULT CopyHDRMediaSideData(IMediaSample* const source, IMediaSample* const destination)
 {
     CheckPointer(source, E_POINTER);
     CheckPointer(destination, E_POINTER);
 
-    CComQIPtr<IMediaSideData> source_side_data{ source };
-    CComQIPtr<IMediaSideData> destination_side_data{ destination };
+    const CComQIPtr<IMediaSideData> source_side_data{ source };
+    const CComQIPtr<IMediaSideData> destination_side_data{ destination };
     if ((source_side_data == nullptr) || (destination_side_data == nullptr))
     {
         return S_FALSE;

@@ -1,4 +1,5 @@
 #include <afx.h>
+#include <array>
 #include <gtest/gtest.h>
 #include <iostream>
 
@@ -20,9 +21,9 @@ int wmain(int argc, wchar_t** argv)
         std::wcout << argv[0U] << L" script_name" << std::endl;
         return -1;
     }
-    char namebuf[256U];
-    WideCharToMultiByte(CP_UTF8, 0, argv[1U], -1, namebuf, sizeof(namebuf) / sizeof(char), nullptr, nullptr);
-    OpenTestScript(namebuf);
+    std::array<char, 256U> namebuf{};
+    WideCharToMultiByte(CP_UTF8, 0, argv[1U], -1, namebuf.data(), static_cast<int>(namebuf.size()), nullptr, nullptr);
+    OpenTestScript(namebuf.data());
 
     testing::InitGoogleTest(&argc, argv);
 

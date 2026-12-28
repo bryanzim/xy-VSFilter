@@ -20,7 +20,7 @@
  */
 
 #include "stdafx.h"
-#include <string.h>
+#include <cstring>
 #include <cmath>
 #include <vector>
 #include <algorithm>
@@ -30,6 +30,7 @@
 #include <boost/flyweight/key_value.hpp>
 #include "xy_bitmap.h"
 #include "xy_widen_region.h"
+#include <array>
 
 #ifndef _MAX /* avoid collision with common (nonconforming) macros */
 #define _MAX (std::max)
@@ -96,10 +97,10 @@ public:
     }
 
 private:
-    int init(double requestedSigma)
+    int init(const double requestedSigma)
     {
-        double a{ -1 / (requestedSigma * requestedSigma * 2) };
-        double exp_a{ std::exp(a) };
+        const double a{ -1 / (requestedSigma * requestedSigma * 2) };
+        const double exp_a{ std::exp(a) };
 
         double volume{ 0 };
 
@@ -132,7 +133,7 @@ private:
 
             double exp_0{ 1.0 };
             double exp_1{ exp_a };
-            double exp_2{ exp_1 * exp_1 };
+            const double exp_2{ exp_1 * exp_1 };
             volume = exp_0;
             this->g_f[this->g_r] = exp_0;
             float* p_left{ this->g_f + this->g_r - 1 };
@@ -176,7 +177,7 @@ public:
     ass_synth_priv(const ass_synth_priv& priv);
 
     ~ass_synth_priv();
-    [[nodiscard]] int generate_tables(double requestedSigma);
+    [[nodiscard]] int generate_tables(const double requestedSigma);
 
     int g_r;
     int g_w;
@@ -232,13 +233,13 @@ ass_synth_priv::~ass_synth_priv()
     gt2 = nullptr;
 }
 
-[[nodiscard]] int ass_synth_priv::generate_tables(double requestedSigma)
+[[nodiscard]] int ass_synth_priv::generate_tables(const double requestedSigma)
 {
     const int TARGET_VOLUME{ 1 << VOLUME_BITS };
     const int MAX_VOLUME_ERROR{ VOLUME_BITS >= 22 ? 16 : 1 };
 
-    double a{ -1 / (requestedSigma * requestedSigma * 2) };
-    double exp_a{ std::exp(a) };
+    const double a{ -1 / (requestedSigma * requestedSigma * 2) };
+    const double exp_a{ std::exp(a) };
 
     double volume_factor{ 0 };
     double volume_start{ 0 }, volume_end{ 0 };
@@ -390,10 +391,10 @@ ass_synth_priv::~ass_synth_priv()
 /*
  * \brief gaussian blur.  an fast pure c implementation from libass.
  */
-static void ass_gauss_blur(unsigned char* buffer, unsigned* tmp2,
+static void ass_gauss_blur(unsigned char* const buffer, unsigned* const tmp2,
                            const int width, const int height, const int stride,
-                           const unsigned* g_t_x, const int g_r_x, const int g_width_x,
-                           const unsigned* g_t_y, const int g_r_y, const int g_width_y)
+                           const unsigned* const g_t_x, const int g_r_x, const int g_width_x,
+                           const unsigned* const g_t_y, const int g_r_y, const int g_width_y)
 
 {
 
@@ -410,9 +411,9 @@ static void ass_gauss_blur(unsigned char* buffer, unsigned* tmp2,
             const int src{ s[x] };
             if (src)
             {
-                unsigned* dstp{ t + x - g_r_x };
+                unsigned* const dstp{ t + x - g_r_x };
                 int mx;
-                const unsigned* m3{ g_t_x + src * g_width_x };
+                const unsigned* const m3{ g_t_x + src * g_width_x };
                 unsigned sum{ 0U };
                 for (mx = g_width_x - 1; mx >= g_r_x - x; --mx)
                 {
@@ -427,9 +428,9 @@ static void ass_gauss_blur(unsigned char* buffer, unsigned* tmp2,
             const int src{ s[x] };
             if (src)
             {
-                unsigned* dstp{ t + x - g_r_x };
+                unsigned* const dstp{ t + x - g_r_x };
                 int mx;
-                const unsigned* m3{ g_t_x + src * g_width_x };
+                const unsigned* const m3{ g_t_x + src * g_width_x };
                 for (mx = g_r_x - x; mx < g_width_x; ++mx)
                 {
                     dstp[mx] += m3[mx];
@@ -442,9 +443,9 @@ static void ass_gauss_blur(unsigned char* buffer, unsigned* tmp2,
             const int src{ s[x] };
             if (src)
             {
-                unsigned* dstp{ t + x - g_r_x };
+                unsigned* const dstp{ t + x - g_r_x };
                 int mx;
-                const unsigned* m3{ g_t_x + src * g_width_x };
+                const unsigned* const m3{ g_t_x + src * g_width_x };
                 for (mx = 0; mx < g_width_x; ++mx)
                 {
                     dstp[mx] += m3[mx];
@@ -457,10 +458,10 @@ static void ass_gauss_blur(unsigned char* buffer, unsigned* tmp2,
             const int src{ s[x] };
             if (src)
             {
-                unsigned* dstp{ t + x - g_r_x };
+                unsigned* const dstp{ t + x - g_r_x };
                 int mx;
                 const int x2{ g_r_x + width - x };
-                const unsigned* m3{ g_t_x + src * g_width_x };
+                const unsigned* const m3{ g_t_x + src * g_width_x };
                 for (mx = 0; mx < x2; ++mx)
                 {
                     dstp[mx] += m3[mx];
@@ -472,10 +473,10 @@ static void ass_gauss_blur(unsigned char* buffer, unsigned* tmp2,
             const int src{ s[x] };
             if (src)
             {
-                unsigned* dstp{ t + x - g_r_x };
+                unsigned* const dstp{ t + x - g_r_x };
                 int mx;
                 const int x2{ g_r_x + width - x };
-                const unsigned* m3{ g_t_x + src * g_width_x };
+                const unsigned* const m3{ g_t_x + src * g_width_x };
                 unsigned sum{ 0U };
                 for (mx = 0; mx < x2; ++mx)
                 {
@@ -495,13 +496,13 @@ static void ass_gauss_blur(unsigned char* buffer, unsigned* tmp2,
         y = 0;
         if (y < g_r_y) // in case that r<0
         {
-            unsigned* srcp{ t + y * (width + 1) + 1 };
-            int src{ static_cast<int>(*srcp) };
+            unsigned* const srcp{ t + y * (width + 1) + 1 };
+            const int src{ static_cast<int>(*srcp) };
             if (src)
             {
                 unsigned* dstp{ srcp - 1 + (g_width_y - g_r_y + y) * (width + 1) };
                 const int src2{ (src + (1 << (ass_synth_priv::VOLUME_BITS - 1))) >> ass_synth_priv::VOLUME_BITS };
-                const unsigned* m3{ g_t_y + src2 * g_width_y };
+                const unsigned* const m3{ g_t_y + src2 * g_width_y };
                 unsigned sum{ 0U };
                 int mx;
                 *srcp = (1 << (ass_synth_priv::VOLUME_BITS - 1));
@@ -515,13 +516,13 @@ static void ass_gauss_blur(unsigned char* buffer, unsigned* tmp2,
         }
         for (y = 1; y < g_r_y; ++y)
         {
-            unsigned* srcp{ t + y * (width + 1) + 1 };
-            int src{ static_cast<int>(*srcp) };
+            unsigned* const srcp{ t + y * (width + 1) + 1 };
+            const int src{ static_cast<int>(*srcp) };
             if (src)
             {
                 unsigned* dstp{ srcp - 1U + width + 1U };
                 const int src2{ (src + (1 << (ass_synth_priv::VOLUME_BITS - 1))) >> ass_synth_priv::VOLUME_BITS };
-                const unsigned* m3{ g_t_y + src2 * g_width_y };
+                const unsigned* const m3{ g_t_y + src2 * g_width_y };
 
                 int mx;
                 *srcp = (1 << (ass_synth_priv::VOLUME_BITS - 1));
@@ -534,13 +535,13 @@ static void ass_gauss_blur(unsigned char* buffer, unsigned* tmp2,
         }
         for (; y < height - g_r_y; ++y)
         {
-            unsigned* srcp{ t + y * (width + 1) + 1 };
-            int src{ static_cast<int>(*srcp) };
+            unsigned* const srcp{ t + y * (width + 1) + 1 };
+            const int src{ static_cast<int>(*srcp) };
             if (src)
             {
                 unsigned* dstp{ srcp - 1 - g_r_y * (width + 1) };
                 const int src2{ (src + (1 << (ass_synth_priv::VOLUME_BITS - 1))) >> ass_synth_priv::VOLUME_BITS };
-                const unsigned* m3{ g_t_y + src2 * g_width_y };
+                const unsigned* const m3{ g_t_y + src2 * g_width_y };
 
                 int mx;
                 *srcp = (1 << (ass_synth_priv::VOLUME_BITS - 1));
@@ -553,14 +554,14 @@ static void ass_gauss_blur(unsigned char* buffer, unsigned* tmp2,
         }
         for (; y < height - 1; ++y)
         {
-            unsigned* srcp{ t + y * (width + 1) + 1 };
-            int src{ static_cast<int>(*srcp) };
+            unsigned* const srcp{ t + y * (width + 1) + 1 };
+            const int src{ static_cast<int>(*srcp) };
             if (src)
             {
                 const int y2{ g_r_y + height - y };
                 unsigned* dstp{ srcp - 1 - g_r_y * (width + 1) };
                 const int src2{ (src + (1 << (ass_synth_priv::VOLUME_BITS - 1))) >> ass_synth_priv::VOLUME_BITS };
-                const unsigned* m3{ g_t_y + src2 * g_width_y };
+                const unsigned* const m3{ g_t_y + src2 * g_width_y };
 
                 int mx;
                 *srcp = (1 << (ass_synth_priv::VOLUME_BITS - 1));
@@ -573,14 +574,14 @@ static void ass_gauss_blur(unsigned char* buffer, unsigned* tmp2,
         }
         if (y == height - 1) // important: y == height - 1 failed if r==0
         {
-            unsigned* srcp{ t + y * (width + 1) + 1 };
-            int src{ static_cast<int>(*srcp) };
+            unsigned* const srcp{ t + y * (width + 1) + 1 };
+            const int src{ static_cast<int>(*srcp) };
             if (src)
             {
                 const int y2{ g_r_y + height - y };
                 unsigned* dstp{ srcp - 1 - g_r_y * (width + 1) };
                 const int src2{ (src + (1 << (ass_synth_priv::VOLUME_BITS - 1))) >> ass_synth_priv::VOLUME_BITS };
-                const unsigned* m3{ g_t_y + src2 * g_width_y };
+                const unsigned* const m3{ g_t_y + src2 * g_width_y };
                 unsigned sum{ 0U };
                 int mx;
                 *srcp = (1 << (ass_synth_priv::VOLUME_BITS - 1));
@@ -608,20 +609,20 @@ static void ass_gauss_blur(unsigned char* buffer, unsigned* tmp2,
     }
 }
 
-void xy_gaussian_blur(PUINT8 dst, int dst_stride,
-                      PCUINT8 src, int width, int height, int stride,
-                      const float* gt_x, int r_x, int gt_ex_width_x,
-                      const float* gt_y, int r_y, int gt_ex_width_y);
+void xy_gaussian_blur(const PUINT8 dst, const int dst_stride,
+                      const PCUINT8 src, const int width, const int height, const int stride,
+                      const float* const gt_x, const int r_x, const int gt_ex_width_x,
+                      const float* const gt_y, const int r_y, const int gt_ex_width_y);
 
-void xy_be_blur(PUINT8 src, int width, int height, int stride, float pass_x, float pass_y);
+void xy_be_blur(const PUINT8 src, const int width, const int height, const int stride, const float pass_x, const float pass_y);
 
 /**
  * \brief blur with [[1,2,1]. [2,4,2], [1,2,1]] kernel.
  */
-static void be_blur(unsigned char* buf, unsigned* tmp_base, const int w, const int h, const int stride)
+static void be_blur(unsigned char* const buf, unsigned* const tmp_base, const int w, const int h, const int stride)
 {
-    WORD* col_pix_buf_base{ reinterpret_cast<WORD*>(xy_malloc(w * sizeof(WORD))) };
-    WORD* col_sum_buf_base{ reinterpret_cast<WORD*>(xy_malloc(w * sizeof(WORD))) };
+    WORD* const col_pix_buf_base{ reinterpret_cast<WORD*>(xy_malloc(w * sizeof(WORD))) };
+    WORD* const col_sum_buf_base{ reinterpret_cast<WORD*>(xy_malloc(w * sizeof(WORD))) };
     if (!col_sum_buf_base || !col_pix_buf_base)
     {
         // ToDo: error handling
@@ -629,11 +630,11 @@ static void be_blur(unsigned char* buf, unsigned* tmp_base, const int w, const i
     }
     std::memset(col_pix_buf_base, 0, w * sizeof(WORD));
     std::memset(col_sum_buf_base, 0, w * sizeof(WORD));
-    WORD* col_pix_buf{ col_pix_buf_base - 2U }; // for aligment;
-    WORD* col_sum_buf{ col_sum_buf_base - 2U }; // for aligment;
+    WORD* const col_pix_buf{ col_pix_buf_base - 2U }; // for aligment;
+    WORD* const col_sum_buf{ col_sum_buf_base - 2U }; // for aligment;
     {
-        int y{ 0 };
-        unsigned char* src{ buf + y * stride };
+        const int y{ 0 };
+        unsigned char* const src{ buf + y * stride };
 
         int x{ 2 };
         int old_pix{ src[x - 1] };
@@ -641,7 +642,7 @@ static void be_blur(unsigned char* buf, unsigned* tmp_base, const int w, const i
         for (; x < w; ++x)
         {
             int temp1{ src[x] };
-            int temp2{ old_pix + temp1 };
+            const int temp2{ old_pix + temp1 };
             old_pix = temp1;
             temp1 = old_sum + temp2;
             old_sum = temp2;
@@ -649,8 +650,8 @@ static void be_blur(unsigned char* buf, unsigned* tmp_base, const int w, const i
         }
     }
     {
-        int y{ 1 };
-        unsigned char* src{ buf + y * stride };
+        const int y{ 1 };
+        unsigned char* const src{ buf + y * stride };
 
 
         int x{ 2 };
@@ -674,8 +675,8 @@ static void be_blur(unsigned char* buf, unsigned* tmp_base, const int w, const i
     //__m128i round = _mm_set1_epi16(8);
     for (int y{ 2 }; y < h; ++y)
     {
-        unsigned char* src{ buf + y * stride };
-        unsigned char* dst{ buf + (y - 1) * stride };
+        unsigned char* const src{ buf + y * stride };
+        unsigned char* const dst{ buf + (y - 1) * stride };
 
 
         int x{ 2 };
@@ -732,9 +733,9 @@ static void be_blur(unsigned char* buf, unsigned* tmp_base, const int w, const i
  * see @be_blur
  */
 
-static void Bilinear(unsigned char* buf, const int w, const int h, const int stride, const int x_factor, const int y_factor)
+static void Bilinear(unsigned char* const buf, const int w, const int h, const int stride, const int x_factor, const int y_factor)
 {
-    WORD* col_pix_buf_base{ reinterpret_cast<WORD*>(xy_malloc(w * sizeof(WORD))) };
+    WORD* const col_pix_buf_base{ reinterpret_cast<WORD*>(xy_malloc(w * sizeof(WORD))) };
     if (!col_pix_buf_base)
     {
         // ToDo: error handling
@@ -744,9 +745,9 @@ static void Bilinear(unsigned char* buf, const int w, const int h, const int str
 
     for (int y{ 0 }; y < h; ++y)
     {
-        unsigned char* src{ buf + y * stride };
+        unsigned char* const src{ buf + y * stride };
 
-        WORD* col_pix_buf{ col_pix_buf_base };
+        WORD* const col_pix_buf{ col_pix_buf_base };
         int last{ 0 };
         for (int x{ 0 }; x < w; ++x)
         {
@@ -792,7 +793,7 @@ extern "C" void* memsetSSE2(void* dest, int c, std::size_t count);
     overlay->mfWideOutlineEmpty = scan_line_data2.mWideOutline.empty();
     if (!overlay->mfWideOutlineEmpty)
     {
-        int wide_border{ (scan_line_data2.mWideBorder + 7) & ~7 };
+        const int wide_border{ (scan_line_data2.mWideBorder + 7) & ~7 };
 
         width += 2 * wide_border;
         height += 2 * wide_border;
@@ -808,7 +809,7 @@ extern "C" void* memsetSSE2(void* dest, int c, std::size_t count);
     overlay->mOverlayHeight = ((height + 7) >> 3) + 1;
     overlay->mOverlayPitch = (overlay->mOverlayWidth + 15) & ~15;
 
-    BYTE* body{ reinterpret_cast<BYTE*>(xy_malloc(overlay->mOverlayPitch * overlay->mOverlayHeight)) };
+    BYTE* const body{ reinterpret_cast<BYTE*>(xy_malloc(overlay->mOverlayPitch * overlay->mOverlayHeight)) };
     if (body == nullptr)
     {
         return false;
@@ -828,22 +829,22 @@ extern "C" void* memsetSSE2(void* dest, int c, std::size_t count);
     }
 
     // Are we doing a border?
-    const tSpanBuffer* pOutline[2U] = { &(scan_line_data.mOutline), &(scan_line_data2.mWideOutline) };
-    for (int i{ countof(pOutline) - 1 }; i >= 0; --i)
+    std::array<const tSpanBuffer*, 2U> pOutline{ &(scan_line_data.mOutline), &(scan_line_data2.mWideOutline) };
+    for (int i{ static_cast<int>(pOutline.size()) - 1 }; i >= 0; --i)
     {
         tSpanBuffer::const_iterator it{ pOutline[i]->begin() };
-        tSpanBuffer::const_iterator itEnd{ pOutline[i]->end() };
-        byte* plan_selected{ i == 0 ? body : border };
-        int pitch{ overlay->mOverlayPitch };
+        const tSpanBuffer::const_iterator itEnd{ pOutline[i]->end() };
+        byte* const plan_selected{ i == 0 ? body : border };
+        const int pitch{ overlay->mOverlayPitch };
         for (; it != itEnd; ++it)
         {
-            int y{ static_cast<int>((((*it).first >> 32) - 0x40000000 + ysub)) };
-            int x1{ static_cast<int>((((*it).first & 0xffffffff) - 0x40000000 + xsub)) };
-            int x2{ static_cast<int>((((*it).second & 0xffffffff) - 0x40000000 + xsub)) };
+            const int y{ static_cast<int>((((*it).first >> 32) - 0x40000000 + ysub)) };
+            const int x1{ static_cast<int>((((*it).first & 0xffffffff) - 0x40000000 + xsub)) };
+            const int x2{ static_cast<int>((((*it).second & 0xffffffff) - 0x40000000 + xsub)) };
             if (x2 > x1)
             {
                 int first{ x1 >> 3 };
-                int last{ (x2 - 1) >> 3 };
+                const int last{ (x2 - 1) >> 3 };
                 byte* dst{ plan_selected + (pitch * (y >> 3) + first) };
                 if (first == last)
                 {
@@ -867,7 +868,7 @@ extern "C" void* memsetSSE2(void* dest, int c, std::size_t count);
     return true;
 }
 
-const float Rasterizer::GAUSSIAN_BLUR_THREHOLD = 0.333333f;
+const float Rasterizer::GAUSSIAN_BLUR_THREHOLD{ 0.333333f };
 
 [[nodiscard]] bool Rasterizer::IsItReallyBlur(const float be_strength, const double gaussian_blur_strength)
 
@@ -901,8 +902,8 @@ const float Rasterizer::GAUSSIAN_BLUR_THREHOLD = 0.333333f;
     output_overlay->mOverlayHeight = input_overlay.mOverlayHeight;
     output_overlay->mfWideOutlineEmpty = input_overlay.mfWideOutlineEmpty;
 
-    double gaussian_blur_strength_x{ gaussian_blur_strength * target_scale_x };
-    double gaussian_blur_strength_y{ gaussian_blur_strength * target_scale_y };
+    const double gaussian_blur_strength_x{ gaussian_blur_strength * target_scale_x };
+    const double gaussian_blur_strength_y{ gaussian_blur_strength * target_scale_y };
 
     int gaussian_blur_radius_x{ (static_cast<int>(std::ceil(gaussian_blur_strength_x * 3)) | 1) / 2 }; // fix me: rounding err?
     int gaussian_blur_radius_y{ (static_cast<int>(std::ceil(gaussian_blur_strength_y * 3)) | 1) / 2 }; // fix me: rounding err?
@@ -951,7 +952,7 @@ const float Rasterizer::GAUSSIAN_BLUR_THREHOLD = 0.333333f;
 
     output_overlay->mOverlayPitch = (output_overlay->mOverlayWidth + 15) & ~15;
 
-    BYTE* body{ reinterpret_cast<BYTE*>(xy_malloc(output_overlay->mOverlayPitch * output_overlay->mOverlayHeight)) };
+    BYTE* const body{ reinterpret_cast<BYTE*>(xy_malloc(output_overlay->mOverlayPitch * output_overlay->mOverlayHeight)) };
     if (body == nullptr)
     {
         return false;
@@ -988,17 +989,15 @@ const float Rasterizer::GAUSSIAN_BLUR_THREHOLD = 0.333333f;
         }
     }
 
-    ::boost::shared_array<unsigned> tmp_buf(DEBUG_NEW unsigned[max((output_overlay->mOverlayPitch + 1) * (output_overlay->mOverlayHeight + 1), 0)]);
+    const ::boost::shared_array<unsigned> tmp_buf(DEBUG_NEW unsigned[max((output_overlay->mOverlayPitch + 1) * (output_overlay->mOverlayHeight + 1), 0)]);
     // flyweight<key_value<int, ass_tmp_buf, ass_tmp_buf_get_size>, no_locking> tmp_buf((overlay->mOverlayWidth+1)*(overlay->mOverlayPitch+1));
     //  Do some gaussian blur magic
     if (gaussian_blur_strength > GAUSSIAN_BLUR_THREHOLD)
     {
-        byte* plan_selected{ output_overlay->mfWideOutlineEmpty ? body : border };
+        byte* const plan_selected{ output_overlay->mfWideOutlineEmpty ? body : border };
 
-        flyweight<key_value<double, ass_synth_priv, GaussianFilterKey<ass_synth_priv>>, no_locking>
-            fw_priv_blur_x(gaussian_blur_strength_x);
-        flyweight<key_value<double, ass_synth_priv, GaussianFilterKey<ass_synth_priv>>, no_locking>
-            fw_priv_blur_y(gaussian_blur_strength_y);
+        const flyweight<key_value<double, ass_synth_priv, GaussianFilterKey<ass_synth_priv>>, no_locking> fw_priv_blur_x(gaussian_blur_strength_x);
+        const flyweight<key_value<double, ass_synth_priv, GaussianFilterKey<ass_synth_priv>>, no_locking> fw_priv_blur_y(gaussian_blur_strength_y);
 
         const ass_synth_priv& priv_blur_x{ fw_priv_blur_x.get() };
         const ass_synth_priv& priv_blur_y{ fw_priv_blur_y.get() };
@@ -1010,10 +1009,10 @@ const float Rasterizer::GAUSSIAN_BLUR_THREHOLD = 0.333333f;
         }
     }
 
-    float scaled_be_strength{ static_cast<float>(be_strength * 0.5f * (target_scale_x + target_scale_y)) };
-    int pass_num{ static_cast<int>(scaled_be_strength) };
-    int pitch{ output_overlay->mOverlayPitch };
-    byte* blur_plan{ output_overlay->mfWideOutlineEmpty ? body : border };
+    const float scaled_be_strength{ static_cast<float>(be_strength * 0.5f * (target_scale_x + target_scale_y)) };
+    const int pass_num{ static_cast<int>(scaled_be_strength) };
+    const int pitch{ output_overlay->mOverlayPitch };
+    byte* const blur_plan{ output_overlay->mfWideOutlineEmpty ? body : border };
 
     for (int pass{ 0 }; pass < pass_num; ++pass)
     {
@@ -1053,7 +1052,7 @@ const float Rasterizer::GAUSSIAN_BLUR_THREHOLD = 0.333333f;
     {
         if (be_strength) // this insane thing should NEVER happen
         {
-            SharedPtrOverlay tmp(DEBUG_NEW Overlay());
+            const SharedPtrOverlay tmp(DEBUG_NEW Overlay());
 
             [[maybe_unused]] bool rv{ GaussianBlur(input_overlay, gaussian_blur_strength, target_scale_x, target_scale_y, tmp) };
             ASSERT(rv);
@@ -1062,13 +1061,13 @@ const float Rasterizer::GAUSSIAN_BLUR_THREHOLD = 0.333333f;
         }
         else
         {
-            [[maybe_unused]] bool rv{ GaussianBlur(input_overlay, gaussian_blur_strength, target_scale_x, target_scale_y, output_overlay) };
+            [[maybe_unused]] const bool rv{ GaussianBlur(input_overlay, gaussian_blur_strength, target_scale_x, target_scale_y, output_overlay) };
             ASSERT(rv);
         }
     }
     else if (be_strength)
     {
-        [[maybe_unused]] bool rv{ BeBlur(input_overlay, be_strength, target_scale_x, target_scale_y, output_overlay) };
+        [[maybe_unused]] const bool rv{ BeBlur(input_overlay, be_strength, target_scale_x, target_scale_y, output_overlay) };
         ASSERT(rv);
     }
     return true;
@@ -1086,8 +1085,8 @@ const float Rasterizer::GAUSSIAN_BLUR_THREHOLD = 0.333333f;
 
     ASSERT(gaussian_blur_strength > 0);
 
-    double gaussian_blur_strength_x{ gaussian_blur_strength * target_scale_x };
-    double gaussian_blur_strength_y{ gaussian_blur_strength * target_scale_y };
+    const double gaussian_blur_strength_x{ gaussian_blur_strength * target_scale_x };
+    const double gaussian_blur_strength_y{ gaussian_blur_strength * target_scale_y };
 
     int gaussian_blur_radius_x{ (static_cast<int>(std::ceil(gaussian_blur_strength_x * 3)) | 1) / 2 }; // fix me: rounding err?
     int gaussian_blur_radius_y{ (static_cast<int>(std::ceil(gaussian_blur_strength_y * 3)) | 1) / 2 }; // fix me: rounding err?
@@ -1100,16 +1099,14 @@ const float Rasterizer::GAUSSIAN_BLUR_THREHOLD = 0.333333f;
         gaussian_blur_radius_y = 1;
     } // make sure that it really do a blur
 
-    flyweight<key_value<double, GaussianCoefficients, GaussianFilterKey<GaussianCoefficients>>, no_locking>
-        fw_filter_x(gaussian_blur_strength_x);
-    flyweight<key_value<double, GaussianCoefficients, GaussianFilterKey<GaussianCoefficients>>, no_locking>
-        fw_filter_y(gaussian_blur_strength_y);
+    const flyweight<key_value<double, GaussianCoefficients, GaussianFilterKey<GaussianCoefficients>>, no_locking> fw_filter_x(gaussian_blur_strength_x);
+    const flyweight<key_value<double, GaussianCoefficients, GaussianFilterKey<GaussianCoefficients>>, no_locking> fw_filter_y(gaussian_blur_strength_y);
 
     const GaussianCoefficients& filter_x{ fw_filter_x.get() };
     const GaussianCoefficients& filter_y{ fw_filter_y.get() };
 
-    int bluradjust_x{ filter_x.g_r * 8 };
-    int bluradjust_y{ filter_y.g_r * 8 };
+    const int bluradjust_x{ filter_x.g_r * 8 };
+    const int bluradjust_y{ filter_y.g_r * 8 };
     output_overlay->mOffsetX = input_overlay.mOffsetX - bluradjust_x;
     output_overlay->mOffsetY = input_overlay.mOffsetY - bluradjust_y;
     output_overlay->mWidth = input_overlay.mWidth + (bluradjust_x << 1);
@@ -1119,7 +1116,7 @@ const float Rasterizer::GAUSSIAN_BLUR_THREHOLD = 0.333333f;
 
     output_overlay->mOverlayPitch = (output_overlay->mOverlayWidth + 15) & ~15;
 
-    BYTE* blur_plan{ reinterpret_cast<BYTE*>(xy_malloc(output_overlay->mOverlayPitch * output_overlay->mOverlayHeight)) };
+    BYTE* const blur_plan{ reinterpret_cast<BYTE*>(xy_malloc(output_overlay->mOverlayPitch * output_overlay->mOverlayHeight)) };
     // memset(blur_plan, 0, output_overlay->mOverlayPitch * output_overlay->mOverlayHeight);
 
     const BYTE* plan_input{ input_overlay.mfWideOutlineEmpty ? input_overlay.mBody.get() : input_overlay.mBorder.get() };
@@ -1181,7 +1178,7 @@ const float Rasterizer::GAUSSIAN_BLUR_THREHOLD = 0.333333f;
 
     output_overlay->mOverlayPitch = (output_overlay->mOverlayWidth + 15) & ~15;
 
-    BYTE* body{ reinterpret_cast<BYTE*>(xy_malloc(output_overlay->mOverlayPitch * output_overlay->mOverlayHeight)) };
+    BYTE* const body{ reinterpret_cast<BYTE*>(xy_malloc(output_overlay->mOverlayPitch * output_overlay->mOverlayHeight)) };
     if (body == nullptr)
     {
         return false;
@@ -1222,11 +1219,11 @@ const float Rasterizer::GAUSSIAN_BLUR_THREHOLD = 0.333333f;
         return true;
     }
 
-    float scaled_be_strength{ be_strength * 0.5f * (target_scale_x + target_scale_y) };
-    int pass_num{ static_cast<int>(scaled_be_strength) };
-    int pitch{ output_overlay->mOverlayPitch };
-    byte* blur_plan{ output_overlay->mfWideOutlineEmpty ? body : border };
-    ::boost::shared_array<unsigned> tmp_buf(DEBUG_NEW unsigned[max((output_overlay->mOverlayPitch + 1) * (output_overlay->mOverlayHeight + 1), 0)]);
+    const float scaled_be_strength{ be_strength * 0.5f * (target_scale_x + target_scale_y) };
+    const int pass_num{ static_cast<int>(scaled_be_strength) };
+    const int pitch{ output_overlay->mOverlayPitch };
+    byte* const blur_plan{ output_overlay->mfWideOutlineEmpty ? body : border };
+    const ::boost::shared_array<unsigned> tmp_buf(DEBUG_NEW unsigned[max((output_overlay->mOverlayPitch + 1) * (output_overlay->mOverlayHeight + 1), 0)]);
     for (int pass{ 0 }; pass < pass_num; ++pass)
     {
         if ((output_overlay->mOverlayWidth >= 3) && (output_overlay->mOverlayHeight >= 3))
@@ -1245,9 +1242,9 @@ const float Rasterizer::GAUSSIAN_BLUR_THREHOLD = 0.333333f;
 
 ///////////////////////////////////////////////////////////////////////////
 
-static __forceinline void pixmix_sse2(DWORD* dst, DWORD color, DWORD alpha);
+static __forceinline void pixmix_sse2(DWORD* dst, DWORD color, const DWORD alpha);
 
-static __forceinline void pixmix_sse2(DWORD* dst, DWORD color, DWORD alpha)
+static __forceinline void pixmix_sse2(DWORD* dst, DWORD color, const DWORD alpha)
 {
     //    alpha = (((alpha) * (color>>24)) >> 6) & 0xff;
     color &= 0xffffff;
@@ -1271,7 +1268,7 @@ static __forceinline void pixmix_sse2(DWORD* dst, DWORD color, DWORD alpha)
 
 ///////////////////////////////////////////////////////////////////////////
 
-static __forceinline void packed_pix_mix_sse2(BYTE* dst, const BYTE* alpha, int w, DWORD color);
+static __forceinline void packed_pix_mix_sse2(BYTE* dst, const BYTE* alpha, const int w, const DWORD color);
 
 
 [[nodiscard]] static __forceinline __m128i packed_pix_mix_sse2(const __m128i& dst,
@@ -1324,8 +1321,8 @@ static __forceinline void packed_pix_mix_sse2(BYTE* dst, const BYTE* alpha, cons
 
     __m128i ones{ _mm_set1_epi16(0x1) };
 
-    const BYTE* alpha_end0{ alpha + (w & ~15) };
-    const BYTE* alpha_end{ alpha + w };
+    const BYTE* const alpha_end0{ alpha + (w & ~15) };
+    const BYTE* const alpha_end{ alpha + w };
     for (; alpha < alpha_end0; alpha += 16, dst += 16 * 4)
     {
         __m128i a{ _mm_loadu_si128(reinterpret_cast<const __m128i*>(alpha)) };
@@ -1366,7 +1363,7 @@ static __forceinline void packed_pix_mix_sse2(BYTE* dst, const BYTE* alpha, cons
     }
 }
 
-static __forceinline void packed_pix_mix_sse2(BYTE* dst, BYTE alpha, int w, DWORD color);
+static __forceinline void packed_pix_mix_sse2(BYTE* dst, const BYTE alpha, const int w, const DWORD color);
 
 
 static __forceinline void packed_pix_mix_sse2(BYTE* dst, const BYTE alpha, const int w, const DWORD color)
@@ -1376,8 +1373,8 @@ static __forceinline void packed_pix_mix_sse2(BYTE* dst, const BYTE alpha, const
     __m128i c_b{ _mm_set1_epi32((color & 0xFF) << 16) };
     __m128i a{ _mm_set1_epi32(((alpha + 1) << 16) | (0x100 - alpha)) };
 
-    const BYTE* dst_end0{ dst + ((4 * w) & ~63) };
-    const BYTE* dst_end{ dst + 4U * w };
+    const BYTE* const dst_end0{ dst + ((4 * w) & ~63) };
+    const BYTE* const dst_end{ dst + 4U * w };
     for (; dst < dst_end0; dst += 16 * 4)
     {
         __m128i d1{ _mm_loadu_si128(reinterpret_cast<const __m128i*>(dst)) };
@@ -1430,8 +1427,8 @@ static __forceinline void packed_pix_mix_sse2(BYTE* dst, const BYTE alpha, const
 
 static __forceinline void packed_pix_add_sse2(BYTE* dst, const BYTE* alpha, const int w, const DWORD color)
 {
-    DWORD _r_b{ (color & 0xFF00FF) };
-    DWORD _f_g{ (((color & 0x00FF00) >> 8) | 0xFF0000) };
+    const DWORD _r_b{ (color & 0xFF00FF) };
+    const DWORD _f_g{ (((color & 0x00FF00) >> 8) | 0xFF0000) };
 
     __m128i _r_b_r_b_r_b_r_b{ _mm_set1_epi32(_r_b) };
     __m128i _F_g_F_g_F_g_F_g{ _mm_set1_epi32(_f_g) };
@@ -1441,8 +1438,8 @@ static __forceinline void packed_pix_add_sse2(BYTE* dst, const BYTE* alpha, cons
 
     __m128i ones{ _mm_set1_epi16(0x1) };
 
-    const BYTE* alpha_end0{ alpha + (w & ~15) };
-    const BYTE* alpha_end{ alpha + w };
+    const BYTE* const alpha_end0{ alpha + (w & ~15) };
+    const BYTE* const alpha_end{ alpha + w };
     for (; alpha < alpha_end0; alpha += 16, dst += 16 * 4)
     {
         __m128i a{ _mm_loadu_si128(reinterpret_cast<const __m128i*>(alpha)) };
@@ -1477,7 +1474,7 @@ static __forceinline void packed_pix_add_sse2(BYTE* dst, const BYTE* alpha, cons
     DWORD* dst_w{ reinterpret_cast<DWORD*>(dst) };
     for (; alpha < alpha_end; ++alpha, ++dst_w)
     {
-        int a{ *alpha + 1 };
+        const int a{ *alpha + 1 };
         DWORD r_b{ ((_r_b * a) & 0xff00ff00) >> 8 };
         DWORD a_g{ ((_f_g * a) & 0xff00ff00) >> 8 }; // FF * (*alpha+1) >> 8 = alpha
         *dst_w ^= 0xff000000;
@@ -1494,9 +1491,9 @@ static __forceinline void packed_pix_add_sse2(BYTE* dst, const BYTE* alpha, cons
 
 ///////////////////////////////////////////////////////////////////////////
 
-using AlphaBlt8bppFunc = void (*)(byte* pY, const byte* am, const byte Y, int h, int w, int src_stride, int dst_stride);
-void AlphaBlt8bppC(byte* pY, const byte* am, const byte Y, int h, int w, int src_stride, int dst_stride);
-void AlphaBlt8bppSse2(byte* pY, const byte* am, const byte Y, int h, int w, int src_stride, int dst_stride);
+using AlphaBlt8bppFunc = void (*)(byte* pY, const byte* am, const byte Y, int h, const int w, const int src_stride, const int dst_stride);
+void AlphaBlt8bppC(byte* pY, const byte* am, const byte Y, int h, const int w, const int src_stride, const int dst_stride);
+void AlphaBlt8bppSse2(byte* pY, const byte* am, const byte Y, int h, const int w, const int src_stride, const int dst_stride);
 
 void AlphaBlt8bppC(byte* pY,
                    const byte* pAlphaMask,
@@ -1508,7 +1505,7 @@ void AlphaBlt8bppC(byte* pY,
     {
         const BYTE* sa{ pAlphaMask };
         BYTE* dy{ pY };
-        const BYTE* dy_end{ pY + w };
+        const BYTE* const dy_end{ pY + w };
 
         for (; dy < dy_end; ++sa, ++dy)
         {
@@ -1540,9 +1537,9 @@ void AlphaBlt8bppSse2(byte* pY,
         {
             const BYTE* sa{ pAlphaMask };
             BYTE* dy{ pY };
-            const BYTE* dy_first_mod16{ reinterpret_cast<BYTE*>((reinterpret_cast<std::intptr_t>(pY) + 15) & ~15) }; // IMPORTANT! w must >= 15
-            const BYTE* dy_end_mod16{ reinterpret_cast<BYTE*>(reinterpret_cast<std::intptr_t>(pY + w) & ~15) };
-            const BYTE* dy_end{ pY + w };
+            const BYTE* const dy_first_mod16{ reinterpret_cast<BYTE*>((reinterpret_cast<std::intptr_t>(pY) + 15) & ~15) }; // IMPORTANT! w must >= 15
+            const BYTE* const dy_end_mod16{ reinterpret_cast<BYTE*>(reinterpret_cast<std::intptr_t>(pY + w) & ~15) };
+            const BYTE* const dy_end{ pY + w };
 
             for (; dy < dy_first_mod16; ++sa, ++dy)
             {
@@ -1597,9 +1594,9 @@ void AlphaBlt8bppSse2(byte* pY,
     }
 }
 
-using AlphaBlt8bppSingleAlphaFunc = void (*)(byte* pY, const byte alpha, const byte Y, int h, int w, int dst_stride);
-void AlphaBlt8bppSingleAlphaC(byte* pY, const byte alpha, const byte Y, int h, int w, int dst_stride);
-void AlphaBlt8bppSingleAlphaSse2(byte* pY, const byte alpha, const byte Y, int h, int w, int dst_stride);
+using AlphaBlt8bppSingleAlphaFunc = void (*)(byte* pY, const byte alpha, const byte Y, int h, const int w, const int dst_stride);
+void AlphaBlt8bppSingleAlphaC(byte* pY, const byte alpha, const byte Y, int h, const int w, const int dst_stride);
+void AlphaBlt8bppSingleAlphaSse2(byte* pY, const byte alpha, const byte Y, int h, const int w, const int dst_stride);
 
 void AlphaBlt8bppSingleAlphaC(byte* pY,
                               const byte alpha,
@@ -1607,13 +1604,13 @@ void AlphaBlt8bppSingleAlphaC(byte* pY,
                               int h, const int w, const int dst_stride)
 
 {
-    int yPremul{ Y * (alpha + 1) };
-    int dstAlpha{ 0x100 - alpha };
+    const int yPremul{ Y * (alpha + 1) };
+    const int dstAlpha{ 0x100 - alpha };
 
     for (; h > 0; --h, pY += dst_stride)
     {
         BYTE* dy{ pY };
-        const BYTE* dy_end{ pY + w };
+        const BYTE* const dy_end{ pY + w };
 
         for (; dy < dy_end; ++dy)
         {
@@ -1631,8 +1628,8 @@ void AlphaBlt8bppSingleAlphaSse2(byte* pY,
                                  const byte Y,
                                  int h, const int w, const int dst_stride)
 {
-    int yPremul{ Y * (alpha + 1) };
-    int dstAlpha{ 0x100 - alpha };
+    const int yPremul{ Y * (alpha + 1) };
+    const int dstAlpha{ 0x100 - alpha };
     if (w > 32) // IMPORTANT! The result of the following code is undefined with w<15.
     {
         __m128i zero{ _mm_setzero_si128() };
@@ -1641,9 +1638,9 @@ void AlphaBlt8bppSingleAlphaSse2(byte* pY,
         for (; h > 0; --h, pY += dst_stride)
         {
             BYTE* dy{ pY };
-            const BYTE* dy_first_mod16{ reinterpret_cast<BYTE*>((reinterpret_cast<std::intptr_t>(pY) + 15) & ~15) }; // IMPORTANT! w must >= 15
-            const BYTE* dy_end_mod16{ reinterpret_cast<BYTE*>(reinterpret_cast<std::intptr_t>(pY + w) & ~15) };
-            const BYTE* dy_end{ pY + w };
+            const BYTE* const dy_first_mod16{ reinterpret_cast<BYTE*>((reinterpret_cast<std::intptr_t>(pY) + 15) & ~15) }; // IMPORTANT! w must >= 15
+            const BYTE* const dy_end_mod16{ reinterpret_cast<BYTE*>(reinterpret_cast<std::intptr_t>(pY + w) & ~15) };
+            const BYTE* const dy_end{ pY + w };
 
             for (; dy < dy_first_mod16; ++dy)
             {
@@ -1685,24 +1682,24 @@ void AlphaBlt8bppSingleAlphaSse2(byte* pY,
 // For CPUID usage in Rasterizer::Draw
 #include "../dsutil/vd.h"
 
-void OverlapRegion(tSpanBuffer& dst, const tSpanBuffer& src, int dx, int dy)
+void OverlapRegion(tSpanBuffer& dst, const tSpanBuffer& src, const int dx, const int dy)
 {
     tSpanBuffer temp;
     temp.reserve(dst.size() + src.size());
     dst.swap(temp);
     tSpanBuffer::iterator itA{ temp.begin() };
-    tSpanBuffer::iterator itAE{ temp.end() };
+    const tSpanBuffer::iterator itAE{ temp.end() };
     tSpanBuffer::const_iterator itB{ src.begin() };
-    tSpanBuffer::const_iterator itBE{ src.end() };
+    const tSpanBuffer::const_iterator itBE{ src.end() };
     // Don't worry -- even if dy<0 this will still work! // G: hehe, the evil twin :)
-    unsigned __int64 offset1{ static_cast<unsigned __int64>(((static_cast<__int64>(dy)) << 32) - dx) };
-    unsigned __int64 offset2{ static_cast<unsigned __int64>(((static_cast<__int64>(dy)) << 32) + dx) };
+    const unsigned __int64 offset1{ static_cast<unsigned __int64>(((static_cast<__int64>(dy)) << 32) - dx) };
+    const unsigned __int64 offset2{ static_cast<unsigned __int64>(((static_cast<__int64>(dy)) << 32) + dx) };
     while ((itA != itAE) && (itB != itBE))
     {
         if ((*itB).first + offset1 < (*itA).first)
         {
             // B span is earlier.  Use it.
-            unsigned __int64 x1{ (*itB).first + offset1 };
+            const unsigned __int64 x1{ (*itB).first + offset1 };
             unsigned __int64 x2{ (*itB).second + offset2 };
             ++itB;
             // B spans don't overlap, so begin merge loop with A first.
@@ -1741,7 +1738,7 @@ void OverlapRegion(tSpanBuffer& dst, const tSpanBuffer& src, int dx, int dy)
         else
         {
             // A span is earlier.  Use it.
-            unsigned __int64 x1{ (*itA).first };
+            const unsigned __int64 x1{ (*itA).first };
             unsigned __int64 x2{ (*itA).second };
             ++itA;
             // A spans don't overlap, so begin merge loop with B first.
@@ -1786,7 +1783,7 @@ void OverlapRegion(tSpanBuffer& dst, const tSpanBuffer& src, int dx, int dy)
     ++itA;
     while (itB != itBE)
     {
-        unsigned __int64 x1{ (*itB).first + offset1 };
+        const unsigned __int64 x1{ (*itB).first + offset1 };
         unsigned __int64 x2{ (*itB).second + offset2 };
         ++itB;
         while ((itB != itBE) && ((*itB).first + offset1 <= x2))
@@ -1813,8 +1810,8 @@ constexpr int kSwitchPointCount{ 6 };
 }
 
 [[nodiscard]] SharedPtrByte Rasterizer::CompositeAlphaMask(const SharedPtrOverlay& overlay, const CRect& clipRect,
-                                                           const GrayImage2* alpha_mask,
-                                                           const int xsub, const int ysub, const DWORD* switchpts, const bool fBody, const bool fBorder,
+                                                           const GrayImage2* const alpha_mask,
+                                                           const int xsub, const int ysub, const DWORD* const switchpts, const bool fBody, const bool fBorder,
                                                            CRect* outputDirtyRect)
 {
     // fix me: check and log error
@@ -1870,12 +1867,12 @@ constexpr int kSwitchPointCount{ 6 };
     }
     outputDirtyRect->SetRect(x, y, x + w, y + h);
 
-    bool fSingleColor{ (switchpts[1U] == 0xffffffff) };
+    const bool fSingleColor{ (switchpts[1U] == 0xffffffff) };
 
     // draw
     // Grab the first colour
-    DWORD color{ switchpts[0U] };
-    byte* s_base{ (byte*)xy_malloc(overlay->mOverlayPitch * overlay->mOverlayHeight) };
+    const DWORD color{ switchpts[0U] };
+    byte* const s_base{ reinterpret_cast<byte*>(xy_malloc(overlay->mOverlayPitch * overlay->mOverlayHeight)) };
     const byte* alpha_mask_data{ alpha_mask != nullptr ? alpha_mask->data.get() : nullptr };
     const int alpha_mask_pitch{ alpha_mask != nullptr ? alpha_mask->pitch : 0 };
     if (alpha_mask_data != nullptr)
@@ -1902,7 +1899,7 @@ constexpr int kSwitchPointCount{ 6 };
             {
                 break;
             }
-            byte alpha{ static_cast<byte>(sw[0U] >> 24) };
+            const byte alpha{ static_cast<byte>(sw[0U] >> 24) };
             while ((sw <= swLast) && SwitchPointBefore(sw[3U], spanEnd) && ((static_cast<byte>(sw[2U] >> 24)) == alpha))
             {
                 sw += 2;
@@ -1911,7 +1908,7 @@ constexpr int kSwitchPointCount{ 6 };
             {
                 break;
             }
-            int new_x{ SwitchPointBefore(sw[3U], spanEnd) ? static_cast<int>(sw[3U]) : spanEnd };
+            const int new_x{ SwitchPointBefore(sw[3U], spanEnd) ? static_cast<int>(sw[3U]) : spanEnd };
             overlay->FillAlphaMash(s_base, fBody, fBorder,
                                    last_x, yo, new_x - last_x, h,
                                    alpha_mask_data, alpha_mask_pitch,
@@ -1948,7 +1945,7 @@ void DrawSingleColorPackPix(DWORD* dst,
 
 void DrawMultiColorPackPix(DWORD* dst,
                            const BYTE* src,
-                           const DWORD* switchpts,
+                           const DWORD* const switchpts,
                            const int xo, /*fix me: remove this parameter*/
                            const int w,
                            int h,
@@ -1985,8 +1982,8 @@ void DrawMultiColorPackPix(DWORD* dst,
 //
 // draw overlay[clipRect] to bitmap[0,0,w,h]
 //
-void Rasterizer::Draw(XyBitmap* bitmap, const SharedPtrOverlay overlay, const CRect& clipRect, byte* s_base,
-                      const int xsub, const int ysub, const DWORD* switchpts, const bool fBody, const bool fBorder)
+void Rasterizer::Draw(XyBitmap* const bitmap, const SharedPtrOverlay overlay, const CRect& clipRect, byte* const s_base,
+                      const int xsub, const int ysub, const DWORD* const switchpts, const bool fBody, const bool fBorder)
 {
     if (!switchpts || (!fBody && !fBorder))
     {
@@ -1999,10 +1996,10 @@ void Rasterizer::Draw(XyBitmap* bitmap, const SharedPtrOverlay overlay, const CR
     }
     // clip
     // Limit drawn area to rectangular clip area
-    CRect r{ clipRect };
+    const CRect r{ clipRect };
     // Remember that all subtitle coordinates are specified in 1/8 pixels
     // (x+4)>>3 rounds to nearest whole pixel.
-    int overlayPitch{ overlay->mOverlayPitch };
+    const int overlayPitch{ overlay->mOverlayPitch };
     int x{ (xsub + overlay->mOffsetX + 4) >> 3 };
     int y{ (ysub + overlay->mOffsetY + 4) >> 3 };
     int w{ overlay->mOverlayWidth };
@@ -2037,8 +2034,8 @@ void Rasterizer::Draw(XyBitmap* bitmap, const SharedPtrOverlay overlay, const CR
     // must have enough space to draw into
     ASSERT(((x >= bitmap->x) && (y >= bitmap->y) && (x + w <= bitmap->x + bitmap->w) && (y + h <= bitmap->y + bitmap->h)));
 
-    bool fSingleColor{ (switchpts[1U] == 0xffffffff) };
-    bool PLANAR{ (bitmap->type == XyBitmap::PLANNA) };
+    const bool fSingleColor{ (switchpts[1U] == 0xffffffff) };
+    const bool PLANAR{ (bitmap->type == XyBitmap::PLANNA) };
     int draw_method{ 0 };
     if (fSingleColor)
     {
@@ -2052,7 +2049,7 @@ void Rasterizer::Draw(XyBitmap* bitmap, const SharedPtrOverlay overlay, const CR
     // draw
     // Grab the first colour
     DWORD color{ switchpts[0U] };
-    const byte* s{ s_base + overlay->mOverlayPitch * yo + xo };
+    const byte* const s{ s_base + overlay->mOverlayPitch * yo + xo };
 
     int dst_offset{ 0 };
     if (bitmap->type == XyBitmap::PLANNA)
@@ -2063,7 +2060,7 @@ void Rasterizer::Draw(XyBitmap* bitmap, const SharedPtrOverlay overlay, const CR
     {
         dst_offset = bitmap->pitch * (y - bitmap->y) + (x - bitmap->x) * 4;
     }
-    unsigned long* dst{ reinterpret_cast<unsigned long*>((reinterpret_cast<BYTE*>(bitmap->plans[0U]) + dst_offset)) };
+    unsigned long* const dst{ reinterpret_cast<unsigned long*>((reinterpret_cast<BYTE*>(bitmap->plans[0U]) + dst_offset)) };
 
     // Every remaining line in the bitmap to be rendered...
     switch (draw_method)
@@ -2077,10 +2074,10 @@ void Rasterizer::Draw(XyBitmap* bitmap, const SharedPtrOverlay overlay, const CR
     }
     break;
     case DM::SINGLE_COLOR | DM::AYUV_PLANAR: {
-        unsigned char* dst_A{ bitmap->plans[0U] + dst_offset };
-        unsigned char* dst_Y{ bitmap->plans[1U] + dst_offset };
-        unsigned char* dst_U{ bitmap->plans[2U] + dst_offset };
-        unsigned char* dst_V{ bitmap->plans[3U] + dst_offset };
+        unsigned char* const dst_A{ bitmap->plans[0U] + dst_offset };
+        unsigned char* const dst_Y{ bitmap->plans[1U] + dst_offset };
+        unsigned char* const dst_U{ bitmap->plans[2U] + dst_offset };
+        unsigned char* const dst_V{ bitmap->plans[3U] + dst_offset };
 
         AlphaBlt8bppSse2(dst_Y, s, ((color) >> 16) & 0xff, h, w, overlayPitch, bitmap->pitch);
         AlphaBlt8bppSse2(dst_U, s, ((color) >> 8) & 0xff, h, w, overlayPitch, bitmap->pitch);
@@ -2106,7 +2103,7 @@ void Rasterizer::Draw(XyBitmap* bitmap, const SharedPtrOverlay overlay, const CR
             {
                 break;
             }
-            int new_x{ SwitchPointBefore(sw[3U], spanEnd) ? static_cast<int>(sw[3U]) : spanEnd };
+            const int new_x{ SwitchPointBefore(sw[3U], spanEnd) ? static_cast<int>(sw[3U]) : spanEnd };
             color = sw[0U];
             sw += 2;
             if (new_x < last_x)
@@ -2132,7 +2129,7 @@ void Rasterizer::Draw(XyBitmap* bitmap, const SharedPtrOverlay overlay, const CR
 
 void Rasterizer::FillSolidRect(SubPicDesc& spd, const int x, const int y, const int nWidth, const int nHeight, const DWORD argb)
 {
-    bool AYUV_PLANAR{ (spd.type == MSP_AYUV_PLANAR) };
+    const bool AYUV_PLANAR{ (spd.type == MSP_AYUV_PLANAR) };
     int draw_method{ 0 };
     if (AYUV_PLANAR)
     {
@@ -2151,11 +2148,11 @@ void Rasterizer::FillSolidRect(SubPicDesc& spd, const int x, const int y, const 
     }
     break;
     case DM::AYUV_PLANAR: {
-        BYTE* dst{ reinterpret_cast<BYTE*>(spd.bits) + spd.pitch * y + x };
-        BYTE* dst_A{ dst };
-        BYTE* dst_Y{ dst_A + spd.pitch * spd.h };
-        BYTE* dst_U{ dst_Y + spd.pitch * spd.h };
-        BYTE* dst_V{ dst_U + spd.pitch * spd.h };
+        BYTE* const dst{ reinterpret_cast<BYTE*>(spd.bits) + spd.pitch * y + x };
+        BYTE* const dst_A{ dst };
+        BYTE* const dst_Y{ dst_A + spd.pitch * spd.h };
+        BYTE* const dst_U{ dst_Y + spd.pitch * spd.h };
+        BYTE* const dst_V{ dst_U + spd.pitch * spd.h };
         AlphaBlt8bppSingleAlphaSse2(dst_Y, argb >> 24, ((argb) >> 16) & 0xff, nHeight, nWidth, spd.pitch);
         AlphaBlt8bppSingleAlphaSse2(dst_U, argb >> 24, ((argb) >> 8) & 0xff, nHeight, nWidth, spd.pitch);
         AlphaBlt8bppSingleAlphaSse2(dst_V, argb >> 24, ((argb)) & 0xff, nHeight, nWidth, spd.pitch);
@@ -2190,7 +2187,7 @@ void DoAdditionDraw(BYTE* dst, const BYTE* src, const DWORD color, const int w, 
 
 void DoAdditionDrawMultiColor(BYTE* dst,
                               const BYTE* src,
-                              const DWORD* switchpts,
+                              const DWORD* const switchpts,
                               const int w,
                               int h,
                               const int src_pitch,
@@ -2210,8 +2207,8 @@ void DoAdditionDrawMultiColor(BYTE* dst,
             {
                 break;
             }
-            DWORD new_x{ (sw[3U] != kSwitchSentinel) && (sw[3U] < static_cast<DWORD>(w)) ? sw[3U] : static_cast<DWORD>(w) };
-            DWORD color{ sw[0U] };
+            const DWORD new_x{ (sw[3U] != kSwitchSentinel) && (sw[3U] < static_cast<DWORD>(w)) ? sw[3U] : static_cast<DWORD>(w) };
+            const DWORD color{ sw[0U] };
             sw += 2;
             if (new_x < last_x)
             {
@@ -2230,13 +2227,13 @@ void DoAdditionDrawMultiColor(BYTE* dst,
 //
 // draw overlay[clipRect] to bitmap[0,0,w,h] using addition instead of alphablend, i.e. bitmap += overlay
 //
-void Rasterizer::AdditionDraw(XyBitmap* bitmap,
+void Rasterizer::AdditionDraw(XyBitmap* const bitmap,
                               const SharedPtrOverlay overlay,
                               CRect& clipRect,
-                              byte* s_base,
+                              byte* const s_base,
                               const int xsub,
                               const int ysub,
-                              const DWORD* switchpts,
+                              const DWORD* const switchpts,
                               const bool fBody,
                               const bool fBorder)
 {
@@ -2251,10 +2248,10 @@ void Rasterizer::AdditionDraw(XyBitmap* bitmap,
     }
     // clip
     // Limit drawn area to rectangular clip area
-    CRect r{ clipRect };
+    const CRect r{ clipRect };
     // Remember that all subtitle coordinates are specified in 1/8 pixels
     // (x+4)>>3 rounds to nearest whole pixel.
-    int overlayPitch{ overlay->mOverlayPitch };
+    const int overlayPitch{ overlay->mOverlayPitch };
     int x{ (overlay->mOffsetX + xsub + 4) >> 3 };
     int y{ (overlay->mOffsetY + ysub + 4) >> 3 };
     int w{ overlay->mOverlayWidth };
@@ -2293,13 +2290,13 @@ void Rasterizer::AdditionDraw(XyBitmap* bitmap,
         ASSERT(0);
     }
 
-    bool fSingleColor{ (switchpts[1U] == 0xffffffff) };
-    bool PLANAR{ (bitmap->type == XyBitmap::PLANNA) };
+    const bool fSingleColor{ (switchpts[1U] == 0xffffffff) };
+    const bool PLANAR{ (bitmap->type == XyBitmap::PLANNA) };
 
     // draw
     // Grab the first colour
-    DWORD color{ switchpts[0U] };
-    const byte* s{ s_base + overlay->mOverlayPitch * yo + xo };
+    const DWORD color{ switchpts[0U] };
+    const byte* const s{ s_base + overlay->mOverlayPitch * yo + xo };
 
     int dst_offset{ 0 };
     if (bitmap->type == XyBitmap::PLANNA)
@@ -2310,7 +2307,7 @@ void Rasterizer::AdditionDraw(XyBitmap* bitmap,
     {
         dst_offset = bitmap->pitch * (y - bitmap->y) + (x - bitmap->x) * 4;
     }
-    BYTE* dst{ reinterpret_cast<BYTE*>(bitmap->plans[0U]) + dst_offset };
+    BYTE* const dst{ reinterpret_cast<BYTE*>(bitmap->plans[0U]) + dst_offset };
 
     if (PLANAR)
     {
@@ -2325,7 +2322,7 @@ void Rasterizer::AdditionDraw(XyBitmap* bitmap,
     else
     {
         const int MAX_COLOR_NUM{ 4 };
-        DWORD new_switchpts[MAX_COLOR_NUM * 2];
+        std::array<DWORD, MAX_COLOR_NUM * 2U> new_switchpts{};
         new_switchpts[0U] = switchpts[0U];
         new_switchpts[1U] = 0;
         int i{ 1 };
@@ -2351,7 +2348,7 @@ void Rasterizer::AdditionDraw(XyBitmap* bitmap,
         {
             XY_LOG_WARN("Unexpected!");
         }
-        DoAdditionDrawMultiColor(dst, s, new_switchpts, w, h, overlayPitch, bitmap->pitch);
+        DoAdditionDrawMultiColor(dst, s, new_switchpts.data(), w, h, overlayPitch, bitmap->pitch);
     }
     return;
 }
@@ -2360,21 +2357,21 @@ void Rasterizer::AdditionDraw(XyBitmap* bitmap,
 
 // Overlay
 
-void FillAlphaMashBody_c(BYTE* dst, const BYTE* src, int color_alpha, int w, int h, int pitch);
-void FillAlphaMashBody_sse2(BYTE* dst, const BYTE* src, int color_alpha, int w, int h, int pitch);
+void FillAlphaMashBody_c(BYTE* dst, const BYTE* src, const int color_alpha, const int w, int h, const int pitch);
+void FillAlphaMashBody_sse2(BYTE* dst, const BYTE* src, const int color_alpha, const int w, int h, const int pitch);
 
-void FillAlphaMashBorder_c(BYTE* dst, const BYTE* border, const BYTE* body, int color_alpha, int w, int h, int pitch);
-void FillAlphaMashBorder_sse2(BYTE* dst, const BYTE* border, const BYTE* body, int color_alpha, int w, int h, int pitch);
+void FillAlphaMashBorder_c(BYTE* dst, const BYTE* border, const BYTE* body, const int color_alpha, const int w, int h, const int pitch);
+void FillAlphaMashBorder_sse2(BYTE* dst, const BYTE* border, const BYTE* body, const int color_alpha, const int w, int h, const int pitch);
 
-void FillAlphaMashBodyMasked_c(BYTE* dst, const BYTE* src, int color_alpha, int w, int h, int pitch,
-                               const BYTE* am, int am_pitch);
-void FillAlphaMashBodyMasked_sse2(BYTE* dst, const BYTE* src, int color_alpha, int w, int h, int pitch,
-                                  const BYTE* am, int am_pitch);
+void FillAlphaMashBodyMasked_c(BYTE* dst, const BYTE* src, const int color_alpha, const int w, int h, const int pitch,
+                               const BYTE* am, const int am_pitch);
+void FillAlphaMashBodyMasked_sse2(BYTE* dst, const BYTE* src, const int color_alpha, const int w, int h, const int pitch,
+                                  const BYTE* am, const int am_pitch);
 
-void FillAlphaMashBorderMasked_c(BYTE* dst, const BYTE* border, const BYTE* body, int color_alpha, int w, int h, int pitch,
-                                 const BYTE* am, int am_pitch);
-void FillAlphaMashBorderMasked_sse2(BYTE* dst, const BYTE* border, const BYTE* body, int color_alpha, int w, int h, int pitch,
-                                    const BYTE* am, int am_pitch);
+void FillAlphaMashBorderMasked_c(BYTE* dst, const BYTE* border, const BYTE* body, const int color_alpha, const int w, int h, const int pitch,
+                                 const BYTE* am, const int am_pitch);
+void FillAlphaMashBorderMasked_sse2(BYTE* dst, const BYTE* border, const BYTE* body, const int color_alpha, const int w, int h, const int pitch,
+                                    const BYTE* am, const int am_pitch);
 
 void FillAlphaMashBody_c(BYTE* dst, const BYTE* src, const int color_alpha, const int w, int h, const int pitch)
 
@@ -2817,13 +2814,13 @@ void FillAlphaMashBorderMasked_sse2(BYTE* dst,
 #endif
 }
 
-void Overlay::FillAlphaMash(byte* outputAlphaMask, const bool fBody, const bool fBorder, const int x, const int y, const int w, const int h, const byte* pAlphaMask, const int pitch, const DWORD color_alpha)
+void Overlay::FillAlphaMash(byte* const outputAlphaMask, const bool fBody, const bool fBorder, const int x, const int y, const int w, const int h, const byte* const pAlphaMask, const int pitch, const DWORD color_alpha)
 {
     const BYTE* body{ mBody.get() };
     const BYTE* border{ mBorder.get() };
     body = body != nullptr ? body + y * mOverlayPitch + x : nullptr;
     border = border != nullptr ? border + y * mOverlayPitch + x : nullptr;
-    byte* dst{ outputAlphaMask + y * mOverlayPitch + x };
+    byte* const dst{ outputAlphaMask + y * mOverlayPitch + x };
 
     if (!fBorder && fBody && (pAlphaMask == nullptr))
     {
@@ -2859,7 +2856,7 @@ void Overlay::FillAlphaMash(byte* outputAlphaMask, const bool fBody, const bool 
 
 [[nodiscard]] Overlay* Overlay::GetSubpixelVariance(unsigned int xshift, unsigned int yshift)
 {
-    Overlay* overlay{ DEBUG_NEW Overlay() };
+    Overlay* const overlay{ DEBUG_NEW Overlay() };
     if (!overlay)
     {
         return nullptr;
@@ -2884,7 +2881,7 @@ void Overlay::FillAlphaMash(byte* outputAlphaMask, const bool fBody, const bool 
         return nullptr;
     }
 
-    BYTE* body{ reinterpret_cast<BYTE*>(xy_malloc(overlay->mOverlayPitch * overlay->mOverlayHeight)) };
+    BYTE* const body{ reinterpret_cast<BYTE*>(xy_malloc(overlay->mOverlayPitch * overlay->mOverlayHeight)) };
     if (body == nullptr)
     {
         return nullptr;
@@ -3091,8 +3088,8 @@ void PathData::_TrashPath()
         {
             mpPathPoints = pNewPoints;
         }
-        BYTE* pTypes{ DEBUG_NEW BYTE[nPoints] };
-        POINT* pPoints{ DEBUG_NEW POINT[nPoints] };
+        BYTE* const pTypes{ DEBUG_NEW BYTE[nPoints] };
+        POINT* const pPoints{ DEBUG_NEW POINT[nPoints] };
         if (pNewTypes && pNewPoints && (nPoints == GetPath(hdc, pPoints, pTypes, nPoints)))
         {
             for (int i{ 0 }; i < nPoints; ++i)
@@ -3125,8 +3122,8 @@ void PathData::AlignLeftTop(CPoint* left_top, CSize* size)
     int maxy{ INT_MIN };
     for (int i{ 0 }; i < mPathPoints; ++i)
     {
-        int ix{ mpPathPoints[i].x };
-        int iy{ mpPathPoints[i].y };
+        const int ix{ mpPathPoints[i].x };
+        const int iy{ mpPathPoints[i].y };
         if (ix < minx)
         {
             minx = ix;
@@ -3186,18 +3183,18 @@ void ScanLineData::_ReallocEdgeBuffer(const unsigned edges)
 
 void ScanLineData::_EvaluateBezier(const PathData& path_data, const int ptbase, const bool fBSpline)
 {
-    const POINT* pt0{ path_data.mpPathPoints + ptbase };
-    const POINT* pt1{ path_data.mpPathPoints + ptbase + 1 };
-    const POINT* pt2{ path_data.mpPathPoints + ptbase + 2 };
-    const POINT* pt3{ path_data.mpPathPoints + ptbase + 3 };
-    double x0{ static_cast<double>(pt0->x) };
-    double x1{ static_cast<double>(pt1->x) };
-    double x2{ static_cast<double>(pt2->x) };
-    double x3{ static_cast<double>(pt3->x) };
-    double y0{ static_cast<double>(pt0->y) };
-    double y1{ static_cast<double>(pt1->y) };
-    double y2{ static_cast<double>(pt2->y) };
-    double y3{ static_cast<double>(pt3->y) };
+    const POINT* const pt0{ path_data.mpPathPoints + ptbase };
+    const POINT* const pt1{ path_data.mpPathPoints + ptbase + 1 };
+    const POINT* const pt2{ path_data.mpPathPoints + ptbase + 2 };
+    const POINT* const pt3{ path_data.mpPathPoints + ptbase + 3 };
+    const double x0{ static_cast<double>(pt0->x) };
+    const double x1{ static_cast<double>(pt1->x) };
+    const double x2{ static_cast<double>(pt2->x) };
+    const double x3{ static_cast<double>(pt3->x) };
+    const double y0{ static_cast<double>(pt0->y) };
+    const double y1{ static_cast<double>(pt1->y) };
+    const double y2{ static_cast<double>(pt2->y) };
+    const double y3{ static_cast<double>(pt3->y) };
     double cx3, cx2, cx1, cx0, cy3, cy2, cy1, cy0;
     if (fBSpline)
     {
@@ -3205,7 +3202,7 @@ void ScanLineData::_EvaluateBezier(const PathData& path_data, const int ptbase, 
         // - * [+3 -6 +3  0]
         // 6   [-3  0 +3  0]
         //	   [+1 +4 +1  0]
-        double _1div6{ 1.0 / 6.0 };
+        const double _1div6{ 1.0 / 6.0 };
         cx3 = _1div6 * (-x0 + 3 * x1 - 3 * x2 + x3);
         cx2 = _1div6 * (3 * x0 - 6 * x1 + 3 * x2);
         cx1 = _1div6 * (-3 * x0 + 3 * x2);
@@ -3245,9 +3242,9 @@ void ScanLineData::_EvaluateBezier(const PathData& path_data, const int ptbase, 
     // that component of the curve is linear and does not incur any error.
     // If a=0 for both X and Y, the curve is a line segment and we can
     // use a step size of 1.
-    double maxaccel1{ std::fabs(2 * cy2) + std::fabs(6 * cy3) };
-    double maxaccel2{ std::fabs(2 * cx2) + std::fabs(6 * cx3) };
-    double maxaccel{ maxaccel1 > maxaccel2 ? maxaccel1 : maxaccel2 };
+    const double maxaccel1{ std::fabs(2 * cy2) + std::fabs(6 * cy3) };
+    const double maxaccel2{ std::fabs(2 * cx2) + std::fabs(6 * cx3) };
+    const double maxaccel{ maxaccel1 > maxaccel2 ? maxaccel1 : maxaccel2 };
     double h{ 1.0 };
     if (maxaccel > 8.0)
     {
@@ -3262,19 +3259,19 @@ void ScanLineData::_EvaluateBezier(const PathData& path_data, const int ptbase, 
     }
     for (double t{ 0 }; t < 1.0; t += h)
     {
-        double x{ cx0 + t * (cx1 + t * (cx2 + t * cx3)) };
-        double y{ cy0 + t * (cy1 + t * (cy2 + t * cy3)) };
+        const double x{ cx0 + t * (cx1 + t * (cx2 + t * cx3)) };
+        const double y{ cy0 + t * (cy1 + t * (cy2 + t * cy3)) };
         _EvaluateLine(lastp.x, lastp.y, static_cast<int>(x), static_cast<int>(y));
     }
-    double x{ cx0 + cx1 + cx2 + cx3 };
-    double y{ cy0 + cy1 + cy2 + cy3 };
+    const double x{ cx0 + cx1 + cx2 + cx3 };
+    const double y{ cy0 + cy1 + cy2 + cy3 };
     _EvaluateLine(lastp.x, lastp.y, static_cast<int>(x), static_cast<int>(y));
 }
 
 void ScanLineData::_EvaluateLine(const PathData& path_data, const int pt1idx, const int pt2idx)
 {
-    const POINT* pt1{ path_data.mpPathPoints + pt1idx };
-    const POINT* pt2{ path_data.mpPathPoints + pt2idx };
+    const POINT* const pt1{ path_data.mpPathPoints + pt1idx };
+    const POINT* const pt2{ path_data.mpPathPoints + pt2idx };
     _EvaluateLine(pt1->x, pt1->y, pt2->x, pt2->y);
 }
 
@@ -3310,15 +3307,15 @@ void ScanLineData::_EvaluateLine(const int x0, const int y0, const int x1, int y
 
     // prestep
 
-    int dy{ y1 - y0 };
-    int y{ ((y0 + 3) & ~7) + 4 };
+    const int dy{ y1 - y0 };
+    const int y{ ((y0 + 3) & ~7) + 4 };
     int iy{ y >> 3 };
 
     y1 = (y1 - 5) >> 3;
 
     if (iy <= y1)
     {
-        __int64 invslope{ (__int64(x1 - x0) << 16) / dy };
+        const __int64 invslope{ (static_cast<__int64>(x1 - x0) << 16) / dy };
 
         if (mEdgeNext + y1 + 1 - iy > mEdgeHeapSize)
         {
@@ -3334,7 +3331,7 @@ void ScanLineData::_EvaluateLine(const int x0, const int y0, const int x1, int y
 
         while (iy <= y1)
         {
-            int ix{ static_cast<int>(((xacc + 32768) >> 16)) };
+            const int ix{ static_cast<int>(((xacc + 32768) >> 16)) };
 
             mpEdgeBuffer[mEdgeNext].next = mpScanBuffer[iy];
             mpEdgeBuffer[mEdgeNext].posandflag = (ix << 1) | flag;
@@ -3377,7 +3374,7 @@ void ScanLineData::_EvaluateLine(const int x0, const int y0, const int x1, int y
     lastp.x = lastp.y = 0;
     for (i = 0; i < path_data.mPathPoints; ++i)
     {
-        BYTE t{ static_cast<BYTE>(path_data.mpPathTypes[i] & ~PT_CLOSEFIGURE) };
+        const BYTE t{ static_cast<BYTE>(path_data.mpPathTypes[i] & ~PT_CLOSEFIGURE) };
         switch (t)
         {
         case PT_MOVETO:
@@ -3446,11 +3443,11 @@ void ScanLineData::_EvaluateLine(const int x0, const int y0, const int x1, int y
         // Process edges and add spans.  Since we only check for a non-zero
         // winding number, it doesn't matter which way the outlines go!
         std::vector<int>::iterator itX1{ heap.begin() };
-        std::vector<int>::iterator itX2{ heap.end() }; // begin() + heap.size();
+        const std::vector<int>::iterator itX2{ heap.end() }; // begin() + heap.size();
         int x1{ 0 }, x2{ 0 };
         for (; itX1 != itX2; ++itX1)
         {
-            int x{ *itX1 };
+            const int x{ *itX1 };
             if (!count)
             {
                 x1 = (x >> 1);
@@ -3502,7 +3499,7 @@ void ScanLineData::DeleteOutlines()
     const tSpanBuffer& out_line{ m_scan_line_data->mOutline };
     if (ry > 0)
     {
-        WidenRegionCreater* widen_region_creater{ WidenRegionCreater::GetDefaultWidenRegionCreater() };
+        WidenRegionCreater* const widen_region_creater{ WidenRegionCreater::GetDefaultWidenRegionCreater() };
         widen_region_creater->xy_overlap_region(&mWideOutline, out_line, rx, ry);
     }
     else if ((ry == 0) && (rx > 0))

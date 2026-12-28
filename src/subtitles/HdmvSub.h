@@ -22,12 +22,15 @@
 
 #include "BaseSub.h"
 
+#include <cstring>
+#include <array>
+
 class CGolombBuffer;
 
 class CHdmvSub : public CBaseSub
 {
 public:
-    static const REFERENCE_TIME INVALID_TIME = _I64_MIN;
+    static const REFERENCE_TIME INVALID_TIME{ _I64_MIN };
 
     enum HDMV_SEGMENT_TYPE
     {
@@ -69,9 +72,9 @@ public:
         BYTE version_number;
         int size;
 
-        HDMV_PALETTE palette[256];
+        std::array<HDMV_PALETTE, 256U> palette{};
 
-        HDMV_CLUT() : id(0), version_number(0), size(0) { memset(palette, 0, sizeof(palette)); }
+        explicit HDMV_CLUT() : id(0), version_number(0), size(0) { std::memset(palette.data(), 0, sizeof(palette)); }
     };
 
     struct HDMV_PRESENTATION_SEGMENT
@@ -98,42 +101,42 @@ public:
         }
     };
 
-    CHdmvSub();
+    explicit CHdmvSub();
     ~CHdmvSub();
 
     HRESULT ParseSample(IMediaSample* pSample);
-    HRESULT ParseSample(BYTE* pData, int lSampleLen, REFERENCE_TIME rtStart, REFERENCE_TIME rtStop);
+    HRESULT ParseSample(BYTE* pData, const int lSampleLen, const REFERENCE_TIME rtStart, const REFERENCE_TIME rtStop);
 
-    POSITION GetStartPosition(REFERENCE_TIME rt, double fps = 0);
-    POSITION GetStartPosition(REFERENCE_TIME rt, double fps, bool CleanOld);
-    POSITION GetNext(POSITION pos)
+    [[nodiscard]] POSITION GetStartPosition(REFERENCE_TIME rt, const double fps = 0);
+    [[nodiscard]] POSITION GetStartPosition(const REFERENCE_TIME rt, const double fps, const bool CleanOld);
+    [[nodiscard]] POSITION GetNext(POSITION pos)
     {
         m_pPresentationSegments.GetNext(pos);
         return pos;
     }
 
 
-    virtual REFERENCE_TIME GetStart(POSITION nPos)
+    [[nodiscard]] virtual REFERENCE_TIME GetStart(POSITION nPos)
     {
-        HDMV_PRESENTATION_SEGMENT* pPresentationSegment = m_pPresentationSegments.GetAt(nPos);
+        HDMV_PRESENTATION_SEGMENT* const pPresentationSegment{ m_pPresentationSegments.GetAt(nPos) };
         return pPresentationSegment != nullptr ? pPresentationSegment->rtStart : INVALID_TIME;
     }
-    virtual REFERENCE_TIME GetStop(POSITION nPos)
+    [[nodiscard]] virtual REFERENCE_TIME GetStop(POSITION nPos)
     {
-        HDMV_PRESENTATION_SEGMENT* pPresentationSegment = m_pPresentationSegments.GetAt(nPos);
+        HDMV_PRESENTATION_SEGMENT* const pPresentationSegment{ m_pPresentationSegments.GetAt(nPos) };
         return pPresentationSegment != nullptr ? pPresentationSegment->rtStop : INVALID_TIME;
     }
 
-    void Render(SubPicDesc& spd, REFERENCE_TIME rt, RECT& bbox);
-    HRESULT GetTextureSize(POSITION pos, SIZE& MaxTextureSize, SIZE& VideoSize, POINT& VideoTopLeft);
+    void Render(SubPicDesc& spd, const REFERENCE_TIME rt, RECT& bbox);
+    [[nodiscard]] HRESULT GetTextureSize(POSITION pos, SIZE& MaxTextureSize, SIZE& VideoSize, POINT& VideoTopLeft);
     void Reset();
     virtual HRESULT SetYuvType(ColorType colorType, YuvRangeType yuvRangeType);
 
 private:
     HDMV_SEGMENT_TYPE m_nCurSegment;
-    BYTE m_header[3];
-    int m_headerSize = 0;
-    REFERENCE_TIME m_segmentStart = INVALID_TIME;
+    std::array<BYTE, 3U> m_header{};
+    int m_headerSize{ 0 };
+    REFERENCE_TIME m_segmentStart{ INVALID_TIME };
     BYTE* m_pSegBuffer;
     int m_nTotalSegBuffer;
     int m_nSegBufferPos;
@@ -142,24 +145,24 @@ private:
     HDMV_PRESENTATION_SEGMENT* m_pCurrentPresentationSegment;
     CAtlList<HDMV_PRESENTATION_SEGMENT*> m_pPresentationSegments;
 
-    HDMV_CLUT m_CLUTs[256];
-    CompositionObject m_compositionObjects[64];
-    size_t m_objectCount = 0;
+    std::array<HDMV_CLUT, 256U> m_CLUTs;
+    std::array<CompositionObject, 64U> m_compositionObjects;
+    std::size_t m_objectCount{ 0U };
 
 
-    void ParsePresentationSegment(REFERENCE_TIME rt, CGolombBuffer* pGBuffer);
-    void EnqueuePresentationSegment(REFERENCE_TIME rt);
+    void ParsePresentationSegment(const REFERENCE_TIME rt, CGolombBuffer* const pGBuffer);
+    void EnqueuePresentationSegment(const REFERENCE_TIME rt);
 
-    void ParsePalette(CGolombBuffer* pGBuffer, unsigned short nSize);
-    void ParseObject(CGolombBuffer* pGBuffer, unsigned short nUnitSize);
+    void ParsePalette(CGolombBuffer* pGBuffer, const unsigned short nSize);
+    void ParseObject(CGolombBuffer* pGBuffer, const unsigned short nUnitSize);
 
-    void ParseVideoDescriptor(CGolombBuffer* pGBuffer, VIDEO_DESCRIPTOR* pVideoDescriptor);
-    void ParseCompositionDescriptor(CGolombBuffer* pGBuffer, COMPOSITION_DESCRIPTOR* pCompositionDescriptor);
-    bool ParseCompositionObject(CGolombBuffer* pGBuffer, CompositionObject* pCompositionObject);
+    void ParseVideoDescriptor(CGolombBuffer* const pGBuffer, VIDEO_DESCRIPTOR* const pVideoDescriptor);
+    void ParseCompositionDescriptor(CGolombBuffer* const pGBuffer, COMPOSITION_DESCRIPTOR* const pCompositionDescriptor);
+    bool ParseCompositionObject(CGolombBuffer* const pGBuffer, CompositionObject* const pCompositionObject);
 
-    void AllocSegment(int nSize);
+    void AllocSegment(const int nSize);
 
-    HDMV_PRESENTATION_SEGMENT* FindPresentationSegment(REFERENCE_TIME rt);
-    CompositionObject* FindObject(WORD id);
+    [[nodiscard]] HDMV_PRESENTATION_SEGMENT* FindPresentationSegment(const REFERENCE_TIME rt);
+    [[nodiscard]] CompositionObject* FindObject(const WORD id);
     void ClearEpoch();
 };

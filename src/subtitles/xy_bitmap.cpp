@@ -10,11 +10,11 @@
 #define TRACE_SUB_RENDER_FRAME(msg)
 #endif
 
-static inline void FlipAlphaValueSSE(BYTE* data, int w)
+static inline void FlipAlphaValueSSE(BYTE* const data, const int w)
 {
-    int w00{ w & ~3 };
+    const int w00{ w & ~3 };
     __m128i mask{ _mm_set1_epi32(0xff000000) };
-    DWORD* data_w{ reinterpret_cast<DWORD*>(data) };
+    DWORD* const data_w{ reinterpret_cast<DWORD*>(data) };
     for (int i{ 0 }; i < w00; i += 4)
     {
         __m128i argb{ _mm_loadu_si128(reinterpret_cast<const __m128i*>(data_w + i)) };
@@ -35,7 +35,7 @@ XyBitmap::~XyBitmap()
 
 [[nodiscard]] XyBitmap* XyBitmap::CreateBitmap(const CRect& target_rect, const MemLayout layout)
 {
-    XyBitmap* result{ DEBUG_NEW XyBitmap() };
+    XyBitmap* const result{ DEBUG_NEW XyBitmap() };
     if (result == nullptr)
     {
         ASSERT(0);
@@ -46,7 +46,7 @@ XyBitmap::~XyBitmap()
     result->y = target_rect.top;
     result->w = target_rect.Width();
     result->h = target_rect.Height();
-    int w16{ (result->w + 15) & ~15 };
+    const int w16{ (result->w + 15) & ~15 };
 
     switch (result->type)
     {
@@ -72,7 +72,7 @@ XyBitmap::~XyBitmap()
     return result;
 }
 
-void XyBitmap::ClearBitmap(XyBitmap* bitmap)
+void XyBitmap::ClearBitmap(XyBitmap* const bitmap)
 {
     if (!bitmap)
     {
@@ -96,7 +96,7 @@ void XyBitmap::ClearBitmap(XyBitmap* bitmap)
 void XyBitmap::AlphaBltPack(SubPicDesc& spd, POINT pos, SIZE size, const LPCVOID pixels, const int pitch)
 {
     ASSERT(spd.type != MSP_AYUV_PLANAR);
-    CRect r{ 0, 0, spd.w, spd.h };
+    const CRect r{ 0, 0, spd.w, spd.h };
 
     int x{ pos.x };
     int y{ pos.y };
@@ -132,11 +132,11 @@ void XyBitmap::AlphaBltPack(SubPicDesc& spd, POINT pos, SIZE size, const LPCVOID
     for (int i{ 0 }; i < h; ++i, src += pitch, dst += spd.pitch)
     {
         const BYTE* s2{ src };
-        const BYTE* s2end{ s2 + w * 4U };
+        const BYTE* const s2end{ s2 + w * 4U };
         DWORD* d2{ reinterpret_cast<DWORD*>(dst) };
         for (; s2 < s2end; s2 += 4, ++d2)
         {
-            int tmp{ s2[3U] + 1 };
+            const int tmp{ s2[3U] + 1 };
             *d2 = (((((*d2 & 0x00ff00ff) * tmp) >> 8) + (*(reinterpret_cast<const DWORD*>(s2)) & 0x00ff00ff)) & 0x00ff00ff) | (((((*d2 & 0x0000ff00) * tmp) >> 8) + (*(reinterpret_cast<const DWORD*>(s2)) & 0x0000ff00)) & 0x0000ff00);
         }
     }
@@ -146,7 +146,7 @@ void XyBitmap::AlphaBltPlannar(SubPicDesc& spd, POINT pos, SIZE size, const XyPl
 {
     ASSERT(spd.type == MSP_AYUV_PLANAR);
 
-    CRect r{ 0, 0, spd.w, spd.h };
+    const CRect r{ 0, 0, spd.w, spd.h };
 
     int x{ pos.x };
     int y{ pos.y };
@@ -175,7 +175,7 @@ void XyBitmap::AlphaBltPlannar(SubPicDesc& spd, POINT pos, SIZE size, const XyPl
         h = r.bottom - y;
     }
 
-    BYTE* dst{ reinterpret_cast<BYTE*>(spd.bits) + spd.pitch * y + ((x * spd.bpp) >> 3) };
+    BYTE* const dst{ reinterpret_cast<BYTE*>(spd.bits) + spd.pitch * y + ((x * spd.bpp) >> 3) };
 
     const BYTE* src_A{ reinterpret_cast<const BYTE*>(pixels.plans[0U]) + y_src * pitch + x_src };
     const BYTE* src_Y{ reinterpret_cast<const BYTE*>(pixels.plans[1U]) + y_src * pitch + x_src };
@@ -187,7 +187,7 @@ void XyBitmap::AlphaBltPlannar(SubPicDesc& spd, POINT pos, SIZE size, const XyPl
     BYTE* dst_U{ dst_Y + spd.pitch * spd.h };
     BYTE* dst_V{ dst_U + spd.pitch * spd.h };
 
-    const BYTE* src_A1{ src_A };
+    const BYTE* const src_A1{ src_A };
     for (int i{ 0 }; i < h; ++i, src_A += pitch, dst_A += spd.pitch)
     {
         for (int j{ 0 }; j < w; ++j)
@@ -232,7 +232,7 @@ void XyBitmap::FlipAlphaValue(const LPVOID pixels, const int w, const int h, con
     }
 
     BYTE* top{ static_cast<BYTE*>(pixels) };
-    BYTE* bottom{ top + pitch * h };
+    BYTE* const bottom{ top + pitch * h };
 
     for (; top < bottom; top += pitch)
     {
@@ -245,7 +245,7 @@ void XyBitmap::FlipAlphaValue(const LPVOID pixels, const int w, const int h, con
 void XyBitmap::BltPack(SubPicDesc& spd, POINT pos, SIZE size, const LPCVOID pixels, const int pitch)
 {
     ASSERT(spd.type != MSP_AYUV_PLANAR);
-    CRect r{ 0, 0, spd.w, spd.h };
+    const CRect r{ 0, 0, spd.w, spd.h };
 
     int x{ pos.x };
     int y{ pos.y };
@@ -393,7 +393,7 @@ XySubRenderFrame::~XySubRenderFrame()
     if (extra_info && (m_xy_color_space == XY_CS_AYUV_PLANAR))
     {
         const XyBitmap& bitmap{ *(m_bitmaps.GetAt(index)) };
-        XyPlannerFormatExtra* output{ reinterpret_cast<XyPlannerFormatExtra*>(extra_info) };
+        XyPlannerFormatExtra* const output{ reinterpret_cast<XyPlannerFormatExtra*>(extra_info) };
 
         output->plans[0U] = bitmap.plans[0U];
         output->plans[1U] = bitmap.plans[1U];
@@ -513,7 +513,7 @@ void XySubRenderFrame::MoveTo(const int x, const int y)
 
 [[nodiscard]] XySubRenderFrame* XySubRenderFrameCreater::NewXySubRenderFrame(const UINT bitmap_count)
 {
-    XySubRenderFrame* result{ DEBUG_NEW XySubRenderFrame() };
+    XySubRenderFrame* const result{ DEBUG_NEW XySubRenderFrame() };
     ASSERT(result);
     result->m_output_rect = m_output_rect;
     result->m_clip_rect = m_clip_rect;

@@ -17,7 +17,7 @@ private:
     int _end;
 
 public:
-    explicit CAutoTiming(const TCHAR* szBlkName, const int level = 15)
+    explicit CAutoTiming(const TCHAR* const szBlkName, const int level = 15)
         : _szBlkName(szBlkName), _level(level)
     {
         _start = GetTickCount();

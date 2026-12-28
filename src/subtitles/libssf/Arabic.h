@@ -33,8 +33,8 @@ namespace ssf
             medi,
             fina
         };
-        static bool IsArabic(WCHAR c);
-        static bool Replace(WCHAR& c, pres_form_t pf);
-        static bool Replace(WCHAR& c, WCHAR prev, WCHAR next);
+        [[nodiscard]] static bool IsArabic(const WCHAR c);
+        static bool Replace(WCHAR& c, const pres_form_t pf);
+        static bool Replace(WCHAR& c, const WCHAR prev, const WCHAR next);
     };
 }

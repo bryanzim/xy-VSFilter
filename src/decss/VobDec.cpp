@@ -1,7 +1,10 @@
 #include "stdafx.h"
 #include "VobDec.h"
 
-static BYTE reverse[0x100U], table[0x100U] = {
+#include <array>
+
+static std::array<BYTE, 0x100U> reverse{};
+static const std::array<BYTE, 0x100U> table{
     0x33,
     0x73,
     0x3B,
@@ -283,7 +286,7 @@ CVobDec::~CVobDec()
 
 void CVobDec::ClockLfsr0Forward(int& lfsr0)
 {
-    int temp{ (lfsr0 << 3) | (lfsr0 >> 14) };
+    const int temp{ (lfsr0 << 3) | (lfsr0 >> 14) };
     lfsr0 = (lfsr0 >> 8) | ((((((temp << 3) ^ temp) << 3) ^ temp ^ lfsr0) & 0xFF) << 9);
 }
 
@@ -309,7 +312,7 @@ void CVobDec::Salt(const BYTE salt[5U], int& lfsr0, int& lfsr1)
     lfsr1 ^= ((reverse[salt[2U]] & 0xE0) << 17) | ((reverse[salt[2U]] & 0x1F) << 16) | (reverse[salt[3U]] << 8) | reverse[salt[4U]];
 }
 
-int CVobDec::FindLfsr(const BYTE* crypt, int offset, const BYTE* plain)
+int CVobDec::FindLfsr(const BYTE* const crypt, const int offset, const BYTE* const plain)
 {
     int loop0, loop1, lfsr0, lfsr1, carry, count;
 
@@ -349,7 +352,7 @@ int CVobDec::FindLfsr(const BYTE* crypt, int offset, const BYTE* plain)
                 {
                     ClockBackward(lfsr0, lfsr1);
                 }
-                if (lfsr0 & 0x100 && lfsr1 & 0x200000)
+                if ((lfsr0 & 0x100) && (lfsr1 & 0x200000))
                 {
                     m_lfsr0 = lfsr0;
                     m_lfsr1 = lfsr1;
@@ -364,7 +367,7 @@ int CVobDec::FindLfsr(const BYTE* crypt, int offset, const BYTE* plain)
 
 bool CVobDec::FindKey(BYTE* buff)
 {
-    BYTE plain[7U] = { 0x00, 0x00, 0x01, 0xBE, 0x00, 0x00, 0xFF };
+    std::array<BYTE, 7U> plain{ 0x00, 0x00, 0x01, 0xBE, 0x00, 0x00, 0xFF };
     int offset, left, flag{ 0 }, block{ 0 }, count, maxblock{ 20000 };
 
     m_fFoundKey = false;
@@ -382,7 +385,7 @@ bool CVobDec::FindKey(BYTE* buff)
                 left = 0x800 - offset - 6;
                 plain[4U] = static_cast<char>(left >> 8);
                 plain[5U] = static_cast<char>(left);
-                if ((count = FindLfsr(buff + 0x80, offset - 0x80, plain)) == 1)
+                if ((count = FindLfsr(buff + 0x80, offset - 0x80, plain.data())) == 1)
                 {
                     Salt(buff + 0x54, m_lfsr0, m_lfsr1);
                     m_fFoundKey = true;
@@ -415,7 +418,7 @@ void CVobDec::Decrypt(BYTE* buff)
             ClockLfsr0Forward(lfsr0);
             ClockLfsr1Forward(lfsr1);
             carry += ((lfsr0 >> 9) ^ 0xFF) + (lfsr1 >> 17);
-            *buff = BYTE(table[*buff] ^ carry);
+            *buff = static_cast<BYTE>(table[*buff] ^ carry);
             carry >>= 8;
         }
     }

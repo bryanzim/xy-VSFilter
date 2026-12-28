@@ -44,7 +44,7 @@ public:
 class CSubtitleInputPinHelperImpl : public CSubtitleInputPinHelper
 {
 public:
-    explicit CSubtitleInputPinHelperImpl(CComPtr<ISubStream> pSubStream) : m_pSubStream(pSubStream) {}
+    explicit CSubtitleInputPinHelperImpl(const CComPtr<ISubStream> pSubStream) : m_pSubStream(pSubStream) {}
 
     [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP NewSegment(REFERENCE_TIME tStart, REFERENCE_TIME tStop, double dRate);
     [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP_(ISubStream*) GetSubStream() { return m_pSubStream; }
@@ -68,13 +68,13 @@ protected:
 protected:
     virtual void AddSubStream(ISubStream* pSubStream) = 0;
     virtual void RemoveSubStream(ISubStream* pSubStream) = 0;
-    virtual void InvalidateSubtitle(REFERENCE_TIME rtStart, ISubStream* pSubStream) = 0;
+    virtual void InvalidateSubtitle(const REFERENCE_TIME rtStart, ISubStream* pSubStream) = 0;
 
     STDMETHOD_(CSubtitleInputPinHelper*, CreateHelper)(const CMediaType& mt, IPin* pReceivePin);
-    [[nodiscard]] bool IsHdmvSub(const CMediaType* pmt);
+    [[nodiscard]] bool IsHdmvSub(const CMediaType* const pmt);
 
 public:
-    CSubtitleInputPin(CBaseFilter* pFilter, CCritSec* pLock, CCritSec* pSubLock, HRESULT* phr);
+    CSubtitleInputPin(CBaseFilter* const pFilter, CCritSec* const pLock, CCritSec* const pSubLock, HRESULT* const phr);
 
     [[nodiscard]] HRESULT CheckMediaType(const CMediaType* pmt);
     [[nodiscard]] HRESULT CompleteConnect(IPin* pReceivePin);

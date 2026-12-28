@@ -48,14 +48,14 @@ namespace ssf
                 std::uint64_t first, second;
             };
             explicit Span() {}
-            Span(int _x1, int _y1, int _x2, int _y2)
+            Span(const int _x1, const int _y1, const int _x2, const int _y2)
             {
                 x1 = _x1;
                 y1 = _y1;
                 x2 = _x2;
                 y2 = _y2;
             }
-            Span(std::uint64_t _first, std::uint64_t _second)
+            Span(const std::uint64_t _first, const std::uint64_t _second)
             {
                 first = _first;
                 second = _second;
@@ -81,10 +81,10 @@ namespace ssf
 
     private:
         void _TrashOverlay();
-        void _ReallocEdgeBuffer(int edges);
+        void _ReallocEdgeBuffer(const int edges);
         void _EvaluateBezier(const CPoint& p0, const CPoint& p1, const CPoint& p2, const CPoint& p3);
         void _EvaluateLine(CPoint p0, CPoint p1);
-        void _OverlapRegion(Array<Span>& dst, Array<Span>& src, int dx, int dy);
+        void _OverlapRegion(Array<Span>& dst, Array<Span>& src, const int dx, const int dy);
 
     public:
         explicit Rasterizer();
@@ -95,7 +95,7 @@ namespace ssf
         bool Rasterize(int xsub, int ysub);
         void Reuse(Rasterizer& r);
 
-        void Blur(float n, int plane);
-        CRect Draw(const SubPicDesc& spd, const CRect& clip, int xsub, int ysub, const DWORD* switchpts, int plane);
+        void Blur(const float n, const int plane);
+        CRect Draw(const SubPicDesc& spd, const CRect& clip, int xsub, int ysub, const DWORD* const switchpts, const int plane);
     };
 }

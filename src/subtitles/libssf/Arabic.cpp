@@ -23,16 +23,18 @@
 
 #include "stdafx.h"
 #include "Arabic.h"
+#include <array>
 
 namespace ssf
 {
-    static const struct arabicforms
+    struct arabicforms
     {
         unsigned short initial, medial, final, isolated;
         unsigned int isletter : 1;
         unsigned int joindual : 1;
         unsigned int required_lig_with_alef : 1;
-    } ArabicForms[256U] = {
+    };
+    static const std::array<arabicforms, 256U> ArabicForms{{
         { 0x0600, 0x0600, 0x0600, 0x0600, 0, 0, 0 },
         { 0x0601, 0x0601, 0x0601, 0x0601, 0, 0, 0 },
         { 0x0602, 0x0602, 0x0602, 0x0602, 0, 0, 0 },
@@ -289,21 +291,21 @@ namespace ssf
         { 0x06fd, 0x06fd, 0x06fd, 0x06fd, 0, 0, 0 },
         { 0x06fe, 0x06fe, 0x06fe, 0x06fe, 0, 0, 0 },
         { 0x06ff, 0x06ff, 0x06ff, 0x06ff, 1, 0, 0 }
-    };
+    }};
 
-    bool Arabic::IsArabic(WCHAR c)
+    bool Arabic::IsArabic(const WCHAR c)
     {
         return (c >= 0x600) && (c <= 0x6ff);
     }
 
-    bool Arabic::Replace(WCHAR& c, pres_form_t pf)
+    bool Arabic::Replace(WCHAR& c, const pres_form_t pf)
     {
         if (!IsArabic(c))
         {
             return false;
         }
 
-        const arabicforms& af = ArabicForms[c - 0x600];
+        const arabicforms& af{ ArabicForms[c - 0x600] };
 
         switch (pf)
         {
@@ -324,15 +326,15 @@ namespace ssf
         return true;
     }
 
-    bool Arabic::Replace(WCHAR& c, WCHAR prev, WCHAR next)
+    bool Arabic::Replace(WCHAR& c, const WCHAR prev, const WCHAR next)
     {
         if (!IsArabic(c))
         {
             return false;
         }
 
-        bool p{ IsArabic(prev) };
-        bool n{ IsArabic(next) };
+        const bool p{ IsArabic(prev) };
+        const bool n{ IsArabic(next) };
 
         return Replace(c, p ? (n ? medi : fina) : (n ? init : isol));
     }

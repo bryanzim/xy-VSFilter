@@ -37,7 +37,7 @@ std::size_t g_xy_malloc_used_size{ 0U };
 /****************************************************************************
  * xy_free:
  ****************************************************************************/
-void xy_free(void* p)
+void xy_free(void* const p)
 
 {
     if (p)
@@ -50,7 +50,7 @@ void xy_free(void* p)
 /****************************************************************************
  * xy_realloc:
  ****************************************************************************/
-[[nodiscard]] void* xy_realloc(void* p, const std::size_t i_size, const int align_shift)
+[[nodiscard]] void* xy_realloc(void* const p, const std::size_t i_size, const int align_shift)
 {
     std::size_t i_old_size{ 0U };
     std::uint8_t* p_new{ nullptr };

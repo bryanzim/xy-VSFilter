@@ -46,7 +46,7 @@ class __declspec(uuid("db6974b5-9bd1-45f5-8462-27a88019b352")) XySubFilterConsum
 
     [[nodiscard]] bool AdjustFrameSize(CSize& s);
 
-    [[nodiscard]] HRESULT TryNotCopy(IMediaSample* pIn, const CMediaType& mt, const BITMAPINFOHEADER& bihIn);
+    [[nodiscard]] HRESULT TryNotCopy(IMediaSample* const pIn, const CMediaType& mt, const BITMAPINFOHEADER& bihIn);
 
     ColorConvTable::YuvMatrixType m_video_yuv_matrix_decided_by_sub;
     ColorConvTable::YuvRangeType m_video_yuv_range_decided_by_sub;
@@ -60,7 +60,7 @@ protected:
     [[nodiscard]] HRESULT AlphaBlt(SubPicDesc& spd);
 
 public:
-    XySubFilterConsumer(LPUNKNOWN punk, HRESULT* phr, const GUID& clsid = __uuidof(XySubFilterConsumer));
+    XySubFilterConsumer(const LPUNKNOWN punk, HRESULT* const phr, const GUID& clsid = __uuidof(XySubFilterConsumer));
     virtual ~XySubFilterConsumer();
 
     DECLARE_IUNKNOWN
@@ -117,7 +117,7 @@ protected:
 
     /* ResX2 */
     CAutoVectorPtr<BYTE> m_pTempPicBuff;
-    [[nodiscard]] HRESULT Copy(BYTE* pSub, BYTE* pIn, CSize sub, CSize in, int bpp, const GUID& subtype, DWORD black);
+    [[nodiscard]] HRESULT Copy(BYTE* pSub, BYTE* pIn, CSize sub, CSize in, const int bpp, const GUID& subtype, const DWORD black);
     // segment start time, absolute time
     CRefTime m_tPrev;
     REFERENCE_TIME CalcCurrentTime();

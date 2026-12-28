@@ -69,7 +69,7 @@ public:
     [[nodiscard]] BYTE* GetDataBuffer() { return m_pBuffer + m_nNALDataPos; }
     [[nodiscard]] int GetRoundedDataLength() const
     {
-        int nSize{ m_nCurPos - m_nNALDataPos };
+        const int nSize{ m_nCurPos - m_nNALDataPos };
         return nSize + 128 - (nSize % 128);
     }
 
@@ -77,6 +77,6 @@ public:
     [[nodiscard]] BYTE* GetNALBuffer() { return m_pBuffer + m_nNALStartPos; }
     [[nodiscard]] bool IsEOF() const { return m_nCurPos >= m_nSize; }
 
-    void SetBuffer(BYTE* pBuffer, int nSize, int nNALSize);
+    void SetBuffer(BYTE* const pBuffer, const int nSize, const int nNALSize);
     [[nodiscard]] bool ReadNext();
 };

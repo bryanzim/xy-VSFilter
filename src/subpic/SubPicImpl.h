@@ -73,8 +73,8 @@ protected:
 
     [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP_(REFERENCE_TIME) GetStart() const;
     [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP_(REFERENCE_TIME) GetStop() const;
-    DECLSPEC_NOTHROW STDMETHODIMP_(void) SetStart(REFERENCE_TIME rtStart);
-    DECLSPEC_NOTHROW STDMETHODIMP_(void) SetStop(REFERENCE_TIME rtStop);
+    DECLSPEC_NOTHROW STDMETHODIMP_(void) SetStart(const REFERENCE_TIME rtStart);
+    DECLSPEC_NOTHROW STDMETHODIMP_(void) SetStop(const REFERENCE_TIME rtStop);
 
     // DECLSPEC_NOTHROW STDMETHODIMP GetDesc(SubPicDesc& spd) const = 0;
     [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP CopyTo(ISubPic* pSubPic);
@@ -96,8 +96,8 @@ protected:
 
     [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP_(REFERENCE_TIME) GetSegmentStart();
     [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP_(REFERENCE_TIME) GetSegmentStop();
-    DECLSPEC_NOTHROW STDMETHODIMP_(void) SetSegmentStart(REFERENCE_TIME rtStart);
-    DECLSPEC_NOTHROW STDMETHODIMP_(void) SetSegmentStop(REFERENCE_TIME rtStop);
+    DECLSPEC_NOTHROW STDMETHODIMP_(void) SetSegmentStart(const REFERENCE_TIME rtStart);
+    DECLSPEC_NOTHROW STDMETHODIMP_(void) SetSegmentStop(const REFERENCE_TIME rtStop);
 };
 
 class CSubPicImpl : public CUnknown, public CSubPicImplHelper, public ISubPic
@@ -285,13 +285,13 @@ private:
     CRect m_curvidrect;
     bool m_fDynamicWriteOnly;
 
-    [[nodiscard]] virtual bool Alloc(bool fStatic, ISubPic** ppSubPic) = 0;
+    [[nodiscard]] virtual bool Alloc(const bool fStatic, ISubPic** ppSubPic) = 0;
 
 protected:
     bool m_fPow2Textures;
 
 public:
-    CSubPicAllocatorImpl(SIZE cursize, bool fDynamicWriteOnly, bool fPow2Textures);
+    CSubPicAllocatorImpl(const SIZE cursize, const bool fDynamicWriteOnly, const bool fPow2Textures);
 
     DECLARE_IUNKNOWN
     [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv);
@@ -317,16 +317,16 @@ private:
     CRect m_curvidrect;
     bool m_fDynamicWriteOnly;
 
-    [[nodiscard]] bool Alloc(bool fStatic, ISubPic** ppSubPic);
+    [[nodiscard]] bool Alloc(const bool fStatic, ISubPic** ppSubPic);
 
-    [[nodiscard]] virtual bool AllocEx(bool fStatic, ISubPicEx** ppSubPic) = 0;
+    [[nodiscard]] virtual bool AllocEx(const bool fStatic, ISubPicEx** ppSubPic) = 0;
 
 protected:
     CComPtr<ISubPicEx> m_pStatic;
     bool m_fPow2Textures;
 
 public:
-    CSubPicExAllocatorImpl(SIZE cursize, bool fDynamicWriteOnly, bool fPow2Textures);
+    CSubPicExAllocatorImpl(const SIZE cursize, const bool fDynamicWriteOnly, const bool fPow2Textures);
 
     DECLARE_IUNKNOWN
     [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv);

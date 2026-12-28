@@ -26,13 +26,13 @@
 #ifdef _OPENMP
 #include <omp.h>
 #endif
-#include <math.h>
+#include <cmath>
 
 
 // Filter an image in horizontal direction with a one-dimensional filter
 // PixelWidth is the distance in bytes between pixels
 template <std::ptrdiff_t PixelDist>
-void SeparableFilterX(unsigned char* src, unsigned char* dst, int width, int height, std::ptrdiff_t stride, int* kernel, int kernel_size, int divisor)
+void SeparableFilterX(unsigned char* const src, unsigned char* const dst, const int width, const int height, const std::ptrdiff_t stride, int* const kernel, const int kernel_size, const int divisor)
 {
 #pragma omp parallel for
     for (int y{ 0 }; y < height; ++y)
@@ -154,7 +154,7 @@ struct GaussianKernel
         divisor = kernel[width / 2];
         for (int x{ width / 2 - 1 }; x >= 0; --x)
         {
-            int val{ static_cast<int>((NormalDist(sigma, width / 2 - x) * 255 + 0.5)) };
+            const int val{ static_cast<int>((NormalDist(sigma, width / 2 - x) * 255 + 0.5)) };
             divisor += val * 2;
             kernel[x] = val;
             kernel[width - x - 1] = val;

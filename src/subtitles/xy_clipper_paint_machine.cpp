@@ -17,8 +17,8 @@ void CClipperPaintMachine::Paint(SharedPtrGrayImage2* output)
     {
         ClipperAlphaMaskCacheKey key{ m_clipper };
         key.UpdateHashValue();
-        ClipperAlphaMaskMruCache* cache{ CacheManager::GetClipperAlphaMaskMruCache() };
-        POSITION pos{ cache->Lookup(key) };
+        ClipperAlphaMaskMruCache* const cache{ CacheManager::GetClipperAlphaMaskMruCache() };
+        const POSITION pos{ cache->Lookup(key) };
         if (pos != nullptr)
         {
             *output = cache->GetAt(pos);

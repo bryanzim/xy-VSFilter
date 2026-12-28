@@ -22,6 +22,7 @@
 #pragma once
 
 #include "STS.h"
+#include <array>
 
 class CCDecoder
 {
@@ -29,19 +30,20 @@ class CCDecoder
     CString m_fn, m_rawfn;
     __int64 m_time;
     bool m_fEndOfCaption;
-    WCHAR m_buff[16U][33U], m_disp[16U][33U];
+    std::array<std::array<WCHAR, 33U>, 16U> m_buff{};
+    std::array<std::array<WCHAR, 33U>, 16U> m_disp{};
     CPoint m_cursor;
 
-    void SaveDisp(__int64 time);
-    void MoveCursor(int x, int y);
-    void OffsetCursor(int x, int y);
-    void PutChar(WCHAR c);
+    void SaveDisp(const __int64 time);
+    void MoveCursor(const int x, const int y);
+    void OffsetCursor(const int x, const int y);
+    void PutChar(const WCHAR c);
 
 public:
-    explicit CCDecoder(CString fn = _T(""), CString rawfn = _T(""));
+    explicit CCDecoder(const CString fn = _T(""), const CString rawfn = _T(""));
     virtual ~CCDecoder();
-    void DecodeCC(BYTE* buff, int len, __int64 time);
-    void ExtractCC(BYTE* buff, int len, __int64 time);
+    void DecodeCC(BYTE* const buff, const int len, const __int64 time);
+    void ExtractCC(BYTE* buff, const int len, const __int64 time);
     [[nodiscard]] CSimpleTextSubtitle& GetSTS()
 
     {

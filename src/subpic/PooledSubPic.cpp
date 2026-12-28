@@ -10,11 +10,11 @@
 
 using namespace std;
 
-void CPooledSubPicAllocator::OnItemDestruct(void* Item)
+void CPooledSubPicAllocator::OnItemDestruct(void* const Item)
 {
     TRACE_ALLOCATOR(Item);
     CAutoLock lock(&_poolLock);
-    POSITION pos{ _using.Find(reinterpret_cast<CPooledSubPic*>(Item)) };
+    const POSITION pos{ _using.Find(reinterpret_cast<CPooledSubPic*>(Item)) };
     if (pos != nullptr)
     {
         _using.RemoveAt(pos);
@@ -70,7 +70,7 @@ void CPooledSubPicAllocator::OnItemDestruct(void* Item)
     return true;
 }
 
-CPooledSubPicAllocator::CPooledSubPicAllocator(int alpha_blt_dst_type, SIZE maxsize, int capacity, int type /*=-1*/)
+CPooledSubPicAllocator::CPooledSubPicAllocator(const int alpha_blt_dst_type, const SIZE maxsize, const int capacity, const int type /*=-1*/)
     : CSubPicExAllocatorImpl(maxsize, false, false), _type(type), _alpha_blt_dst_type(alpha_blt_dst_type), _maxsize(maxsize)
 {
     TRACE_ALLOCATOR("");
@@ -257,7 +257,7 @@ void CPooledSubPicAllocator::CollectUnUsedItem()
     POSITION pos{ _using.GetHeadPosition() };
     if (pos)
     {
-        CPooledSubPic* item{ _using.RemoveHead() };
+        CPooledSubPic* const item{ _using.RemoveHead() };
         if (item->m_cRef == 1)
         {
             _free.AddTail(item);
@@ -270,7 +270,7 @@ void CPooledSubPicAllocator::CollectUnUsedItem()
     pos = _using.GetHeadPosition();
     if (pos)
     {
-        CPooledSubPic* item{ _using.RemoveHead() };
+        CPooledSubPic* const item{ _using.RemoveHead() };
         if (item->m_cRef == 1)
         {
             _free.AddTail(item);
@@ -283,7 +283,7 @@ void CPooledSubPicAllocator::CollectUnUsedItem()
     if (_free.GetCount() > MAX_FREE_ITEM)
     {
         TRACE_ALLOCATOR("Free items count exceeded " << MAX_FREE_ITEM << ". Auto shrink.");
-        CPooledSubPic* item{ _free.RemoveHead() };
+        CPooledSubPic* const item{ _free.RemoveHead() };
         if (item != nullptr)
         {
             item->_pool = nullptr;

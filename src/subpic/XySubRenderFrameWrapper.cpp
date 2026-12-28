@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "XySubRenderFrameWrapper.h"
+#include <array>
 
 #if ENABLE_XY_LOG_SUB_RENDER_FRAME
 #define TRACE_SUB_RENDER_FRAME(msg) XY_LOG_TRACE(msg)
@@ -7,7 +8,7 @@
 #define TRACE_SUB_RENDER_FRAME(msg)
 #endif
 
-XySubRenderFrameWrapper::XySubRenderFrameWrapper(CMemSubPic* inner_obj, const CRect& output_rect, const CRect& clip_rect, ULONGLONG id, HRESULT* phr /*=NULL*/)
+XySubRenderFrameWrapper::XySubRenderFrameWrapper(CMemSubPic* const inner_obj, const CRect& output_rect, const CRect& clip_rect, const ULONGLONG id, HRESULT* phr /*=NULL*/)
     : CUnknown(NAME("XySubRenderFrameWrapper"), nullptr, phr), m_inner_obj(inner_obj), m_output_rect(output_rect), m_clip_rect(clip_rect), m_id(id)
 {
     ASSERT(m_inner_obj);
@@ -81,7 +82,7 @@ XySubRenderFrameWrapper::XySubRenderFrameWrapper(CMemSubPic* inner_obj, const CR
         *id = m_id;
     }
     CRect dirty_rect;
-    HRESULT hr{ m_inner_obj->GetDirtyRect(&dirty_rect) };
+    const HRESULT hr{ m_inner_obj->GetDirtyRect(&dirty_rect) };
     if (FAILED(hr))
     {
         return hr;
@@ -124,7 +125,7 @@ XySubRenderFrameWrapper::XySubRenderFrameWrapper(CMemSubPic* inner_obj, const CR
 class ContextedBitmapId
 {
 public:
-    ContextedBitmapId(ULONGLONG context_id, ULONGLONG bitmap_id) : m_context_id(context_id), m_bitmap_id(bitmap_id) {}
+    ContextedBitmapId(const ULONGLONG context_id, const ULONGLONG bitmap_id) : m_context_id(context_id), m_bitmap_id(bitmap_id) {}
     [[nodiscard]] bool operator==(const ContextedBitmapId& key) const
     {
         return (key.m_context_id == m_context_id) && (key.m_bitmap_id == m_bitmap_id);
@@ -137,7 +138,7 @@ public:
 class ContextedBitmapIdTraits : public CElementTraits<ContextedBitmapId>
 {
 public:
-    static inline ULONG Hash(const ContextedBitmapId& key)
+    static constexpr ULONG Hash(const ContextedBitmapId& key)
     {
         return (key.m_context_id << 32) | key.m_bitmap_id;
     }
@@ -149,7 +150,7 @@ using XyFwContextedBitmapId = XyFlyWeight<ContextedBitmapId, 1024, ContextedBitm
 // XySubRenderFrameWrapper2
 //
 
-XySubRenderFrameWrapper2::XySubRenderFrameWrapper2(IXySubRenderFrame* inner_obj, ULONGLONG context_id)
+XySubRenderFrameWrapper2::XySubRenderFrameWrapper2(IXySubRenderFrame* const inner_obj, const ULONGLONG context_id)
     : CUnknown(NAME("XySubRenderFrameWrapper"), nullptr), m_inner_obj(inner_obj)
 {
     ASSERT(inner_obj);
@@ -196,7 +197,7 @@ XySubRenderFrameWrapper2::XySubRenderFrameWrapper2(IXySubRenderFrame* inner_obj,
 
 [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP XySubRenderFrameWrapper2::GetBitmap(const int index, ULONGLONG* id, POINT* position, SIZE* size, LPCVOID* pixels, int* pitch)
 {
-    HRESULT hr{ m_inner_obj->GetBitmap(index, id, position, size, pixels, pitch) };
+    const HRESULT hr{ m_inner_obj->GetBitmap(index, id, position, size, pixels, pitch) };
     if (FAILED(hr))
     {
         return hr;
@@ -219,7 +220,7 @@ XySubRenderFrameWrapper2::XySubRenderFrameWrapper2(IXySubRenderFrame* inner_obj,
 #include <fstream>
 #include <iomanip>
 
-HRESULT DumpSubRenderFrame(IXySubRenderFrame* sub, const char* filename)
+HRESULT DumpSubRenderFrame(IXySubRenderFrame* const sub, const char* const filename)
 {
     using namespace std;
 
@@ -311,7 +312,7 @@ DEFINE_GUID(ImageFormatPNG, 0xb96b3caf, 0x0728, 0x11d3, 0x9d, 0x7b, 0x00, 0x00, 
 #define ARGB_TO_COLORREEF(a, r, g, b) ((a << 24) | (b << 16) | \
                                        (g << 8) | (r))
 
-HRESULT DumpToBitmap(IXySubRenderFrame* sub, LPCTSTR filename, bool dump_alpha_channel, bool dump_rgb_bmp, DWORD background_color)
+HRESULT DumpToBitmap(IXySubRenderFrame* const sub, const LPCTSTR filename, const bool dump_alpha_channel, const bool dump_rgb_bmp, const DWORD background_color)
 {
     HRESULT hr{ E_FAIL };
     CRect output_rect, clip_rect;
@@ -332,19 +333,19 @@ HRESULT DumpToBitmap(IXySubRenderFrame* sub, LPCTSTR filename, bool dump_alpha_c
         return hr;
     }
 
-    RGBQUAD bmiColors[256U];
+    std::array<RGBQUAD, 256U> bmiColors{};
     for (int i{ 0 }; i < 256; ++i)
     {
         bmiColors[i].rgbRed = i;
         bmiColors[i].rgbGreen = i;
         bmiColors[i].rgbBlue = i;
     }
-    image8bbp.SetColorTable(0, 256, bmiColors);
+    image8bbp.SetColorTable(0, 256, bmiColors.data());
 
-    DWORD ba{ (background_color & 0xff000000) >> 24 };
-    DWORD br{ (background_color & 0x00ff0000) >> 16 };
-    DWORD bg{ (background_color & 0x0000ff00) >> 8 };
-    DWORD bb{ (background_color & 0x000000ff) };
+    const DWORD ba{ (background_color & 0xff000000) >> 24 };
+    const DWORD br{ (background_color & 0x00ff0000) >> 16 };
+    const DWORD bg{ (background_color & 0x0000ff00) >> 8 };
+    const DWORD bb{ (background_color & 0x000000ff) };
 
     hr = sub->GetClipRect(&clip_rect);
     if (FAILED(hr))
@@ -415,11 +416,11 @@ HRESULT DumpToBitmap(IXySubRenderFrame* sub, LPCTSTR filename, bool dump_alpha_c
             BYTE* pix_32bpp{ reinterpret_cast<BYTE*>(imageBmp.GetPixelAddress(position.x - output_rect.left, position.y + m - output_rect.top)) };
             for (int n{ 0 }; n < size.cx; ++n)
             {
-                DWORD argb{ pixels2[n] };
-                DWORD a{ (argb & 0xff000000) >> 24 };
-                DWORD r{ (argb & 0x00ff0000) >> 16 };
-                DWORD g{ (argb & 0x0000ff00) >> 8 };
-                DWORD b{ (argb & 0x000000ff) };
+                const DWORD argb{ pixels2[n] };
+                const DWORD a{ (argb & 0xff000000) >> 24 };
+                const DWORD r{ (argb & 0x00ff0000) >> 16 };
+                const DWORD g{ (argb & 0x0000ff00) >> 8 };
+                const DWORD b{ (argb & 0x000000ff) };
                 *pix_8bpp++ = a;
                 *pix_32bpp++ = b + (((256 - a) * bb) >> 8);
                 *pix_32bpp++ = g + (((256 - a) * bg) >> 8);

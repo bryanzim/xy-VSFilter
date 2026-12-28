@@ -18,7 +18,7 @@
 // DummyInputPin
 //
 
-XyAutoLoaderDummyInputPin::XyAutoLoaderDummyInputPin(XySubFilterAutoLoader* pFilter, CCritSec* pLock, HRESULT* phr, LPCWSTR pName)
+XyAutoLoaderDummyInputPin::XyAutoLoaderDummyInputPin(XySubFilterAutoLoader* const pFilter, CCritSec* const pLock, HRESULT* const phr, const LPCWSTR pName)
     : CBaseInputPin(NAME("DummyInputPin"), pFilter, pLock, phr, pName), m_filter(pFilter)
 {
 }
@@ -32,7 +32,7 @@ XyAutoLoaderDummyInputPin::XyAutoLoaderDummyInputPin(XySubFilterAutoLoader* pFil
 //  XySubFilterAutoLoader
 //
 
-XySubFilterAutoLoader::XySubFilterAutoLoader(LPUNKNOWN punk, HRESULT* phr, const GUID& clsid /*= __uuidof(XySubFilterAutoLoader)*/)
+XySubFilterAutoLoader::XySubFilterAutoLoader(const LPUNKNOWN punk, HRESULT* const phr, const GUID& clsid /*= __uuidof(XySubFilterAutoLoader)*/)
     : CBaseFilter(NAME("XySubFilterAutoLoader"), punk, &m_pLock, clsid)
 {
     m_pin = DEBUG_NEW XyAutoLoaderDummyInputPin(this, &m_pLock, phr, nullptr);
@@ -52,7 +52,7 @@ XySubFilterAutoLoader::XySubFilterAutoLoader(LPUNKNOWN punk, HRESULT* phr, const
     {
         CString pathName;
         pathName.Format(IDS_RP_PATH, i);
-        CString path{ theApp.GetProfileString(ResStr(IDS_R_DEFTEXTPATHES), pathName) };
+        const CString path{ theApp.GetProfileString(ResStr(IDS_R_DEFTEXTPATHES), pathName) };
         if (!path.IsEmpty())
         {
             m_paths.Add(path);
@@ -111,7 +111,7 @@ XySubFilterAutoLoader::~XySubFilterAutoLoader()
         XY_DUMP_GRAPH(pGraph, 0);
         BeginEnumFilters(pGraph, pEF, pBF)
         {
-            if (pBF != reinterpret_cast<IBaseFilter*>(this))
+            if (pBF != static_cast<IBaseFilter*>(this))
             {
                 CLSID clsid;
                 pBF->GetClassID(&clsid);
@@ -138,7 +138,7 @@ XySubFilterAutoLoader::~XySubFilterAutoLoader()
     CheckPointer(pInfo, E_POINTER);
     ValidateReadWritePtr(pInfo, sizeof(FILTER_INFO));
 
-    HRESULT hr{ __super::QueryFilterInfo(pInfo) };
+    const HRESULT hr{ __super::QueryFilterInfo(pInfo) };
     if (SUCCEEDED(hr))
     {
         wcscpy_s(pInfo->achName, countof(pInfo->achName) - 1, L"XySubFilterAutoLoader");
@@ -146,7 +146,7 @@ XySubFilterAutoLoader::~XySubFilterAutoLoader()
     return hr;
 }
 
-[[nodiscard]] bool XySubFilterAutoLoader::ShouldWeAutoLoad(IFilterGraph* pGraph)
+[[nodiscard]] bool XySubFilterAutoLoader::ShouldWeAutoLoad(IFilterGraph* const pGraph)
 {
     XY_LOG_INFO(_T("pGraph:") << pGraph);
 
@@ -213,7 +213,7 @@ XySubFilterAutoLoader::~XySubFilterAutoLoader()
 
         BeginEnumFilters(pGraph, pEF, pGraphFilter)
         {
-            if (CComQIPtr<IFileSourceFilter> pFSF{ pGraphFilter })
+            if (const CComQIPtr<IFileSourceFilter> pFSF{ pGraphFilter })
             {
                 LPOLESTR fnw{ nullptr };
                 if (!pFSF || FAILED(pFSF->GetCurFile(&fnw, nullptr)) || !fnw)
@@ -240,7 +240,7 @@ XySubFilterAutoLoader::~XySubFilterAutoLoader()
     return false;
 }
 
-[[nodiscard]] HRESULT XySubFilterAutoLoader::CheckInput(const CMediaType* mt)
+[[nodiscard]] HRESULT XySubFilterAutoLoader::CheckInput(const CMediaType* const mt)
 {
     HRESULT hr{ NOERROR };
     if (!m_loaded)
@@ -270,7 +270,7 @@ XySubFilterAutoLoader::~XySubFilterAutoLoader()
             bool found_vsfilter{ false };
             BeginEnumFilters(m_pGraph, pEF, pBF)
             {
-                if (pBF != reinterpret_cast<IBaseFilter*>(this))
+                if (pBF != static_cast<IBaseFilter*>(this))
                 {
                     CLSID clsid;
                     pBF->GetClassID(&clsid);
@@ -306,7 +306,7 @@ XySubFilterAutoLoader::~XySubFilterAutoLoader()
                     XY_LOG_ERROR("Failed to create XySubFilter." << XY_LOG_VAR_2_STR(hr));
                     return E_FAIL;
                 }
-                CComQIPtr<IXyOptions> xy_sub_filter(filter);
+                const CComQIPtr<IXyOptions> xy_sub_filter(filter);
                 hr = xy_sub_filter->XySetBool(DirectVobSubXyOptions::BOOL_BE_AUTO_LOADED, true);
                 if (FAILED(hr))
                 {
@@ -352,7 +352,7 @@ XySubFilterAutoLoader::~XySubFilterAutoLoader()
 
     LPOLESTR str;
     StringFromCLSID(clsid, &str);
-    CString str_clsid{ str };
+    const CString str_clsid{ str };
     CString key_name;
     if (str)
     {
@@ -369,7 +369,7 @@ XySubFilterAutoLoader::~XySubFilterAutoLoader()
     if (key.Open(HKEY_CLASSES_ROOT, key_name, KEY_READ) == ERROR_SUCCESS)
     {
         ULONG size{ 256U * 1024U };
-        BYTE* largebuf{ reinterpret_cast<BYTE*>(std::malloc(size)) };
+        BYTE* const largebuf{ reinterpret_cast<BYTE*>(std::malloc(size)) };
         LONG lret;
 
         if (!largebuf)
@@ -389,7 +389,7 @@ XySubFilterAutoLoader::~XySubFilterAutoLoader()
         }
 
         // change the merit
-        DWORD* dwbuf{ reinterpret_cast<DWORD*>(largebuf) };
+        DWORD* const dwbuf{ reinterpret_cast<DWORD*>(largebuf) };
         *merit = dwbuf[1U];
 
         std::free(largebuf);

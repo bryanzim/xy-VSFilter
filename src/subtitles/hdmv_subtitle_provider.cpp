@@ -6,6 +6,7 @@
 #include "VobSubFile.h"
 #include "../subpic/XySubRenderFrameWrapper.h"
 #include "IDirectVobSubXy.h"
+#include <array>
 
 #if ENABLE_XY_LOG_HDMVSUB
 #define TRACE_SUB_PROVIDER(msg) XY_LOG_TRACE(msg)
@@ -16,7 +17,7 @@
 //
 // HdmvSubtitleProviderImpl
 //
-HdmvSubtitleProviderImpl::HdmvSubtitleProviderImpl(CBaseSub* pSub, bool cleanOld)
+HdmvSubtitleProviderImpl::HdmvSubtitleProviderImpl(CBaseSub* const pSub, const bool cleanOld)
     : m_pSub(pSub), m_cleanOld(cleanOld), m_consumer(nullptr), m_use_dst_alpha(false)
 {
 }
@@ -27,7 +28,7 @@ HdmvSubtitleProviderImpl::~HdmvSubtitleProviderImpl(void)
 
 STDMETHODIMP HdmvSubtitleProviderImpl::Connect(IXyOptions* consumer)
 {
-    HRESULT hr = NOERROR;
+    HRESULT hr{ NOERROR };
     if (consumer)
     {
         hr = m_consumer != consumer ? S_OK : S_FALSE;
@@ -40,18 +41,18 @@ STDMETHODIMP HdmvSubtitleProviderImpl::Connect(IXyOptions* consumer)
     return hr;
 }
 
-STDMETHODIMP HdmvSubtitleProviderImpl::RequestFrame(IXySubRenderFrame** subRenderFrame, REFERENCE_TIME now)
+STDMETHODIMP HdmvSubtitleProviderImpl::RequestFrame(IXySubRenderFrame** subRenderFrame, const REFERENCE_TIME now)
 {
     CheckPointer(subRenderFrame, E_POINTER);
     *subRenderFrame = nullptr;
 
-    HRESULT hr = NOERROR;
+    HRESULT hr{ NOERROR };
 
     POSITION pos;
     CSize MaxTextureSize, VideoSize;
     CPoint VideoTopLeft;
 
-    if (CHdmvSub* pHdmvSub = dynamic_cast<CHdmvSub*>(m_pSub))
+    if (CHdmvSub* pHdmvSub{ dynamic_cast<CHdmvSub*>(m_pSub) })
     {
         pos = pHdmvSub->GetStartPosition(now, 0, m_cleanOld);
     }
@@ -65,7 +66,7 @@ STDMETHODIMP HdmvSubtitleProviderImpl::RequestFrame(IXySubRenderFrame** subRende
         return S_FALSE;
     }
 
-    bool use_dst_alpha = false;
+    bool use_dst_alpha{ false };
     hr = m_consumer->XyGetBool(DirectVobSubXyOptions::BOOL_SUB_FRAME_USE_DST_ALPHA, &use_dst_alpha);
     if (m_use_dst_alpha != use_dst_alpha)
     {
@@ -77,8 +78,8 @@ STDMETHODIMP HdmvSubtitleProviderImpl::RequestFrame(IXySubRenderFrame** subRende
     hr = m_pSub->GetTextureSize(pos, MaxTextureSize, VideoSize, VideoTopLeft);
     if (SUCCEEDED(hr))
     {
-        ASSERT(MaxTextureSize == VideoSize && VideoTopLeft == CPoint(0, 0));
-        if (!(MaxTextureSize == VideoSize && VideoTopLeft == CPoint(0, 0)))
+        ASSERT((MaxTextureSize == VideoSize) && (VideoTopLeft == CPoint(0, 0)));
+        if (!((MaxTextureSize == VideoSize) && (VideoTopLeft == CPoint(0, 0))))
         {
             XY_LOG_ERROR("We don't know how to deal with this sizes."
                          << XY_LOG_VAR_2_STR(MaxTextureSize) << XY_LOG_VAR_2_STR(VideoSize)
@@ -91,10 +92,10 @@ STDMETHODIMP HdmvSubtitleProviderImpl::RequestFrame(IXySubRenderFrame** subRende
         XY_LOG_ERROR("Failed to get sizes info");
         return hr;
     }
-    if (!m_allocator || m_cur_output_size != MaxTextureSize)
+    if (!m_allocator || (m_cur_output_size != MaxTextureSize))
     {
         m_cur_output_size = MaxTextureSize;
-        if (m_cur_output_size.cx != 0 && m_cur_output_size.cy != 0)
+        if ((m_cur_output_size.cx != 0) && (m_cur_output_size.cy != 0))
         {
             hr = ResetAllocator();
             ASSERT(SUCCEEDED(hr));
@@ -137,7 +138,7 @@ STDMETHODIMP HdmvSubtitleProviderImpl::Invalidate(REFERENCE_TIME rtInvalidate /*
 
 HRESULT HdmvSubtitleProviderImpl::ResetAllocator()
 {
-    const int MAX_SUBPIC_QUEUE_LENGTH = 1;
+    const int MAX_SUBPIC_QUEUE_LENGTH{ 1 };
 
     m_allocator = DEBUG_NEW CPooledSubPicAllocator(MSP_RGB32, m_cur_output_size, MAX_SUBPIC_QUEUE_LENGTH + 1);
     ASSERT(m_allocator);
@@ -147,17 +148,17 @@ HRESULT HdmvSubtitleProviderImpl::ResetAllocator()
     return S_OK;
 }
 
-HRESULT HdmvSubtitleProviderImpl::Render(REFERENCE_TIME now, POSITION pos)
+HRESULT HdmvSubtitleProviderImpl::Render(const REFERENCE_TIME now, POSITION pos)
 {
-    REFERENCE_TIME start = m_pSub->GetStart(pos);
-    REFERENCE_TIME stop = m_pSub->GetStop(pos);
+    const REFERENCE_TIME start{ m_pSub->GetStart(pos) };
+    const REFERENCE_TIME stop{ m_pSub->GetStop(pos) };
 
-    if (!(start <= now && now < stop))
+    if (!((start <= now) && (now < stop)))
     {
         return S_FALSE;
     }
 
-    if (m_pSubPic && m_pSubPic->GetStart() == start && now < m_pSubPic->GetStop())
+    if (m_pSubPic && (m_pSubPic->GetStart() == start) && (now < m_pSubPic->GetStop()))
     {
         return S_OK;
     }
@@ -173,15 +174,15 @@ HRESULT HdmvSubtitleProviderImpl::Render(REFERENCE_TIME now, POSITION pos)
 
     ASSERT(m_pSubPic);
 
-    HRESULT hr = E_FAIL;
+    HRESULT hr{ E_FAIL };
 
-    CMemSubPic* mem_subpic = dynamic_cast<CMemSubPic*>((ISubPicEx*)m_pSubPic);
+    CMemSubPic* const mem_subpic{ dynamic_cast<CMemSubPic*>(static_cast<ISubPicEx*>(m_pSubPic)) };
     ASSERT(mem_subpic);
     SubPicDesc spd;
     if (SUCCEEDED(m_pSubPic->Lock(spd)))
     {
         CRect dirty_rect;
-        DWORD color = 0xFF000000;
+        const DWORD color{ 0xFF000000U };
         if (SUCCEEDED(m_pSubPic->ClearDirtyRect(color)))
         {
             m_pSub->Render(spd, now, dirty_rect);
@@ -221,7 +222,7 @@ HRESULT HdmvSubtitleProviderImpl::Render(REFERENCE_TIME now, POSITION pos)
     }
     if (hr == S_OK)
     {
-        CRect video_rect(CPoint(0, 0), m_cur_output_size);
+        const CRect video_rect(CPoint(0, 0), m_cur_output_size);
         m_xy_sub_render_frame = DEBUG_NEW XySubRenderFrameWrapper(mem_subpic, video_rect, video_rect, now, &hr);
     }
     else
@@ -234,7 +235,7 @@ HRESULT HdmvSubtitleProviderImpl::Render(REFERENCE_TIME now, POSITION pos)
 //
 // HdmvSubtitleProvider
 //
-HdmvSubtitleProvider::HdmvSubtitleProvider(CCritSec* pLock, SUBTITLE_TYPE nType, const CString& name, LCID lcid)
+HdmvSubtitleProvider::HdmvSubtitleProvider(CCritSec* const pLock, const SUBTITLE_TYPE nType, const CString& name, const LCID lcid)
     : CUnknown(NAME("HdmvSubtitleProvider"), nullptr), m_name(name), m_lcid(lcid)
 {
     switch (nType)
@@ -242,13 +243,17 @@ HdmvSubtitleProvider::HdmvSubtitleProvider(CCritSec* pLock, SUBTITLE_TYPE nType,
     case ST_DVB:
         m_pSub = DEBUG_NEW CDVBSub();
         if (name.IsEmpty() || (name == _T("Unknown")))
+        {
             m_name = "DVB Embedded Subtitle";
+        }
         m_helper = DEBUG_NEW HdmvSubtitleProviderImpl(m_pSub);
         break;
     case ST_HDMV:
         m_pSub = DEBUG_NEW CHdmvSub();
         if (name.IsEmpty() || (name == _T("Unknown")))
+        {
             m_name = "HDMV Embedded Subtitle";
+        }
         m_helper = DEBUG_NEW HdmvSubtitleProviderImpl(m_pSub);
         break;
     default:
@@ -283,7 +288,7 @@ STDMETHODIMP HdmvSubtitleProvider::Connect(IXyOptions* consumer)
     return m_helper->Connect(consumer);
 }
 
-STDMETHODIMP HdmvSubtitleProvider::RequestFrame(IXySubRenderFrame** subRenderFrame, REFERENCE_TIME now)
+STDMETHODIMP HdmvSubtitleProvider::RequestFrame(IXySubRenderFrame** subRenderFrame, const REFERENCE_TIME now)
 {
     CAutoLock cAutoLock(&m_csCritSec);
     return m_helper->RequestFrame(subRenderFrame, now - m_rtStart);
@@ -310,7 +315,7 @@ HdmvSubtitleProvider::GetStreamCount()
     return (1);
 }
 
-STDMETHODIMP HdmvSubtitleProvider::GetStreamInfo(int iStream, WCHAR** ppName, LCID* pLCID)
+STDMETHODIMP HdmvSubtitleProvider::GetStreamInfo(const int iStream, WCHAR** ppName, LCID* pLCID)
 {
     if (iStream != 0)
     {
@@ -319,7 +324,7 @@ STDMETHODIMP HdmvSubtitleProvider::GetStreamInfo(int iStream, WCHAR** ppName, LC
 
     if (ppName)
     {
-        *ppName = (WCHAR*)CoTaskMemAlloc((m_name.GetLength() + 1) * sizeof(WCHAR));
+        *ppName = reinterpret_cast<WCHAR*>(CoTaskMemAlloc((m_name.GetLength() + 1) * sizeof(WCHAR)));
         if (!(*ppName))
         {
             return E_OUTOFMEMORY;
@@ -342,7 +347,7 @@ HdmvSubtitleProvider::GetStream()
     return (0);
 }
 
-STDMETHODIMP HdmvSubtitleProvider::SetStream(int iStream)
+STDMETHODIMP HdmvSubtitleProvider::SetStream(const int iStream)
 {
     return iStream == 0 ? S_OK : E_FAIL;
 }
@@ -361,7 +366,7 @@ HRESULT HdmvSubtitleProvider::ParseSample(IMediaSample* pSample)
     return hr;
 }
 
-HRESULT HdmvSubtitleProvider::NewSegment(REFERENCE_TIME tStart, REFERENCE_TIME tStop, double dRate)
+HRESULT HdmvSubtitleProvider::NewSegment(const REFERENCE_TIME tStart, const REFERENCE_TIME tStop, const double dRate)
 {
     CAutoLock cAutoLock(&m_csCritSec);
 
@@ -402,19 +407,19 @@ SupFileSubtitleProvider::~SupFileSubtitleProvider()
     delete m_helper;
 }
 
-static UINT64 ReadByte(CFile* mfile, size_t count = 1)
+static UINT64 ReadByte(CFile* const mfile, const std::size_t count = 1)
 {
-    if (count <= 0 || count >= 64)
+    if ((count <= 0) || (count >= 64))
     {
         return 0;
     }
-    UINT64 ret = 0;
-    BYTE buf[64];
-    if (mfile->Read(buf, count) != count)
+    UINT64 ret{ 0U };
+    std::array<BYTE, 64U> buf{};
+    if (mfile->Read(buf.data(), count) != count)
     {
         return 0;
     }
-    for (size_t i = 0; i < count; i++)
+    for (std::size_t i{ 0U }; i < count; ++i)
     {
         ret = (ret << 8) + (buf[i] & 0xff);
     }
@@ -435,8 +440,8 @@ bool SupFileSubtitleProvider::Open(CString fn, CString subName /*= _T("")*/)
         return false;
     }
 
-    WORD sync = 0;
-    sync = (WORD)ReadByte(&f, 2);
+    WORD sync{ 0U };
+    sync = static_cast<WORD>(ReadByte(&f, 2));
     if (sync != TwoCc('P', 'G'))
     {
         return false;
@@ -475,17 +480,17 @@ DWORD SupFileSubtitleProvider::ThreadProc()
 
     // SUP stores the payload length in 16 bits, excluding the three-byte segment header.
     std::vector<BYTE> segment(3 + 0xffff);
-    BYTE header[13];
-    while (const UINT bytes = f.Read(header, sizeof(header)))
+    std::array<BYTE, 13U> header{};
+    while (const UINT bytes{ f.Read(header.data(), sizeof(header)) })
     {
-        if (bytes != sizeof(header) || header[0] != 'P' || header[1] != 'G')
+        if ((bytes != sizeof(header)) || (header[0] != 'P') || (header[1] != 'G'))
         {
             return 1;
         }
         // PTS and DTS are 90 kHz clock values. DTS does not specify when to clear a page.
-        const REFERENCE_TIME pts = ((UINT64(header[2]) << 24) | (header[3] << 16) | (header[4] << 8) | header[5]) * 1000 / 9;
-        const UINT size = (header[11] << 8) | header[12];
-        memcpy(segment.data(), header + 10, 3);
+        const REFERENCE_TIME pts{ ((static_cast<UINT64>(header[2]) << 24) | (header[3] << 16) | (header[4] << 8) | header[5]) * 1000 / 9 };
+        const UINT size{ static_cast<UINT>((header[11] << 8) | header[12]) };
+        std::memcpy(segment.data(), header.data() + 10, 3);
         if (f.Read(segment.data() + 3, size) != size)
         {
             return 1;
@@ -515,7 +520,7 @@ STDMETHODIMP SupFileSubtitleProvider::Connect(IXyOptions* consumer)
     return m_helper->Connect(consumer);
 }
 
-STDMETHODIMP SupFileSubtitleProvider::RequestFrame(IXySubRenderFrame** subRenderFrame, REFERENCE_TIME now)
+STDMETHODIMP SupFileSubtitleProvider::RequestFrame(IXySubRenderFrame** subRenderFrame, const REFERENCE_TIME now)
 {
     CAutoLock cAutoLock(&m_csCritSec);
     return m_helper->RequestFrame(subRenderFrame, now);
@@ -542,7 +547,7 @@ SupFileSubtitleProvider::GetStreamCount()
     return 1;
 }
 
-STDMETHODIMP SupFileSubtitleProvider::GetStreamInfo(int iStream, WCHAR** ppName, LCID* pLCID)
+STDMETHODIMP SupFileSubtitleProvider::GetStreamInfo(const int iStream, WCHAR** ppName, LCID* pLCID)
 {
     if (iStream != 0)
     {
@@ -551,7 +556,7 @@ STDMETHODIMP SupFileSubtitleProvider::GetStreamInfo(int iStream, WCHAR** ppName,
 
     if (ppName)
     {
-        *ppName = (WCHAR*)CoTaskMemAlloc((m_subname.GetLength() + 1) * sizeof(WCHAR));
+        *ppName = reinterpret_cast<WCHAR*>(CoTaskMemAlloc((m_subname.GetLength() + 1) * sizeof(WCHAR)));
         if (!(*ppName))
         {
             return E_OUTOFMEMORY;
@@ -574,7 +579,7 @@ SupFileSubtitleProvider::GetStream()
     return 0;
 }
 
-STDMETHODIMP SupFileSubtitleProvider::SetStream(int iStream)
+STDMETHODIMP SupFileSubtitleProvider::SetStream(const int iStream)
 {
     return iStream == 0 ? S_OK : E_FAIL;
 }

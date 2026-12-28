@@ -22,6 +22,7 @@
 #include "stdafx.h"
 #include "USFSubtitles.h"
 #include <msxml.h>
+#include <array>
 
 #define DeclareNameAndValue(pNode, name, val) \
     CComBSTR name;                            \
@@ -79,7 +80,7 @@
     return (str);
 }
 
-[[nodiscard]] static CStringW GetAttrib(CStringW attrib, const CComPtr<IXMLDOMNode> pNode)
+[[nodiscard]] static CStringW GetAttrib(const CStringW attrib, const CComPtr<IXMLDOMNode> pNode)
 {
     CStringW ret;
 
@@ -114,13 +115,13 @@
 
     int time{ 0 };
 
-    int mul[4U] = { 1, 1000, 60 * 1000, 60 * 60 * 1000 };
+    std::array<int, 4U> mul{ 1, 1000, 60 * 1000, 60 * 60 * 1000 };
     POSITION pos{ sl.GetHeadPosition() };
     for (i = 0; pos; ++i)
     {
-        const WCHAR* s{ sl.GetNext(pos) };
+        const WCHAR* const s{ sl.GetNext(pos) };
         WCHAR* tmp{ nullptr };
-        int t{ std::wcstol(s, &tmp, 10) };
+        const int t{ std::wcstol(s, &tmp, 10) };
         if (s >= tmp)
         {
             return (-1);
@@ -155,7 +156,7 @@
     return (ret);
 }
 
-[[nodiscard]] static int TranslateAlignment(CStringW alignment)
+[[nodiscard]] static int TranslateAlignment(const CStringW alignment)
 {
     return !alignment.CompareNoCase(L"BottomLeft") ? 1 : !alignment.CompareNoCase(L"BottomCenter") ? 2
                                                      : !alignment.CompareNoCase(L"BottomRight")    ? 3
@@ -168,7 +169,7 @@
                                                                                                    : 2;
 }
 
-[[nodiscard]] static int TranslateMargin(CStringW margin, const int wndsize)
+[[nodiscard]] static int TranslateMargin(const CStringW margin, const int wndsize)
 {
     int ret{ 0 };
 
@@ -216,7 +217,7 @@ CUSFSubtitles::~CUSFSubtitles()
     POSITION pos{ styles.GetHeadPosition() };
     while (pos)
     {
-        style_t* def{ styles.GetNext(pos) };
+        style_t* const def{ styles.GetNext(pos) };
 
         if (def->name.CompareNoCase(L"Default"))
         {
@@ -226,7 +227,7 @@ CUSFSubtitles::~CUSFSubtitles()
         POSITION pos2{ styles.GetHeadPosition() };
         while (pos2)
         {
-            style_t* s{ styles.GetNext(pos2) };
+            style_t* const s{ styles.GetNext(pos2) };
 
             if (!s->name.CompareNoCase(L"Default"))
             {
@@ -321,7 +322,7 @@ CUSFSubtitles::~CUSFSubtitles()
     pos = texts.GetHeadPosition();
     while (pos)
     {
-        text_t* t{ texts.GetNext(pos) };
+        text_t* const t{ texts.GetNext(pos) };
         if (t->style.IsEmpty())
         {
             t->style = L"Default";
@@ -340,12 +341,12 @@ CUSFSubtitles::~CUSFSubtitles()
     sts.m_defaultWrapStyle = 1;
 
     // TODO: map metadata.language.code to charset num (windows doesn't have such a function...)
-    int charSet{ DEFAULT_CHARSET };
+    const int charSet{ DEFAULT_CHARSET };
 
     POSITION pos{ styles.GetHeadPosition() };
     while (pos)
     {
-        style_t* s{ styles.GetNext(pos) };
+        style_t* const s{ styles.GetNext(pos) };
 
         if (!s->name.CompareNoCase(L"Default") && !s->fontstyle.wrap.IsEmpty())
         {
@@ -354,7 +355,7 @@ CUSFSubtitles::~CUSFSubtitles()
                                                                                                         : 1;
         }
 
-        STSStyle* stss{ new STSStyle };
+        STSStyle* const stss{ new STSStyle };
         if (!stss)
         {
             continue;
@@ -392,8 +393,8 @@ CUSFSubtitles::~CUSFSubtitles()
 
         for (int i{ 0 }; i < 4; ++i)
         {
-            DWORD color{ ColorToDWORD(s->fontstyle.color[i]) };
-            int alpha{ static_cast<BYTE>(std::wcstol(s->fontstyle.alpha, nullptr, 10)) };
+            const DWORD color{ ColorToDWORD(s->fontstyle.color[i]) };
+            const int alpha{ static_cast<BYTE>(std::wcstol(s->fontstyle.alpha, nullptr, 10)) };
 
             stss->colors[i] = color & 0xffffff;
             stss->alpha[i] = static_cast<BYTE>((color >> 24));
@@ -450,7 +451,7 @@ CUSFSubtitles::~CUSFSubtitles()
     pos = texts.GetHeadPosition();
     while (pos)
     {
-        text_t* t{ texts.GetNext(pos) };
+        text_t* const t{ texts.GetNext(pos) };
 
         if (!t->pal.alignment.IsEmpty())
         {
@@ -471,10 +472,10 @@ CUSFSubtitles::~CUSFSubtitles()
             marginRect.top = marginRect.bottom = TranslateMargin(t->pal.vertical_margin, sts.m_dstScreenSize.cy);
         }
 
-        WCHAR rtags[3U][8U] = { L"{\\rz%d}", L"{\\rx%d}", L"{\\ry%d}" };
+        const std::array<const WCHAR*, 3U> rtags{ L"{\\rz%d}", L"{\\rx%d}", L"{\\ry%d}" };
         for (int i{ 0 }; i < 3; ++i)
         {
-            if (int angle = std::wcstol(t->pal.rotate[i], nullptr, 10))
+            if (const int angle{ std::wcstol(t->pal.rotate[i], nullptr, 10) })
             {
                 CStringW str;
                 str.Format(rtags[i], angle);
@@ -487,10 +488,10 @@ CUSFSubtitles::~CUSFSubtitles()
             POSITION pos{ styles.GetHeadPosition() };
             while (pos)
             {
-                style_t* s{ styles.GetNext(pos) };
+                style_t* const s{ styles.GetNext(pos) };
                 if ((s->name == t->style) && !s->fontstyle.wrap.IsEmpty())
                 {
-                    int WrapStyle{ !s->fontstyle.wrap.CompareNoCase(L"no") ? 2 : !s->fontstyle.wrap.CompareNoCase(L"auto") ? 1
+                    const int WrapStyle{ !s->fontstyle.wrap.CompareNoCase(L"no") ? 2 : !s->fontstyle.wrap.CompareNoCase(L"auto") ? 1
                                                                                                                            : 1 };
 
                     if (WrapStyle != sts.m_defaultWrapStyle)
@@ -600,16 +601,16 @@ CUSFSubtitles::~CUSFSubtitles()
 
                     if (name == L"subtitle")
                     {
-                        CStringW sstart{ GetAttrib(L"start", pGrandChild) };
-                        CStringW sstop{ GetAttrib(L"stop", pGrandChild) };
-                        CStringW sduration{ GetAttrib(L"duration", pGrandChild) };
+                        const CStringW sstart{ GetAttrib(L"start", pGrandChild) };
+                        const CStringW sstop{ GetAttrib(L"stop", pGrandChild) };
+                        const CStringW sduration{ GetAttrib(L"duration", pGrandChild) };
                         if (sstart.IsEmpty() || (sstop.IsEmpty() && sduration.IsEmpty()))
                         {
                             continue;
                         }
 
-                        int start{ TimeToInt(sstart) };
-                        int stop{ !sstop.IsEmpty() ? TimeToInt(sstop) : (start + TimeToInt(sduration)) };
+                        const int start{ TimeToInt(sstart) };
+                        const int stop{ !sstop.IsEmpty() ? TimeToInt(sstop) : (start + TimeToInt(sduration)) };
 
                         ParseSubtitle(pGrandChild, start, stop);
                     }
@@ -691,7 +692,7 @@ void CUSFSubtitles::ParseMetadata(const CComPtr<IXMLDOMNode> pNode, metadata_t& 
     EndEnumChildren
 }
 
-void CUSFSubtitles::ParseStyle(const CComPtr<IXMLDOMNode> pNode, style_t* s)
+void CUSFSubtitles::ParseStyle(const CComPtr<IXMLDOMNode> pNode, style_t* const s)
 {
     DeclareNameAndValue(pNode, name, val);
 
@@ -745,7 +746,7 @@ void CUSFSubtitles::ParsePal(const CComPtr<IXMLDOMNode> pNode, posattriblist_t& 
     pal.rotate[2U] = GetAttrib(L"rotate-y", pNode);
 }
 
-void CUSFSubtitles::ParseEffect(const CComPtr<IXMLDOMNode> pNode, effect_t* e)
+void CUSFSubtitles::ParseEffect(const CComPtr<IXMLDOMNode> pNode, effect_t* const e)
 {
     DeclareNameAndValue(pNode, name, val);
 
@@ -781,7 +782,7 @@ void CUSFSubtitles::ParseEffect(const CComPtr<IXMLDOMNode> pNode, effect_t* e)
     EndEnumChildren
 }
 
-void CUSFSubtitles::ParseKeyframe(const CComPtr<IXMLDOMNode> pNode, keyframe_t* k)
+void CUSFSubtitles::ParseKeyframe(const CComPtr<IXMLDOMNode> pNode, keyframe_t* const k)
 {
     DeclareNameAndValue(pNode, name, val);
 
@@ -801,7 +802,7 @@ void CUSFSubtitles::ParseKeyframe(const CComPtr<IXMLDOMNode> pNode, keyframe_t* 
     }
 }
 
-void CUSFSubtitles::ParseSubtitle(const CComPtr<IXMLDOMNode> pNode, int start, int stop)
+void CUSFSubtitles::ParseSubtitle(const CComPtr<IXMLDOMNode> pNode, const int start, const int stop)
 {
     DeclareNameAndValue(pNode, name, val);
 
@@ -891,7 +892,7 @@ void CUSFSubtitles::ParseText(const CComPtr<IXMLDOMNode> pNode, CStringW& str)
     }
     else if (name == L"k")
     {
-        int t{ std::wcstol(GetAttrib(L"t", pNode), nullptr, 10) };
+        const int t{ std::wcstol(GetAttrib(L"t", pNode), nullptr, 10) };
         CStringW s;
         s.Format(L"{\\kf%d}", t / 10);
         str += s;

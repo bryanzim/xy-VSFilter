@@ -25,7 +25,7 @@
 #include "../../../dsutil/DSUtil.h"
 
 // hWnd == INVALID_HANDLE_VALUE - get name, hWnd != INVALID_HANDLE_VALUE - show ppage
-static TCHAR* CallPPage(IFilterGraph* pGraph, int idx, HWND hWnd);
+static TCHAR* CallPPage(IFilterGraph* pGraph, const int idx, HWND hWnd);
 
 static HHOOK g_hHook{ static_cast<HHOOK>(INVALID_HANDLE_VALUE) };
 
@@ -39,7 +39,7 @@ static UINT WM_NOTIFYICON{ RegisterWindowMessage(TEXT("MYWM_NOTIFYICON")) };
 
 [[nodiscard]] LRESULT CALLBACK HookProc(const UINT code, const WPARAM wParam, const LPARAM lParam)
 {
-    MSG* msg{ reinterpret_cast<MSG*>(lParam) };
+    MSG* const msg{ reinterpret_cast<MSG*>(lParam) };
 
     if (msg->message == WM_KEYDOWN)
     {
@@ -71,7 +71,7 @@ static UINT WM_NOTIFYICON{ RegisterWindowMessage(TEXT("MYWM_NOTIFYICON")) };
 
 [[nodiscard]] static BOOL CALLBACK enumWindowCallback(const HWND hwnd, const LPARAM lparam)
 {
-    HWND owner{ reinterpret_cast<HWND>(lparam) };
+    const HWND owner{ reinterpret_cast<HWND>(lparam) };
     if (owner == GetWindow(hwnd, GW_OWNER))
     {
         SetForegroundWindow(hwnd);
@@ -118,7 +118,7 @@ class CSystrayWindow : public CWnd
     }
 
 public:
-    explicit CSystrayWindow(SystrayIconData* tbid) : m_tbid(tbid), m_properties_page_showing(false) {}
+    explicit CSystrayWindow(SystrayIconData* const tbid) : m_tbid(tbid), m_properties_page_showing(false) {}
 
 protected:
     DECLARE_MESSAGE_MAP()
@@ -235,15 +235,15 @@ void CSystrayWindow::OnDestroy()
         //		tnid.hIcon = (HICON)LoadImage(AfxGetResourceHandle(), MAKEINTRESOURCE(IDI_ICON1), IMAGE_ICON, 0, 0, LR_LOADTRANSPARENT);
         tnid.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
         tnid.uCallbackMessage = WM_NOTIFYICON;
-        CComQIPtr<IXyOptions> dvs_xy{ m_tbid->dvs };
+        const CComQIPtr<IXyOptions> dvs_xy{ m_tbid->dvs };
         LPWSTR name{ nullptr };
         int chars{ 0 };
         dvs_xy->XyGetString(DirectVobSubXyOptions::STRING_NAME, &name, &chars);
-        CStringW str_name{ name, chars };
+        const CStringW str_name{ name, chars };
         LocalFree(name);
         lstrcpyn(tnid.szTip, str_name.GetString(), _countof(tnid.szTip));
 
-        BOOL res{ Shell_NotifyIcon(NIM_ADD, &tnid) };
+        const BOOL res{ Shell_NotifyIcon(NIM_ADD, &tnid) };
 
         if (tnid.hIcon)
         {
@@ -293,13 +293,13 @@ void CSystrayWindow::OnDestroy()
 
         BeginEnumFilters(m_tbid->graph, pEF, pBF)
         {
-            CString name{ GetFilterName(pBF) };
+            const CString name{ GetFilterName(pBF) };
             if (name.IsEmpty())
             {
                 continue;
             }
 
-            if (CComQIPtr<IAMStreamSelect> pSS{ pBF })
+            if (const CComQIPtr<IAMStreamSelect> pSS{ pBF })
             {
                 pStreams.Add(pSS);
                 names.Add(name);
@@ -312,7 +312,7 @@ void CSystrayWindow::OnDestroy()
 
         for (std::size_t j{ 0U }; j < pStreams.GetCount(); ++j)
         {
-            bool fMMSwitcher{ !names[j].Compare(_T("Morgan Stream Switcher")) };
+            const bool fMMSwitcher{ !names[j].Compare(_T("Morgan Stream Switcher")) };
 
             DWORD cStreams{ 0U };
             pStreams[j]->Count(&cStreams);
@@ -364,7 +364,7 @@ void CSystrayWindow::OnDestroy()
         }
 
         SetForegroundWindow();
-        UINT id{ static_cast<UINT>(popup.TrackPopupMenu(TPM_LEFTBUTTON | TPM_RETURNCMD, p.x, p.y, CWnd::FromHandle(hWnd), 0)) };
+        const UINT id{ static_cast<UINT>(popup.TrackPopupMenu(TPM_LEFTBUTTON | TPM_RETURNCMD, p.x, p.y, CWnd::FromHandle(hWnd), 0)) };
         PostMessage(WM_NULL);
 
         if (id & (1 << 15))
@@ -373,7 +373,7 @@ void CSystrayWindow::OnDestroy()
         }
         else if (id & (1 << 14))
         {
-            if (CComQIPtr<IVideoWindow> pVW{ m_tbid->graph })
+            if (const CComQIPtr<IVideoWindow> pVW{ m_tbid->graph })
             {
                 HWND hwnd;
                 if (SUCCEEDED(pVW->get_Owner(reinterpret_cast<OAHWND*>(&hwnd))) || SUCCEEDED(pVW->get_MessageDrain(reinterpret_cast<OAHWND*>(&hwnd))))
@@ -396,12 +396,12 @@ void CSystrayWindow::OnDestroy()
 
 //
 
-[[nodiscard]] DWORD CALLBACK SystrayThreadProc(void* pParam)
+[[nodiscard]] DWORD CALLBACK SystrayThreadProc(void* const pParam)
 {
     XY_LOG_DEBUG(pParam);
     AFX_MANAGE_STATE(AfxGetStaticModuleState());
 
-    SystrayIconData* tbid{ reinterpret_cast<SystrayIconData*>(pParam) };
+    SystrayIconData* const tbid{ reinterpret_cast<SystrayIconData*>(pParam) };
     ASSERT(tbid);
     CSystrayWindow wnd{ tbid };
     if (!wnd.CreateEx(0, AfxRegisterWndClass(0), _T("DVSWND"), WS_OVERLAPPED, CRect(0, 0, 0, 0), nullptr, 0, nullptr))
@@ -424,15 +424,15 @@ void CSystrayWindow::OnDestroy()
     return 0;
 }
 
-[[nodiscard]] HANDLE CreateSystray(SystrayIconData* data)
+[[nodiscard]] HANDLE CreateSystray(SystrayIconData* const data)
 {
     DWORD tid;
-    HANDLE ret{ CreateThread(0, 0, SystrayThreadProc, data, 0, &tid) };
+    const HANDLE ret{ CreateThread(0, 0, SystrayThreadProc, data, 0, &tid) };
     WaitForSingleObject(data->WndCreatedEvent, INFINITE);
     return ret;
 }
 
-void DeleteSystray(HANDLE* pSystrayThread, SystrayIconData* data)
+void DeleteSystray(HANDLE* pSystrayThread, SystrayIconData* const data)
 {
     ASSERT((data && pSystrayThread));
     XY_LOG_INFO(XY_LOG_VAR_2_STR(*pSystrayThread) << XY_LOG_VAR_2_STR(data->hSystrayWnd));
@@ -461,7 +461,7 @@ void DeleteSystray(HANDLE* pSystrayThread, SystrayIconData* data)
 // TODO: replace this function
 
 // hWnd == INVALID_HANDLE_VALUE - get name, hWnd != INVALID_HANDLE_VALUE - show ppage
-[[nodiscard]] static TCHAR* CallPPage(IFilterGraph* pGraph, const int idx, const HWND hWnd)
+[[nodiscard]] static TCHAR* CallPPage(IFilterGraph* const pGraph, const int idx, const HWND hWnd)
 {
     int i{ 0 };
     // bool fFound = false;
@@ -473,7 +473,7 @@ void DeleteSystray(HANDLE* pSystrayThread, SystrayIconData* data)
 
     BeginEnumFilters(pGraph, pEF, pBF)
     {
-        CComQIPtr<ISpecifyPropertyPages> pSPS{ pBF };
+        const CComQIPtr<ISpecifyPropertyPages> pSPS{ pBF };
         if (!pSPS)
         {
             continue;

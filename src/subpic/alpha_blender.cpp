@@ -24,7 +24,7 @@
 #include "MemSubPic.h"
 #include <boost/scoped_ptr.hpp>
 
-BaseAlphaBlender* BaseAlphaBlender::s_default_alpha_blender = nullptr;
+BaseAlphaBlender* BaseAlphaBlender::s_default_alpha_blender{ nullptr };
 
 [[nodiscard]] BaseAlphaBlender* BaseAlphaBlender::SetupDefaultAlphaBlender(const int src_type, const int dst_type, const int cpu_flags)
 {
@@ -79,7 +79,7 @@ void BaseAlphaBlender::AlphaBlend(const XySubPicPlan src_plans[], const XySubPic
 void BaseAlphaBlender::AlphaBlend(const XySubPicPlan src_plans[], const XySubPicPlan dst_plans[], POINT dst_pos, SIZE size)
 {
     ASSERT((src_plans && dst_plans));
-    int dst_limit_w{ dst_plans[0U].w - dst_pos.x };
+    const int dst_limit_w{ dst_plans[0U].w - dst_pos.x };
     if (size.cx > dst_limit_w)
     {
         size.cx = dst_limit_w;
@@ -88,7 +88,7 @@ void BaseAlphaBlender::AlphaBlend(const XySubPicPlan src_plans[], const XySubPic
     {
         size.cx = src_plans[0U].w;
     }
-    int dst_limit_h{ std::abs(dst_plans[0U].h) - dst_pos.y };
+    const int dst_limit_h{ std::abs(dst_plans[0U].h) - dst_pos.y };
     if (size.cy > dst_limit_h)
     {
         size.cy = dst_limit_h;
@@ -115,7 +115,7 @@ void BaseAlphaBlender::AlphaBlend(const XySubPicPlan src_plans[], const XySubPic
     AlphaBlendNoClip(src_plans, src_rect, dst_plans, dst_pos);
 }
 
-void BaseAlphaBlender::ClipTopLeftToZero(CPoint* src_point, CPoint* dst_point)
+void BaseAlphaBlender::ClipTopLeftToZero(CPoint* const src_point, CPoint* const dst_point)
 
 {
     if (src_point->x < 0)
@@ -153,7 +153,7 @@ void BaseAlphaBlender::LimitPoint(const int limit_x, const int limit_y, CPoint& 
     }
 }
 
-void BaseAlphaBlender::ClipRect(const int src_w, const int src_h, const int dst_w, const int dst_h, CRect* src_rect, CPoint* dst_point)
+void BaseAlphaBlender::ClipRect(const int src_w, const int src_h, const int dst_w, const int dst_h, CRect* const src_rect, CPoint* const dst_point)
 {
     ASSERT((src_rect && dst_point));
     ClipTopLeftToZero(&(src_rect->TopLeft()), dst_point);
@@ -177,8 +177,9 @@ void AlphaBlenderArgbC::AlphaBlendNoClip(const XySubPicPlan src_plans[], const C
     const XySubPicPlan& src{ src_plans[0U] };
     const XySubPicPlan& dst{ dst_plans[0U] }; // copy, because we might modify it
 
-    int w{ src_rect.Width() }, h = src_rect.Height();
-    const BYTE* s{ reinterpret_cast<BYTE*>(src.bits) + src.pitch * src_rect.top + src_rect.left * 4 };
+    const int w{ src_rect.Width() };
+    const int h{ src_rect.Height() };
+    const BYTE* const s{ reinterpret_cast<BYTE*>(src.bits) + src.pitch * src_rect.top + src_rect.left * 4 };
     BYTE* d{ reinterpret_cast<BYTE*>(dst.bits) + dst_pos.x * 4 };
     int dst_pitch{ dst.pitch };
     if (dst.h > 0)
@@ -187,7 +188,7 @@ void AlphaBlenderArgbC::AlphaBlendNoClip(const XySubPicPlan src_plans[], const C
     }
     else
     {
-        int dh{ -dst.h };
+        const int dh{ -dst.h };
         d += dst_pitch * (dh - dst_pos.y - 1);
         dst_pitch = -dst_pitch;
     }
@@ -199,7 +200,7 @@ void AlphaBlenderArgbC::AlphaBlend(const BYTE* src, const int w, const int h, co
     for (int i{ 0 }; i < h; ++i, src += pitch, dst += dst_pitch)
     {
         const BYTE* s2{ src };
-        const BYTE* s2end{ s2 + w * 4U };
+        const BYTE* const s2end{ s2 + w * 4U };
         DWORD* d2{ reinterpret_cast<DWORD*>(dst) };
         for (; s2 < s2end; s2 += 4, ++d2)
         {

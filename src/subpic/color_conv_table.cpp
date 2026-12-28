@@ -1,7 +1,8 @@
 #include "stdafx.h"
 #include "color_conv_table.h"
 #include <cstdint>
-#include <string.h>
+#include <cstring>
+#include <array>
 
 /************************************
 Formula:
@@ -39,71 +40,73 @@ Range:
    B => [0,255]
 ************************************/
 
+using ConvMatrix3x4 = std::array<std::array<float, 4U>, 3U>;
+
 // RGB to YUV
-#define DEFINE_YUV_MATRIX(Kr, Kg, Kb) {                                           \
-    {                        Kr,                   Kg,                        Kb, 0 },                                                            \
+#define DEFINE_YUV_MATRIX(Kr, Kg, Kb) {{                                           \
+    {                        Kr,                   Kg,                        Kb, 0 }, \
     {      -Kr / ((1 - Kb) * 2), -Kg / ((1 - Kb) * 2), (1 - Kb) / ((1 - Kb) * 2), 0 }, \
-    { (1 - Kr) / ((1 - Kr) * 2), -Kg / ((1 - Kr) * 2),      -Kb / ((1 - Kr) * 2), 0 }  \
-}
+    { (1 - Kr) / ((1 - Kr) * 2), -Kg / ((1 - Kr) * 2),      -Kb / ((1 - Kr) * 2), 0 } \
+}}
 
 // YUV to RGB: INV stand for inverse
-#define DEFINE_YUV_MATRIX_INV(Kr, Kg, Kb) {                     \
-    { 1,                       0,            2 * (1 - Kr), 0 },                                  \
+#define DEFINE_YUV_MATRIX_INV(Kr, Kg, Kb) {{                     \
+    { 1,                       0,            2 * (1 - Kr), 0 }, \
     { 1, -2 * (1 - Kb) * Kb / Kg, -2 * (1 - Kr) * Kr / Kg, 0 }, \
-    { 1,            2 * (1 - Kb),                       0, 0 }                                   \
- }
+    { 1,            2 * (1 - Kb),                       0, 0 }  \
+}}
 
-const float MATRIX_BT_601[3U][4U] = DEFINE_YUV_MATRIX(0.299f, 0.587f, 0.114f);
-const float MATRIX_BT_601_INV[3U][4U] = DEFINE_YUV_MATRIX_INV(0.299f, 0.587f, 0.114f);
-const float MATRIX_BT_709[3U][4U] = DEFINE_YUV_MATRIX(0.2126f, 0.7152f, 0.0722f);
-const float MATRIX_BT_709_INV[3U][4U] = DEFINE_YUV_MATRIX_INV(0.2126f, 0.7152f, 0.0722f);
-const float MATRIX_BT_2020[3U][4U] = DEFINE_YUV_MATRIX(0.2627f, 0.678f, 0.0593f);
-const float MATRIX_BT_2020_INV[3U][4U] = DEFINE_YUV_MATRIX_INV(0.2627f, 0.678f, 0.0593f);
-const float YUV_PC[3U][4U] = {
+const ConvMatrix3x4 MATRIX_BT_601 DEFINE_YUV_MATRIX(0.299f, 0.587f, 0.114f);
+const ConvMatrix3x4 MATRIX_BT_601_INV DEFINE_YUV_MATRIX_INV(0.299f, 0.587f, 0.114f);
+const ConvMatrix3x4 MATRIX_BT_709 DEFINE_YUV_MATRIX(0.2126f, 0.7152f, 0.0722f);
+const ConvMatrix3x4 MATRIX_BT_709_INV DEFINE_YUV_MATRIX_INV(0.2126f, 0.7152f, 0.0722f);
+const ConvMatrix3x4 MATRIX_BT_2020 DEFINE_YUV_MATRIX(0.2627f, 0.678f, 0.0593f);
+const ConvMatrix3x4 MATRIX_BT_2020_INV DEFINE_YUV_MATRIX_INV(0.2627f, 0.678f, 0.0593f);
+const ConvMatrix3x4 YUV_PC{{
     { 255,   0,   0,   0 },
     {   0, 255,   0, 128 },
     {   0,   0, 255, 128 }
-};
-const float YUV_PC_INV[3U][4U] = {
+}};
+const ConvMatrix3x4 YUV_PC_INV{{
     { 1 / 255.0f,          0,          0,             0 },
     {          0, 1 / 255.0f,          0, -128 / 255.0f },
     {          0,          0, 1 / 255.0f, -128 / 255.0f }
-};
-const float YUV_TV[3U][4U] = {
+}};
+const ConvMatrix3x4 YUV_TV{{
     { 219,   0,   0,  16 },
     {   0, 224,   0, 128 },
     {   0,   0, 224, 128 }
-};
-const float YUV_TV_INV[3U][4U] = {
+}};
+const ConvMatrix3x4 YUV_TV_INV{{
     { 1 / 219.0f,          0,          0,  -16 / 219.0f },
     {          0, 1 / 224.0f,          0, -128 / 224.0f },
     {          0,          0, 1 / 224.0f, -128 / 224.0f }
-};
-const float RGB_PC[3U][4U] = {
+}};
+const ConvMatrix3x4 RGB_PC{{
     { 255,   0,   0, 0 },
     {   0, 255,   0, 0 },
     {   0,   0, 255, 0 }
-};
-const float RGB_PC_INV[3U][4U] = {
+}};
+const ConvMatrix3x4 RGB_PC_INV{{
     { 1 / 255.0f,          0,          0, 0 },
     {          0, 1 / 255.0f,          0, 0 },
     {          0,          0, 1 / 255.0f, 0 }
-};
-const float RGB_TV[3U][4U] = {
+}};
+const ConvMatrix3x4 RGB_TV{{
     { 219,   0,   0, 16 },
     {   0, 219,   0, 16 },
     {   0,   0, 219, 16 }
-};
-const float RGB_TV_INV[3U][4U] = {
+}};
+const ConvMatrix3x4 RGB_TV_INV{{
     { 1 / 219.0f,          0,          0, -16 / 219.0f },
     {          0, 1 / 219.0f,          0, -16 / 219.0f },
     {          0,          0, 1 / 219.0f, -16 / 219.0f }
-};
-const float IDENTITY[3U][4U] = {
+}};
+const ConvMatrix3x4 IDENTITY{{
     { 1, 0, 0, 0 },
     { 0, 1, 0, 0 },
     { 0, 0, 1, 0 }
-};
+}};
 
 [[nodiscard]] inline int clip(int value, const int upper_bound)
 
@@ -114,7 +117,7 @@ const float IDENTITY[3U][4U] = {
 
 #define E(M, i, j) M[i * 4 + j]
 
-void MultiplyMatrix(float* lhs_in_out, const float* rhs)
+void MultiplyMatrix(float* const lhs_in_out, const float* const rhs)
 {
     float tmp1;
     float tmp2;
@@ -171,34 +174,34 @@ public:
     virtual ~ConvMatrix();
 
     [[nodiscard]] bool Init();
-    [[nodiscard]] DWORD Convert(int x1, int x2, int x3, int in_level, int in_type, int out_level, int out_type);
-    [[nodiscard]] static DWORD DoConvert(int x1, int x2, int x3, const int* matrix);
+    [[nodiscard]] DWORD Convert(const int x1, const int x2, const int x3, const int in_level, const int in_type, const int out_level, const int out_type);
+    [[nodiscard]] static DWORD DoConvert(const int x1, const int x2, const int x3, const int* const matrix);
 
-    [[nodiscard]] DWORD VSFilterCompactCorretion(int r8, int g8, int b8, int output_rgb_level);
-    void InitMatrix(int in_level, int in_type, int out_level, int out_type);
+    [[nodiscard]] DWORD VSFilterCompactCorretion(const int r8, const int g8, const int b8, const int output_rgb_level);
+    void InitMatrix(const int in_level, const int in_type, const int out_level, const int out_type);
     void InitVSFilterCompactCorretionMatrix();
 
 private:
-    const float* MATRIX_DE_QUAN[LEVEL_COUNT][COLOR_COUNT];
-    const float* MATRIX_INV_TRANS[COLOR_COUNT];
-    const float* MATRIX_TRANS[COLOR_COUNT];
-    const float* MATRIX_QUAN[LEVEL_COUNT][COLOR_COUNT];
+    std::array<std::array<const float*, COLOR_COUNT>, LEVEL_COUNT> MATRIX_DE_QUAN{};
+    std::array<const float*, COLOR_COUNT> MATRIX_INV_TRANS{};
+    std::array<const float*, COLOR_COUNT> MATRIX_TRANS{};
+    std::array<std::array<const float*, COLOR_COUNT>, LEVEL_COUNT> MATRIX_QUAN{};
 
     // m_matrix[in_level][in_type][out_level][out_type]
-    int* m_matrix[LEVEL_COUNT][COLOR_COUNT][LEVEL_COUNT][COLOR_COUNT];
+    std::array<std::array<std::array<std::array<int*, COLOR_COUNT>, LEVEL_COUNT>, COLOR_COUNT>, LEVEL_COUNT> m_matrix{};
 
-    int m_matrix_vsfilter_compact_corretion[LEVEL_COUNT][3U][4U];
+    std::array<std::array<std::array<int, 4U>, 3U>, LEVEL_COUNT> m_matrix_vsfilter_compact_corretion{};
 };
 
 ConvMatrix::ConvMatrix()
 {
-    std::memset(m_matrix, 0, LEVEL_COUNT * COLOR_COUNT * LEVEL_COUNT * COLOR_COUNT * sizeof(float*));
+    std::memset(m_matrix.data(), 0, LEVEL_COUNT * COLOR_COUNT * LEVEL_COUNT * COLOR_COUNT * sizeof(float*));
 }
 
 ConvMatrix::~ConvMatrix()
 
 {
-    int** p_matrix{ reinterpret_cast<int**>(m_matrix) };
+    int** const p_matrix{ reinterpret_cast<int**>(m_matrix.data()) };
     for (int i{ 0 }; i < LEVEL_COUNT * COLOR_COUNT * LEVEL_COUNT * COLOR_COUNT; ++i)
     {
         if (p_matrix[i])
@@ -268,8 +271,8 @@ void ConvMatrix::InitMatrix(const int in_level, const int in_type, const int out
     out_matrix = DEBUG_NEW int[3U * 4];
     ASSERT(out_matrix);
 
-    float matrix[3U][4U];
-    float* p_matrix{ &matrix[0U][0U] };
+    ConvMatrix3x4 matrix{};
+    float* const p_matrix{ &matrix[0U][0U] };
     std::memcpy(p_matrix, MATRIX_QUAN[out_level][out_type], 3 * 4 * sizeof(float));
     MultiplyMatrix(p_matrix, MATRIX_TRANS[out_type]);
     MultiplyMatrix(p_matrix, MATRIX_INV_TRANS[in_type]);
@@ -285,8 +288,8 @@ void ConvMatrix::InitVSFilterCompactCorretionMatrix()
 {
     int* out_matrix{ &m_matrix_vsfilter_compact_corretion[LEVEL_PC][0U][0U] };
 
-    float matrix[3U][4U];
-    float* p_matrix{ &matrix[0U][0U] };
+    ConvMatrix3x4 matrix{};
+    float* const p_matrix{ &matrix[0U][0U] };
     std::memcpy(p_matrix, MATRIX_INV_TRANS[COLOR_YUV_709], 3 * 4 * sizeof(float));
     MultiplyMatrix(p_matrix, MATRIX_TRANS[COLOR_YUV_601]);
     for (int i{ 0 }; i < 3 * 4; ++i)
@@ -309,7 +312,7 @@ void ConvMatrix::InitVSFilterCompactCorretionMatrix()
 
 [[nodiscard]] DWORD ConvMatrix::Convert(const int x1, const int x2, const int x3, const int in_level, const int in_type, const int out_level, const int out_type)
 {
-    int*& matrix_int{ m_matrix[in_level][in_type][out_level][out_type] };
+    int* const& matrix_int{ m_matrix[in_level][in_type][out_level][out_type] };
     if (!matrix_int)
     {
         InitMatrix(in_level, in_type, out_level, out_type);
@@ -318,7 +321,7 @@ void ConvMatrix::InitVSFilterCompactCorretionMatrix()
     return DoConvert(x1, x2, x3, matrix_int);
 }
 
-[[nodiscard]] DWORD ConvMatrix::DoConvert(const int x1, const int x2, const int x3, const int* matrix)
+[[nodiscard]] DWORD ConvMatrix::DoConvert(const int x1, const int x2, const int x3, const int* const matrix)
 {
     ASSERT(matrix);
     int tmp1{ (E(matrix, 0, 0) * x1 + E(matrix, 0, 1) * x2 + E(matrix, 0, 2) * x3 + E(matrix, 0, 3) + (1 << 15)) >> 16 };
@@ -345,16 +348,16 @@ struct RGBLevelInfo
 {
     int low, size;
 };
-const RGBLevelInfo RGB_LVL_PC = { 0, 255 };
-const RGBLevelInfo RGB_LVL_TV = { 16, 219 };
+const RGBLevelInfo RGB_LVL_PC{ 0, 255 };
+const RGBLevelInfo RGB_LVL_TV{ 16, 219 };
 
 struct YUVLevelInfo
 {
     int y_low, y_size;
     int u_mid, u_size;
 };
-const YUVLevelInfo YUV_LVL_PC = { 0, 255, 128, 255 };
-const YUVLevelInfo YUV_LVL_TV = { 16, 219, 128, 224 };
+const YUVLevelInfo YUV_LVL_PC{ 0, 255, 128, 255 };
+const YUVLevelInfo YUV_LVL_TV{ 16, 219, 128, 224 };
 
 namespace
 {
@@ -379,105 +382,105 @@ namespace
     }
 }
 
-#define FLOAT_TO_FIXED(f, SCALE) int((f) * (SCALE) + 0.5)
+#define FLOAT_TO_FIXED(f, SCALE) static_cast<int>((f) * (SCALE) + 0.5)
 
-#define DEFINE_RGB2YUV_FUNC(func, RGB_LEVEL, YUV_LEVEL, Kr, Kg, Kb, YUV_POS)                  \
-    DWORD func(int r8, int g8, int b8)                                                        \
-    {                                                                                         \
-        r8 -= RGB_LEVEL.low;                                                                  \
-        g8 -= RGB_LEVEL.low;                                                                  \
-        b8 -= RGB_LEVEL.low;                                                                  \
-        const int INT_Kr{ int(Kr * FRACTION_SCALE + 0.5) };                                   \
-        const int INT_Kg{ int(Kg * FRACTION_SCALE + 0.5) };                                   \
-        const int INT_Kb{ int(Kb * FRACTION_SCALE + 0.5) };                                   \
-        const int Y_CU{ int(0.5 / (1 - Kb) * 4096 + 0.5) };                                   \
-        const int Y_CV{ int(0.5 / (1 - Kr) * 4096 + 0.5) };                                   \
-        const int Y_SCALE{ int(1.0 * YUV_LEVEL.y_size / RGB_LEVEL.size * 4096 + 0.5) };       \
-        const int U_SCALE{ int(1.0 * YUV_LEVEL.u_size / RGB_LEVEL.size * 4096 + 0.5) };       \
-                                                                                              \
-        int y{ INT_Kr * r8 + INT_Kg * g8 + INT_Kb * b8 };                                     \
-        int u{ RoundFixed12(((static_cast<std::int64_t>(b8) << FRACTION_BITS) - y) * Y_CU) }; \
-        int v{ RoundFixed12(((static_cast<std::int64_t>(r8) << FRACTION_BITS) - y) * Y_CV) }; \
-        y = Y_SCALE == 4096 ? y : RoundFixed12(static_cast<std::int64_t>(y) * Y_SCALE);       \
-        u = U_SCALE == 4096 ? u : RoundFixed12(static_cast<std::int64_t>(u) * U_SCALE);       \
-        v = U_SCALE == 4096 ? v : RoundFixed12(static_cast<std::int64_t>(v) * U_SCALE);       \
-        y = (y + (YUV_LEVEL.y_low * FRACTION_SCALE + FRACTION_SCALE / 2)) >> FRACTION_BITS;   \
-        u = (u + (YUV_LEVEL.u_mid * FRACTION_SCALE + FRACTION_SCALE / 2)) >> FRACTION_BITS;   \
-        v = (v + (YUV_LEVEL.u_mid * FRACTION_SCALE + FRACTION_SCALE / 2)) >> FRACTION_BITS;   \
-        y = clip(y, 255);                                                                     \
-        u = clip(u, 255);                                                                     \
-        v = clip(v, 255);                                                                     \
-        return (y << YUV_POS.y) | (u << YUV_POS.u) | (v << YUV_POS.v);                        \
+#define DEFINE_RGB2YUV_FUNC(func, RGB_LEVEL, YUV_LEVEL, Kr, Kg, Kb, YUV_POS)                         \
+    DWORD func(int r8, int g8, int b8)                                                               \
+    {                                                                                                \
+        r8 -= RGB_LEVEL.low;                                                                         \
+        g8 -= RGB_LEVEL.low;                                                                         \
+        b8 -= RGB_LEVEL.low;                                                                         \
+        const int INT_Kr{ static_cast<int>(Kr * FRACTION_SCALE + 0.5) };                             \
+        const int INT_Kg{ static_cast<int>(Kg * FRACTION_SCALE + 0.5) };                             \
+        const int INT_Kb{ static_cast<int>(Kb * FRACTION_SCALE + 0.5) };                             \
+        const int Y_CU{ static_cast<int>(0.5 / (1 - Kb) * 4096 + 0.5) };                             \
+        const int Y_CV{ static_cast<int>(0.5 / (1 - Kr) * 4096 + 0.5) };                             \
+        const int Y_SCALE{ static_cast<int>(1.0 * YUV_LEVEL.y_size / RGB_LEVEL.size * 4096 + 0.5) }; \
+        const int U_SCALE{ static_cast<int>(1.0 * YUV_LEVEL.u_size / RGB_LEVEL.size * 4096 + 0.5) }; \
+                                                                                                     \
+        int y{ INT_Kr * r8 + INT_Kg * g8 + INT_Kb * b8 };                                            \
+        int u{ RoundFixed12(((static_cast<std::int64_t>(b8) << FRACTION_BITS) - y) * Y_CU) };        \
+        int v{ RoundFixed12(((static_cast<std::int64_t>(r8) << FRACTION_BITS) - y) * Y_CV) };        \
+        y = Y_SCALE == 4096 ? y : RoundFixed12(static_cast<std::int64_t>(y) * Y_SCALE);              \
+        u = U_SCALE == 4096 ? u : RoundFixed12(static_cast<std::int64_t>(u) * U_SCALE);              \
+        v = U_SCALE == 4096 ? v : RoundFixed12(static_cast<std::int64_t>(v) * U_SCALE);              \
+        y = (y + (YUV_LEVEL.y_low * FRACTION_SCALE + FRACTION_SCALE / 2)) >> FRACTION_BITS;          \
+        u = (u + (YUV_LEVEL.u_mid * FRACTION_SCALE + FRACTION_SCALE / 2)) >> FRACTION_BITS;          \
+        v = (v + (YUV_LEVEL.u_mid * FRACTION_SCALE + FRACTION_SCALE / 2)) >> FRACTION_BITS;          \
+        y = clip(y, 255);                                                                            \
+        u = clip(u, 255);                                                                            \
+        v = clip(v, 255);                                                                            \
+        return (y << YUV_POS.y) | (u << YUV_POS.u) | (v << YUV_POS.v);                               \
     }
 
-#define DEFINE_YUV2RGB_FUNC(func, RGB_LEVEL, YUV_LEVEL, Kr, Kg, Kb)                                        \
-    DWORD func(int y8, int u8, int v8)                                                                     \
-    {                                                                                                      \
-        const int Y_SCALE{ int(1.0 * RGB_LEVEL.size / YUV_LEVEL.y_size * FRACTION_SCALE + 0.5) };          \
-        const int U_SCALE{ int(1.0 * RGB_LEVEL.size / YUV_LEVEL.u_size * (FRACTION_SCALE / 4096) + 0.5) }; \
-        y8 = (y8 - YUV_LEVEL.y_low) * Y_SCALE;                                                             \
-        u8 = (u8 - YUV_LEVEL.u_mid) * U_SCALE;                                                             \
-        v8 = (v8 - YUV_LEVEL.u_mid) * U_SCALE;                                                             \
-        const int INT_RV{ int(2 * (1 - Kr) * 4096 + 0.5) };                                                \
-        const int INT_GU{ int(-2 * (1 - Kb) * Kb / Kg * 4096 + 0.5) };                                     \
-        const int INT_GV{ int(-2 * (1 - Kr) * Kr / Kg * 4096 + 0.5) };                                     \
-        const int INT_BU{ int(2 * (1 - Kb) * 4096 + 0.5) };                                                \
-                                                                                                           \
-        int r{ (y8 + 0 + INT_RV * v8 + FRACTION_SCALE / 2) >> FRACTION_BITS };                             \
-        int g{ (y8 + INT_GU * u8 + INT_GV * v8 + FRACTION_SCALE / 2) >> FRACTION_BITS };                   \
-        int b{ (y8 + INT_BU * u8 + 0 + FRACTION_SCALE / 2) >> FRACTION_BITS };                             \
-        r = clip(r, RGB_LEVEL.size);                                                                       \
-        g = clip(g, RGB_LEVEL.size);                                                                       \
-        b = clip(b, RGB_LEVEL.size);                                                                       \
-        r += RGB_LEVEL.low;                                                                                \
-        g += RGB_LEVEL.low;                                                                                \
-        b += RGB_LEVEL.low;                                                                                \
-        return (r << 16) | (g << 8) | b;                                                                   \
+#define DEFINE_YUV2RGB_FUNC(func, RGB_LEVEL, YUV_LEVEL, Kr, Kg, Kb)                                                     \
+    DWORD func(int y8, int u8, int v8)                                                                                  \
+    {                                                                                                                   \
+        const int Y_SCALE{ static_cast<int>(1.0 * RGB_LEVEL.size / YUV_LEVEL.y_size * FRACTION_SCALE + 0.5) };          \
+        const int U_SCALE{ static_cast<int>(1.0 * RGB_LEVEL.size / YUV_LEVEL.u_size * (FRACTION_SCALE / 4096) + 0.5) }; \
+        y8 = (y8 - YUV_LEVEL.y_low) * Y_SCALE;                                                                          \
+        u8 = (u8 - YUV_LEVEL.u_mid) * U_SCALE;                                                                          \
+        v8 = (v8 - YUV_LEVEL.u_mid) * U_SCALE;                                                                          \
+        const int INT_RV{ static_cast<int>(2 * (1 - Kr) * 4096 + 0.5) };                                                \
+        const int INT_GU{ static_cast<int>(-2 * (1 - Kb) * Kb / Kg * 4096 + 0.5) };                                     \
+        const int INT_GV{ static_cast<int>(-2 * (1 - Kr) * Kr / Kg * 4096 + 0.5) };                                     \
+        const int INT_BU{ static_cast<int>(2 * (1 - Kb) * 4096 + 0.5) };                                                \
+                                                                                                                        \
+        int r{ (y8 + 0 + INT_RV * v8 + FRACTION_SCALE / 2) >> FRACTION_BITS };                                          \
+        int g{ (y8 + INT_GU * u8 + INT_GV * v8 + FRACTION_SCALE / 2) >> FRACTION_BITS };                                \
+        int b{ (y8 + INT_BU * u8 + 0 + FRACTION_SCALE / 2) >> FRACTION_BITS };                                          \
+        r = clip(r, RGB_LEVEL.size);                                                                                    \
+        g = clip(g, RGB_LEVEL.size);                                                                                    \
+        b = clip(b, RGB_LEVEL.size);                                                                                    \
+        r += RGB_LEVEL.low;                                                                                             \
+        g += RGB_LEVEL.low;                                                                                             \
+        b += RGB_LEVEL.low;                                                                                             \
+        return (r << 16) | (g << 8) | b;                                                                                \
     }
 
-#define DEFINE_PREMUL_ARGB2AYUV_FUNC(func, RGB_LEVEL, YUV_LEVEL, Kr, Kg, Kb, YUV_POS)         \
-    DWORD func(int a8, int r8, int g8, int b8)                                                \
-    {                                                                                         \
-        r8 -= RGB_LEVEL.low;                                                                  \
-        g8 -= RGB_LEVEL.low;                                                                  \
-        b8 -= RGB_LEVEL.low;                                                                  \
-        const int INT_Kr{ int(Kr * FRACTION_SCALE + 0.5) };                                   \
-        const int INT_Kg{ int(Kg * FRACTION_SCALE + 0.5) };                                   \
-        const int INT_Kb{ int(Kb * FRACTION_SCALE + 0.5) };                                   \
-        const int Y_CU{ int(0.5 / (1 - Kb) * 4096 + 0.5) };                                   \
-        const int Y_CV{ int(0.5 / (1 - Kr) * 4096 + 0.5) };                                   \
-        const int Y_SCALE{ int(1.0 * YUV_LEVEL.y_size / RGB_LEVEL.size * 4096 + 0.5) };       \
-        const int U_SCALE{ int(1.0 * YUV_LEVEL.u_size / RGB_LEVEL.size * 4096 + 0.5) };       \
-                                                                                              \
-        int a{ (256 - a8) << (FRACTION_BITS - 8) };                                           \
-        int y{ INT_Kr * r8 + INT_Kg * g8 + INT_Kb * b8 };                                     \
-        int u{ RoundFixed12(((static_cast<std::int64_t>(b8) << FRACTION_BITS) - y) * Y_CU) }; \
-        int v{ RoundFixed12(((static_cast<std::int64_t>(r8) << FRACTION_BITS) - y) * Y_CV) }; \
-        y = Y_SCALE == 4096 ? y : RoundFixed12(static_cast<std::int64_t>(y) * Y_SCALE);       \
-        u = U_SCALE == 4096 ? u : RoundFixed12(static_cast<std::int64_t>(u) * U_SCALE);       \
-        v = U_SCALE == 4096 ? v : RoundFixed12(static_cast<std::int64_t>(v) * U_SCALE);       \
-        y = (y + YUV_LEVEL.y_low * a + FRACTION_SCALE / 2) >> FRACTION_BITS;                  \
-        u = (u + YUV_LEVEL.u_mid * a + FRACTION_SCALE / 2) >> FRACTION_BITS;                  \
-        v = (v + YUV_LEVEL.u_mid * a + FRACTION_SCALE / 2) >> FRACTION_BITS;                  \
-        y = clip(y, 255);                                                                     \
-        u = clip(u, 255);                                                                     \
-        v = clip(v, 255);                                                                     \
-        return (y << YUV_POS.y) | (u << YUV_POS.u) | (v << YUV_POS.v);                        \
+#define DEFINE_PREMUL_ARGB2AYUV_FUNC(func, RGB_LEVEL, YUV_LEVEL, Kr, Kg, Kb, YUV_POS)                \
+    DWORD func(const int a8, int r8, int g8, int b8)                                                       \
+    {                                                                                                \
+        r8 -= RGB_LEVEL.low;                                                                         \
+        g8 -= RGB_LEVEL.low;                                                                         \
+        b8 -= RGB_LEVEL.low;                                                                         \
+        const int INT_Kr{ static_cast<int>(Kr * FRACTION_SCALE + 0.5) };                             \
+        const int INT_Kg{ static_cast<int>(Kg * FRACTION_SCALE + 0.5) };                             \
+        const int INT_Kb{ static_cast<int>(Kb * FRACTION_SCALE + 0.5) };                             \
+        const int Y_CU{ static_cast<int>(0.5 / (1 - Kb) * 4096 + 0.5) };                             \
+        const int Y_CV{ static_cast<int>(0.5 / (1 - Kr) * 4096 + 0.5) };                             \
+        const int Y_SCALE{ static_cast<int>(1.0 * YUV_LEVEL.y_size / RGB_LEVEL.size * 4096 + 0.5) }; \
+        const int U_SCALE{ static_cast<int>(1.0 * YUV_LEVEL.u_size / RGB_LEVEL.size * 4096 + 0.5) }; \
+                                                                                                     \
+        const int a{ (256 - a8) << (FRACTION_BITS - 8) };                                                  \
+        int y{ INT_Kr * r8 + INT_Kg * g8 + INT_Kb * b8 };                                            \
+        int u{ RoundFixed12(((static_cast<std::int64_t>(b8) << FRACTION_BITS) - y) * Y_CU) };        \
+        int v{ RoundFixed12(((static_cast<std::int64_t>(r8) << FRACTION_BITS) - y) * Y_CV) };        \
+        y = Y_SCALE == 4096 ? y : RoundFixed12(static_cast<std::int64_t>(y) * Y_SCALE);              \
+        u = U_SCALE == 4096 ? u : RoundFixed12(static_cast<std::int64_t>(u) * U_SCALE);              \
+        v = U_SCALE == 4096 ? v : RoundFixed12(static_cast<std::int64_t>(v) * U_SCALE);              \
+        y = (y + YUV_LEVEL.y_low * a + FRACTION_SCALE / 2) >> FRACTION_BITS;                         \
+        u = (u + YUV_LEVEL.u_mid * a + FRACTION_SCALE / 2) >> FRACTION_BITS;                         \
+        v = (v + YUV_LEVEL.u_mid * a + FRACTION_SCALE / 2) >> FRACTION_BITS;                         \
+        y = clip(y, 255);                                                                            \
+        u = clip(u, 255);                                                                            \
+        v = clip(v, 255);                                                                            \
+        return (y << YUV_POS.y) | (u << YUV_POS.u) | (v << YUV_POS.v);                               \
     }
 
-#define DEFINE_RGB2Y_FUNC(func, RGB_LEVEL, YUV_LEVEL, Kr, Kg, Kb)                           \
-    DWORD func(int r8, int g8, int b8)                                                      \
-    {                                                                                       \
-        const int INT_Kr{ int(Kr * FRACTION_SCALE + 0.5) };                                 \
-        const int INT_Kg{ int(Kg * FRACTION_SCALE + 0.5) };                                 \
-        const int INT_Kb{ int(Kb * FRACTION_SCALE + 0.5) };                                 \
-        const int Y_SCALE{ int(1.0 * YUV_LEVEL.y_size / RGB_LEVEL.size * 4096 + 0.5) };     \
-                                                                                            \
-        int y{ INT_Kr * r8 + INT_Kg * g8 + INT_Kb * b8 - RGB_LEVEL.low };                   \
-        y = Y_SCALE == 4096 ? y : RoundFixed12(static_cast<std::int64_t>(y) * Y_SCALE);     \
-        y = (y + (YUV_LEVEL.y_low * FRACTION_SCALE + FRACTION_SCALE / 2)) >> FRACTION_BITS; \
-        y = clip(y, 255);                                                                   \
-        return y;                                                                           \
+#define DEFINE_RGB2Y_FUNC(func, RGB_LEVEL, YUV_LEVEL, Kr, Kg, Kb)                                    \
+    DWORD func(int r8, int g8, int b8)                                                               \
+    {                                                                                                \
+        const int INT_Kr{ static_cast<int>(Kr * FRACTION_SCALE + 0.5) };                             \
+        const int INT_Kg{ static_cast<int>(Kg * FRACTION_SCALE + 0.5) };                             \
+        const int INT_Kb{ static_cast<int>(Kb * FRACTION_SCALE + 0.5) };                             \
+        const int Y_SCALE{ static_cast<int>(1.0 * YUV_LEVEL.y_size / RGB_LEVEL.size * 4096 + 0.5) }; \
+                                                                                                     \
+        int y{ INT_Kr * r8 + INT_Kg * g8 + INT_Kb * b8 - RGB_LEVEL.low };                            \
+        y = Y_SCALE == 4096 ? y : RoundFixed12(static_cast<std::int64_t>(y) * Y_SCALE);              \
+        y = (y + (YUV_LEVEL.y_low * FRACTION_SCALE + FRACTION_SCALE / 2)) >> FRACTION_BITS;          \
+        y = clip(y, 255);                                                                            \
+        return y;                                                                                    \
     }
 
 [[nodiscard]] DWORD RGB_PC_TO_YUV_TV_601(int r8, int g8, int b8);
@@ -556,8 +559,8 @@ using YuvRangeType = ColorConvTable::YuvRangeType;
 class ConvFunc
 {
 public:
-    ConvFunc(YuvMatrixType yuv_type, YuvRangeType range);
-    [[nodiscard]] bool InitConvFunc(YuvMatrixType yuv_type, YuvRangeType range);
+    ConvFunc(const YuvMatrixType yuv_type, const YuvRangeType range);
+    [[nodiscard]] bool InitConvFunc(const YuvMatrixType yuv_type, const YuvRangeType range);
 
     using R8G8B8ToYuvFunc = DWORD (*)(int r8, int g8, int b8);
     using PreMulArgbToAyuvFunc = DWORD (*)(int a8, int r8, int g8, int b8);
@@ -581,7 +584,7 @@ ConvFunc s_default_conv_set(ColorConvTable::BT601, ColorConvTable::RANGE_TV);
 [[nodiscard]] bool ConvFunc::InitConvFunc(const YuvMatrixType yuv_type, const YuvRangeType range)
 
 {
-    bool result{ true };
+    const bool result{ true };
 
     if ((yuv_type == ColorConvTable::BT601) && (range == ColorConvTable::RANGE_TV))
     {
@@ -664,7 +667,7 @@ ConvFunc s_default_conv_set(ColorConvTable::BT601, ColorConvTable::RANGE_TV);
     return result;
 }
 
-ConvFunc::ConvFunc(YuvMatrixType yuv_type, YuvRangeType range)
+ConvFunc::ConvFunc(const YuvMatrixType yuv_type, const YuvRangeType range)
 {
     static_cast<void>(_conv_matrix.Init());
 
@@ -775,33 +778,33 @@ void ColorConvTable::SetDefaultConvType(const YuvMatrixType yuv_type, const YuvR
 
 [[nodiscard]] DWORD ColorConvTable::Argb2Auyv(const DWORD argb)
 {
-    int r{ (argb & 0x00ff0000) >> 16 };
-    int g{ (argb & 0x0000ff00) >> 8 };
-    int b{ (argb & 0x000000ff) };
+    const int r{ (argb & 0x00ff0000) >> 16 };
+    const int g{ (argb & 0x0000ff00) >> 8 };
+    const int b{ (argb & 0x000000ff) };
     return (argb & 0xff000000) | s_default_conv_set.r8g8b8_to_uyv_func(r, g, b);
 }
 
 [[nodiscard]] DWORD ColorConvTable::Argb2Ayuv(const DWORD argb)
 {
-    int r{ (argb & 0x00ff0000) >> 16 };
-    int g{ (argb & 0x0000ff00) >> 8 };
-    int b{ (argb & 0x000000ff) };
+    const int r{ (argb & 0x00ff0000) >> 16 };
+    const int g{ (argb & 0x0000ff00) >> 8 };
+    const int b{ (argb & 0x000000ff) };
     return (argb & 0xff000000) | s_default_conv_set.r8g8b8_to_yuv_func(r, g, b);
 }
 
 [[nodiscard]] DWORD ColorConvTable::Argb2Ayuv_TV_BT601(const DWORD argb)
 {
-    int r{ (argb & 0x00ff0000) >> 16 };
-    int g{ (argb & 0x0000ff00) >> 8 };
-    int b{ (argb & 0x000000ff) };
+    const int r{ (argb & 0x00ff0000) >> 16 };
+    const int g{ (argb & 0x0000ff00) >> 8 };
+    const int b{ (argb & 0x000000ff) };
     return (argb & 0xff000000) | RGB_PC_TO_YUV_TV_601(r, g, b);
 }
 
 [[nodiscard]] DWORD ColorConvTable::Ayuv2Auyv(const DWORD ayuv)
 
 {
-    int y{ static_cast<int>((ayuv & 0x00ff0000) >> 8) };
-    int u{ static_cast<int>((ayuv & 0x0000ff00) << 8) };
+    const int y{ static_cast<int>((ayuv & 0x00ff0000) >> 8) };
+    const int u{ static_cast<int>((ayuv & 0x0000ff00) << 8) };
     return (ayuv & 0xff0000ff) | u | y;
 }
 
@@ -817,67 +820,67 @@ void ColorConvTable::SetDefaultConvType(const YuvMatrixType yuv_type, const YuvR
 
 [[nodiscard]] DWORD ColorConvTable::Ayuv2Argb_TV_BT601(const DWORD ayuv)
 {
-    int y{ (ayuv & 0x00ff0000) >> 16 };
-    int u{ (ayuv & 0x0000ff00) >> 8 };
-    int v{ (ayuv & 0x000000ff) };
+    const int y{ (ayuv & 0x00ff0000) >> 16 };
+    const int u{ (ayuv & 0x0000ff00) >> 8 };
+    const int v{ (ayuv & 0x000000ff) };
     return (ayuv & 0xff000000) | YUV_TV_TO_RGB_PC_601(y, u, v);
 }
 
 [[nodiscard]] DWORD ColorConvTable::Ayuv2Argb_TV_BT709(const DWORD ayuv)
 {
-    int y{ (ayuv & 0x00ff0000) >> 16 };
-    int u{ (ayuv & 0x0000ff00) >> 8 };
-    int v{ (ayuv & 0x000000ff) };
+    const int y{ (ayuv & 0x00ff0000) >> 16 };
+    const int u{ (ayuv & 0x0000ff00) >> 8 };
+    const int v{ (ayuv & 0x000000ff) };
     return (ayuv & 0xff000000) | YUV_TV_TO_RGB_PC_709(y, u, v);
 }
 
 [[nodiscard]] DWORD ColorConvTable::Ayuv2Argb_TV_BT2020(const DWORD ayuv)
 {
-    int y{ (ayuv & 0x00ff0000) >> 16 };
-    int u{ (ayuv & 0x0000ff00) >> 8 };
-    int v{ (ayuv & 0x000000ff) };
+    const int y{ (ayuv & 0x00ff0000) >> 16 };
+    const int u{ (ayuv & 0x0000ff00) >> 8 };
+    const int v{ (ayuv & 0x000000ff) };
     return (ayuv & 0xff000000) | YUV_TV_TO_RGB_PC_2020(y, u, v);
 }
 
 [[nodiscard]] DWORD ColorConvTable::Ayuv2Argb(const DWORD ayuv)
 {
-    int y{ (ayuv & 0x00ff0000) >> 16 };
-    int u{ (ayuv & 0x0000ff00) >> 8 };
-    int v{ (ayuv & 0x000000ff) };
+    const int y{ (ayuv & 0x00ff0000) >> 16 };
+    const int u{ (ayuv & 0x0000ff00) >> 8 };
+    const int v{ (ayuv & 0x000000ff) };
     return (ayuv & 0xff000000) | s_default_conv_set.y8u8v8_to_rgb_func(y, u, v);
 }
 
-DWORD ColorConvTable::A8Y8U8V8_To_ARGB_TV_BT601(int a8, int y8, int u8, int v8)
+DWORD ColorConvTable::A8Y8U8V8_To_ARGB_TV_BT601(const int a8, const int y8, const int u8, const int v8)
 {
     return (a8 << 24) | YUV_TV_TO_RGB_PC_601(y8, u8, v8);
 }
 
-DWORD ColorConvTable::A8Y8U8V8_To_ARGB_PC_BT601(int a8, int y8, int u8, int v8)
+DWORD ColorConvTable::A8Y8U8V8_To_ARGB_PC_BT601(const int a8, const int y8, const int u8, const int v8)
 {
     return (a8 << 24) | YUV_PC_TO_RGB_PC_601(y8, u8, v8);
 }
 
-DWORD ColorConvTable::A8Y8U8V8_To_ARGB_TV_BT709(int a8, int y8, int u8, int v8)
+DWORD ColorConvTable::A8Y8U8V8_To_ARGB_TV_BT709(const int a8, const int y8, const int u8, const int v8)
 {
     return (a8 << 24) | YUV_TV_TO_RGB_PC_709(y8, u8, v8);
 }
 
-DWORD ColorConvTable::A8Y8U8V8_To_ARGB_PC_BT709(int a8, int y8, int u8, int v8)
+DWORD ColorConvTable::A8Y8U8V8_To_ARGB_PC_BT709(const int a8, const int y8, const int u8, const int v8)
 {
     return (a8 << 24) | YUV_PC_TO_RGB_PC_709(y8, u8, v8);
 }
 
-DWORD ColorConvTable::A8Y8U8V8_To_ARGB_TV_BT2020(int a8, int y8, int u8, int v8)
+DWORD ColorConvTable::A8Y8U8V8_To_ARGB_TV_BT2020(const int a8, const int y8, const int u8, const int v8)
 {
     return (a8 << 24) | YUV_TV_TO_RGB_PC_2020(y8, u8, v8);
 }
 
-DWORD ColorConvTable::A8Y8U8V8_To_ARGB_PC_BT2020(int a8, int y8, int u8, int v8)
+DWORD ColorConvTable::A8Y8U8V8_To_ARGB_PC_BT2020(const int a8, const int y8, const int u8, const int v8)
 {
     return (a8 << 24) | YUV_PC_TO_RGB_PC_2020(y8, u8, v8);
 }
 
-DWORD ColorConvTable::A8Y8U8V8_PC_To_TV(int a8, int y8, int u8, int v8)
+DWORD ColorConvTable::A8Y8U8V8_PC_To_TV(const int a8, int y8, int u8, int v8)
 {
     constexpr int YUV_MIN{ 16 };
     y8 = ScaleRange(y8, 219, 255) + YUV_MIN;
@@ -886,7 +889,7 @@ DWORD ColorConvTable::A8Y8U8V8_PC_To_TV(int a8, int y8, int u8, int v8)
     return (a8 << 24) | (y8 << 16) | (u8 << 8) | v8;
 }
 
-DWORD ColorConvTable::A8Y8U8V8_TV_To_PC(int a8, int y8, int u8, int v8)
+DWORD ColorConvTable::A8Y8U8V8_TV_To_PC(const int a8, int y8, int u8, int v8)
 {
     constexpr int YUV_MIN{ 16 };
     y8 = ScaleRange(y8 - YUV_MIN, 255, 219);
@@ -907,15 +910,15 @@ DWORD ColorConvTable::A8Y8U8V8_TV_To_PC(int a8, int y8, int u8, int v8)
     return (argb & 0xff000000) | (static_cast<DWORD>(r) << 16) | (static_cast<DWORD>(g) << 8) | static_cast<DWORD>(b);
 }
 
-DWORD ColorConvTable::A8Y8U8V8_TO_AYUV(int a8, int y8, int u8, int v8,
-                                       YuvRangeType in_range, YuvMatrixType in_type, YuvRangeType out_range, YuvMatrixType out_type)
+DWORD ColorConvTable::A8Y8U8V8_TO_AYUV(const int a8, const int y8, const int u8, const int v8,
+                                       const YuvRangeType in_range, const YuvMatrixType in_type, const YuvRangeType out_range, const YuvMatrixType out_type)
 {
-    const int level_map[3U] = {
+    const std::array<int, 3U> level_map{
         ConvMatrix::LEVEL_TV,
         ConvMatrix::LEVEL_TV,
         ConvMatrix::LEVEL_PC
     };
-    const int type_map[4U] = {
+    const std::array<int, 4U> type_map{
         ConvMatrix::COLOR_YUV_601,
         ConvMatrix::COLOR_YUV_601,
         ConvMatrix::COLOR_YUV_709,
@@ -948,30 +951,30 @@ DWORD ColorConvTable::A8Y8U8V8_TO_AYUV(int a8, int y8, int u8, int v8,
                                                                 level_map[in_range], type_map[in_type], level_map[out_range], type_map[out_type]);
 }
 
-DWORD ColorConvTable::A8Y8U8V8_TO_CUR_AYUV(int a8, int y8, int u8, int v8, YuvRangeType in_range, YuvMatrixType in_type)
+DWORD ColorConvTable::A8Y8U8V8_TO_CUR_AYUV(const int a8, const int y8, const int u8, const int v8, const YuvRangeType in_range, const YuvMatrixType in_type)
 {
     return A8Y8U8V8_TO_AYUV(a8, y8, u8, v8, in_range, in_type,
                             s_default_conv_set._range_type, s_default_conv_set._yuv_type);
 }
 
-DWORD ColorConvTable::A8Y8U8V8_TO_ARGB(int a8, int y8, int u8, int v8, YuvRangeType in_range, YuvMatrixType in_type, bool output_tv_level)
+DWORD ColorConvTable::A8Y8U8V8_TO_ARGB(const int a8, const int y8, const int u8, const int v8, const YuvRangeType in_range, const YuvMatrixType in_type, const bool output_tv_level)
 {
-    const ConvFunc::Y8U8V8ToRGBFunc funcs[2U][3U][2U] = {
-        { { YUV_TV_TO_RGB_TV_601, YUV_TV_TO_RGB_PC_601 },
-         { YUV_TV_TO_RGB_TV_709, YUV_TV_TO_RGB_PC_709 },
-         { YUV_TV_TO_RGB_TV_2020, YUV_TV_TO_RGB_PC_2020 } },
-        { { YUV_PC_TO_RGB_TV_601, YUV_PC_TO_RGB_PC_601 },
-         { YUV_PC_TO_RGB_TV_709, YUV_PC_TO_RGB_PC_709 },
-         { YUV_PC_TO_RGB_TV_2020, YUV_PC_TO_RGB_PC_2020 } }
-    };
+    const std::array<std::array<std::array<ConvFunc::Y8U8V8ToRGBFunc, 2U>, 3U>, 2U> funcs{{
+        {{ {{ YUV_TV_TO_RGB_TV_601, YUV_TV_TO_RGB_PC_601 }},
+           {{ YUV_TV_TO_RGB_TV_709, YUV_TV_TO_RGB_PC_709 }},
+           {{ YUV_TV_TO_RGB_TV_2020, YUV_TV_TO_RGB_PC_2020 }} }},
+        {{ {{ YUV_PC_TO_RGB_TV_601, YUV_PC_TO_RGB_PC_601 }},
+           {{ YUV_PC_TO_RGB_TV_709, YUV_PC_TO_RGB_PC_709 }},
+           {{ YUV_PC_TO_RGB_TV_2020, YUV_PC_TO_RGB_PC_2020 }} }}
+    }};
     return (a8 << 24) | funcs[in_range == RANGE_PC ? 1 : 0][in_type == BT709 ? 1 : (in_type == BT2020 ? 2 : 0)][output_tv_level ? 0 : 1](y8, u8, v8);
 }
 
 [[nodiscard]] DWORD ColorConvTable::VSFilterCompactCorretion(const DWORD argb, const bool output_tv_level)
 {
-    int r{ (argb & 0x00ff0000) >> 16 };
-    int g{ (argb & 0x0000ff00) >> 8 };
-    int b{ (argb & 0x000000ff) };
+    const int r{ (argb & 0x00ff0000) >> 16 };
+    const int g{ (argb & 0x0000ff00) >> 8 };
+    const int b{ (argb & 0x000000ff) };
     return (argb & 0xff000000) |
            s_default_conv_set._conv_matrix.VSFilterCompactCorretion(r, g, b,
                                                                     output_tv_level ? ConvMatrix::LEVEL_TV : ConvMatrix::LEVEL_PC);
@@ -983,8 +986,8 @@ struct YuvPos
     int u;
     int v;
 };
-const YuvPos POS_YUV = { 16, 8, 0 };
-const YuvPos POS_UYV = { 8, 16, 0 };
+const YuvPos POS_YUV{ 16, 8, 0 };
+const YuvPos POS_UYV{ 8, 16, 0 };
 
 
 DEFINE_RGB2YUV_FUNC(RGB_PC_TO_YUV_TV_601, RGB_LVL_PC, YUV_LVL_TV, 0.299, 0.587, 0.114, POS_YUV)

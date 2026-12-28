@@ -24,6 +24,7 @@
 #include <afxcmn.h>
 #include "IDirectVobSub.h"
 #include "IDirectVobSubXy.h"
+#include <array>
 
 class CDVSBasePPage : public CBasePropertyPage
 {
@@ -37,11 +38,11 @@ protected:
     CComQIPtr<IXyOptions> m_pDirectVobSubXy;
 
     [[nodiscard]] virtual bool OnMessage(const UINT uMsg, const WPARAM wParam, const LPARAM lParam) { return (false); }
-    virtual void UpdateObjectData(bool fSave) {}
-    virtual void UpdateControlData(bool fSave) {}
+    virtual void UpdateObjectData(const bool fSave) {}
+    virtual void UpdateControlData(const bool fSave) {}
 
 protected:
-    CDVSBasePPage(TCHAR* pName, LPUNKNOWN lpunk, int DialogId, int TitleId);
+    CDVSBasePPage(TCHAR* const pName, const LPUNKNOWN lpunk, const int DialogId, const int TitleId);
 
     bool m_fDisableInstantUpdate;
 
@@ -63,9 +64,9 @@ protected:
 
 class __declspec(uuid("60765CF5-01C2-4ee7-A44B-C791CF25FEA0")) CDVSMainPPage : public CDVSBasePPage
 {
-    void FreeLangs(), AllocLangs(int nLangs);
+    void FreeLangs(), AllocLangs(const int nLangs);
 
-    WCHAR m_fn[MAX_PATH];
+    std::array<WCHAR, MAX_PATH> m_fn{};
     int m_iSelectedLanguage, m_nLangs;
     WCHAR** m_ppLangs;
     bool m_fOverridePlacement;
@@ -86,11 +87,11 @@ class __declspec(uuid("60765CF5-01C2-4ee7-A44B-C791CF25FEA0")) CDVSMainPPage : p
 
 protected:
     virtual bool OnMessage(const UINT uMsg, const WPARAM wParam, const LPARAM lParam);
-    virtual void UpdateControlData(bool fSave);
-    virtual void UpdateObjectData(bool fSave);
+    virtual void UpdateControlData(const bool fSave);
+    virtual void UpdateObjectData(const bool fSave);
 
 public:
-    CDVSMainPPage(LPUNKNOWN lpunk, HRESULT* phr);
+    CDVSMainPPage(const LPUNKNOWN lpunk, HRESULT* const phr);
     virtual ~CDVSMainPPage();
 };
 
@@ -109,11 +110,11 @@ class __declspec(uuid("0180E49C-13BF-46db-9AFD-9F52292E1C22")) CDVSGeneralPPage 
 
 protected:
     virtual bool OnMessage(const UINT uMsg, const WPARAM wParam, const LPARAM lParam);
-    virtual void UpdateControlData(bool fSave);
-    virtual void UpdateObjectData(bool fSave);
+    virtual void UpdateControlData(const bool fSave);
+    virtual void UpdateObjectData(const bool fSave);
 
 public:
-    CDVSGeneralPPage(LPUNKNOWN lpunk, HRESULT* phr, TCHAR* pName = NAME("DirectVobSub Property Page (general settings)"));
+    CDVSGeneralPPage(const LPUNKNOWN lpunk, HRESULT* const phr, TCHAR* const pName = NAME("DirectVobSub Property Page (general settings)"));
 };
 
 class __declspec(uuid("A8B25C0E-0894-4531-B668-AB1599FAF7F6")) CDVSMiscPPage : public CDVSBasePPage
@@ -127,11 +128,11 @@ class __declspec(uuid("A8B25C0E-0894-4531-B668-AB1599FAF7F6")) CDVSMiscPPage : p
 
 protected:
     virtual bool OnMessage(const UINT uMsg, const WPARAM wParam, const LPARAM lParam);
-    virtual void UpdateControlData(bool fSave);
-    virtual void UpdateObjectData(bool fSave);
+    virtual void UpdateControlData(const bool fSave);
+    virtual void UpdateObjectData(const bool fSave);
 
 public:
-    CDVSMiscPPage(LPUNKNOWN lpunk, HRESULT* phr, TCHAR* pName = NAME("DirectVobSub Property Page (misc settings)"));
+    CDVSMiscPPage(const LPUNKNOWN lpunk, HRESULT* const phr, TCHAR* const pName = NAME("DirectVobSub Property Page (misc settings)"));
 };
 
 class __declspec(uuid("ACE4747B-35BD-4e97-9DD7-1D4245B0695C")) CDVSTimingPPage : public CDVSBasePPage
@@ -141,11 +142,11 @@ class __declspec(uuid("ACE4747B-35BD-4e97-9DD7-1D4245B0695C")) CDVSTimingPPage :
     CSpinButtonCtrl m_subdelay, m_subspeedmul, m_subspeeddiv;
 
 protected:
-    virtual void UpdateControlData(bool fSave);
-    virtual void UpdateObjectData(bool fSave);
+    virtual void UpdateControlData(const bool fSave);
+    virtual void UpdateObjectData(const bool fSave);
 
 public:
-    CDVSTimingPPage(LPUNKNOWN lpunk, HRESULT* phr, TCHAR* pName = NAME("DirectVobSub Timing Property Page"));
+    CDVSTimingPPage(const LPUNKNOWN lpunk, HRESULT* const phr, TCHAR* const pName = NAME("DirectVobSub Timing Property Page"));
 };
 
 class __declspec(uuid("69CE757B-E8C0-4B0A-9EA0-CEA284096F98")) CDVSMorePPage : public CDVSBasePPage
@@ -164,17 +165,17 @@ class __declspec(uuid("69CE757B-E8C0-4B0A-9EA0-CEA284096F98")) CDVSMorePPage : p
 
 protected:
     virtual bool OnMessage(const UINT uMsg, const WPARAM wParam, const LPARAM lParam);
-    virtual void UpdateControlData(bool fSave);
-    virtual void UpdateObjectData(bool fSave);
+    virtual void UpdateControlData(const bool fSave);
+    virtual void UpdateObjectData(const bool fSave);
 
 public:
-    CDVSMorePPage(LPUNKNOWN lpunk, HRESULT* phr);
+    CDVSMorePPage(const LPUNKNOWN lpunk, HRESULT* const phr);
 };
 
 class __declspec(uuid("F544E0F5-CA3C-47ea-A64D-35FCF1602396")) CDVSAboutPPage : public CDVSBasePPage
 {
 public:
-    CDVSAboutPPage(LPUNKNOWN lpunk, HRESULT* phr, TCHAR* pName = NAME("About Property Page"));
+    CDVSAboutPPage(const LPUNKNOWN lpunk, HRESULT* const phr, TCHAR* const pName = NAME("About Property Page"));
 
     [[nodiscard]] bool OnMessage(const UINT uMsg, const WPARAM wParam, const LPARAM lParam);
 };
@@ -187,11 +188,11 @@ class __declspec(uuid("525F116F-04AD-40a2-AE2F-A0C4E1AFEF98")) CDVSZoomPPage : p
 
 protected:
     virtual bool OnMessage(const UINT uMsg, const WPARAM wParam, const LPARAM lParam);
-    virtual void UpdateControlData(bool fSave);
-    virtual void UpdateObjectData(bool fSave);
+    virtual void UpdateControlData(const bool fSave);
+    virtual void UpdateObjectData(const bool fSave);
 
 public:
-    CDVSZoomPPage(LPUNKNOWN lpunk, HRESULT* phr);
+    CDVSZoomPPage(const LPUNKNOWN lpunk, HRESULT* const phr);
 };
 
 class __declspec(uuid("C2D6D98F-09CA-4524-AF64-1049B5665C9C")) CDVSColorPPage : public CDVSBasePPage
@@ -212,11 +213,11 @@ class __declspec(uuid("C2D6D98F-09CA-4524-AF64-1049B5665C9C")) CDVSColorPPage : 
 
 protected:
     virtual bool OnMessage(const UINT uMsg, const WPARAM wParam, const LPARAM lParam);
-    virtual void UpdateControlData(bool fSave);
-    virtual void UpdateObjectData(bool fSave);
+    virtual void UpdateControlData(const bool fSave);
+    virtual void UpdateObjectData(const bool fSave);
 
 public:
-    CDVSColorPPage(LPUNKNOWN lpunk, HRESULT* phr, TCHAR* pName = NAME("DirectVobSub Property Page (color settings)"));
+    CDVSColorPPage(const LPUNKNOWN lpunk, HRESULT* const phr, TCHAR* const pName = NAME("DirectVobSub Property Page (color settings)"));
     ~CDVSColorPPage();
 };
 
@@ -230,11 +231,11 @@ class __declspec(uuid("CE77C59C-CFD2-429f-868C-8B04D23F94CA")) CDVSPathsPPage : 
 
 protected:
     virtual bool OnMessage(const UINT uMsg, const WPARAM wParam, const LPARAM lParam);
-    virtual void UpdateControlData(bool fSave);
-    virtual void UpdateObjectData(bool fSave);
+    virtual void UpdateControlData(const bool fSave);
+    virtual void UpdateObjectData(const bool fSave);
 
 public:
-    CDVSPathsPPage(LPUNKNOWN lpunk, HRESULT* phr, TCHAR* pName = NAME("DirectVobSub Paths Property Page"));
+    CDVSPathsPPage(const LPUNKNOWN lpunk, HRESULT* const phr, TCHAR* const pName = NAME("DirectVobSub Paths Property Page"));
 };
 
 //
@@ -242,9 +243,9 @@ public:
 //
 class __declspec(uuid("4514EFD4-E09B-4995-9668-143F12994FE7")) CXySubFilterMainPPage : public CDVSBasePPage
 {
-    void FreeLangs(), AllocLangs(int nLangs);
+    void FreeLangs(), AllocLangs(const int nLangs);
 
-    WCHAR m_fn[MAX_PATH];
+    std::array<WCHAR, MAX_PATH> m_fn{};
     int m_iSelectedLanguage, m_nLangs;
     WCHAR** m_ppLangs;
     bool m_fOverridePlacement;
@@ -268,11 +269,11 @@ class __declspec(uuid("4514EFD4-E09B-4995-9668-143F12994FE7")) CXySubFilterMainP
 
 protected:
     virtual bool OnMessage(const UINT uMsg, const WPARAM wParam, const LPARAM lParam);
-    virtual void UpdateControlData(bool fSave);
-    virtual void UpdateObjectData(bool fSave);
+    virtual void UpdateControlData(const bool fSave);
+    virtual void UpdateObjectData(const bool fSave);
 
 public:
-    CXySubFilterMainPPage(LPUNKNOWN lpunk, HRESULT* phr);
+    CXySubFilterMainPPage(const LPUNKNOWN lpunk, HRESULT* const phr);
     virtual ~CXySubFilterMainPPage();
 };
 
@@ -304,31 +305,31 @@ class __declspec(uuid("E7946C91-1083-4F0E-AC45-5CF6BE7DB4C7")) CXySubFilterMoreP
 
 protected:
     virtual bool OnMessage(const UINT uMsg, const WPARAM wParam, const LPARAM lParam);
-    virtual void UpdateControlData(bool fSave);
-    virtual void UpdateObjectData(bool fSave);
+    virtual void UpdateControlData(const bool fSave);
+    virtual void UpdateObjectData(const bool fSave);
 
 public:
-    CXySubFilterMorePPage(LPUNKNOWN lpunk, HRESULT* phr);
+    CXySubFilterMorePPage(const LPUNKNOWN lpunk, HRESULT* const phr);
 };
 
 class __declspec(uuid("1438A8B4-E8AF-4A81-BCA8-970751A9EE82")) CXySubFilterTimingPPage : public CDVSTimingPPage
 {
 public:
-    CXySubFilterTimingPPage(LPUNKNOWN lpunk, HRESULT* phr, TCHAR* pName = NAME("XySubFilter Property Page (timing)"))
+    CXySubFilterTimingPPage(const LPUNKNOWN lpunk, HRESULT* const phr, TCHAR* pName = NAME("XySubFilter Property Page (timing)"))
         : CDVSTimingPPage(lpunk, phr, pName) {}
 };
 
 class __declspec(uuid("26DD9A01-7F95-40DE-B53D-4B4CE4023280")) CXySubFilterPathsPPage : public CDVSPathsPPage
 {
 public:
-    CXySubFilterPathsPPage(LPUNKNOWN lpunk, HRESULT* phr, TCHAR* pName = NAME("XySubFilter Property Page (path)"))
+    CXySubFilterPathsPPage(const LPUNKNOWN lpunk, HRESULT* const phr, TCHAR* pName = NAME("XySubFilter Property Page (path)"))
         : CDVSPathsPPage(lpunk, phr, pName) {}
 };
 
 class __declspec(uuid("D0DE7ADC-7DC6-43EC-912D-ABD44D7453FB")) CXySubFilterAboutPPage : public CDVSAboutPPage
 {
 public:
-    CXySubFilterAboutPPage(LPUNKNOWN lpunk, HRESULT* phr, TCHAR* pName = NAME("XySubFilter Property Page (about)"))
+    CXySubFilterAboutPPage(const LPUNKNOWN lpunk, HRESULT* const phr, TCHAR* pName = NAME("XySubFilter Property Page (about)"))
         : CDVSAboutPPage(lpunk, phr, pName) {}
 };
 
@@ -338,27 +339,27 @@ public:
 class __declspec(uuid("b7f66b77-10b9-48e4-be40-2e6e4d00292e")) CXySubFilterConsumerGeneralPPage : public CDVSGeneralPPage
 {
 public:
-    CXySubFilterConsumerGeneralPPage(LPUNKNOWN lpunk, HRESULT* phr, TCHAR* pName = NAME("XySubFilterConsumer Property Page (General)"))
+    CXySubFilterConsumerGeneralPPage(const LPUNKNOWN lpunk, HRESULT* const phr, TCHAR* pName = NAME("XySubFilterConsumer Property Page (General)"))
         : CDVSGeneralPPage(lpunk, phr, pName) {}
 };
 
 class __declspec(uuid("f2609280-2d03-4251-a1e4-65b1aff9dafe")) CXySubFilterConsumerMiscPPage : public CDVSMiscPPage
 {
 public:
-    CXySubFilterConsumerMiscPPage(LPUNKNOWN lpunk, HRESULT* phr, TCHAR* pName = NAME("XySubFilterConsumer Property Page (Misc)"))
+    CXySubFilterConsumerMiscPPage(const LPUNKNOWN lpunk, HRESULT* const phr, TCHAR* pName = NAME("XySubFilterConsumer Property Page (Misc)"))
         : CDVSMiscPPage(lpunk, phr, pName) {}
 };
 
 class __declspec(uuid("2e714223-34bc-430d-b52a-5bd23ddbf049")) CXySubFilterConsumerAboutPPage : public CDVSAboutPPage
 {
 public:
-    CXySubFilterConsumerAboutPPage(LPUNKNOWN lpunk, HRESULT* phr, TCHAR* pName = NAME("XySubFilterConsumer Property Page (about)"))
+    CXySubFilterConsumerAboutPPage(const LPUNKNOWN lpunk, HRESULT* const phr, TCHAR* pName = NAME("XySubFilterConsumer Property Page (about)"))
         : CDVSAboutPPage(lpunk, phr, pName) {}
 };
 
 class __declspec(uuid("c371c901-97eb-4bb4-b742-d53a0eaa7b3c")) CXySubFilterConsumerColorPPage : public CDVSColorPPage
 {
 public:
-    CXySubFilterConsumerColorPPage(LPUNKNOWN lpunk, HRESULT* phr, TCHAR* pName = NAME("XySubFilterConsumer Property Page (color)"))
+    CXySubFilterConsumerColorPPage(const LPUNKNOWN lpunk, HRESULT* const phr, TCHAR* pName = NAME("XySubFilterConsumer Property Page (color)"))
         : CDVSColorPPage(lpunk, phr, pName) {}
 };

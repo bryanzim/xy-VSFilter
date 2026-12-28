@@ -4,13 +4,14 @@
 #include "xy_intrinsics.h"
 #include "../subtitles/xy_malloc.h"
 #include "MemSubPic.h"
+#include <array>
 
 //////////////////////////////////////////////////////////////////////////
 //
 // SimpleSubpic
 //
 
-SimpleSubpic::SimpleSubpic(IXySubRenderFrame* sub_render_frame, int alpha_blt_dst_type)
+SimpleSubpic::SimpleSubpic(IXySubRenderFrame* const sub_render_frame, const int alpha_blt_dst_type)
     : CUnknown(NAME("SimpleSubpic"), nullptr), m_sub_render_frame(sub_render_frame), m_alpha_blt_dst_type(alpha_blt_dst_type)
 {
     ConvertColorSpace();
@@ -33,7 +34,7 @@ SimpleSubpic::~SimpleSubpic()
 {
     ASSERT(target != nullptr);
     HRESULT hr{ S_FALSE };
-    int count{ static_cast<int>(m_bitmap.GetCount()) };
+    const int count{ static_cast<int>(m_bitmap.GetCount()) };
     for (int i{ 0 }; i < count; ++i)
     {
         switch (target->type)
@@ -64,7 +65,7 @@ SimpleSubpic::~SimpleSubpic()
     return hr;
 }
 
-[[nodiscard]] HRESULT SimpleSubpic::AlphaBltAnv12_P010_P210(SubPicDesc* target, const Bitmap& src, const bool is422)
+[[nodiscard]] HRESULT SimpleSubpic::AlphaBltAnv12_P010_P210(SubPicDesc* const target, const Bitmap& src, const bool is422)
 {
     // fix me: check colorspace and log error
     SubPicDesc dst{ *target }; // copy, because we might modify it
@@ -77,8 +78,9 @@ SimpleSubpic::~SimpleSubpic()
         rd.top = dst.h - rd.top;
     }
 
-    int w{ src.size.cx }, h{ src.size.cy };
-    bool bottom_down{ rd.top > rd.bottom };
+    const int w{ src.size.cx };
+    const int h{ src.size.cy };
+    const bool bottom_down{ rd.top > rd.bottom };
 
     BYTE* d{ nullptr };
     BYTE* dUV{ nullptr };
@@ -116,9 +118,9 @@ SimpleSubpic::~SimpleSubpic()
         Y,
         UV
     };
-    const BYTE* sa{ reinterpret_cast<const BYTE*>(src.extra.plans[A]) };
-    const BYTE* sy{ reinterpret_cast<const BYTE*>(src.extra.plans[Y]) };
-    const BYTE* s_uv{ reinterpret_cast<const BYTE*>(src.extra.plans[UV]) };
+    const BYTE* const sa{ reinterpret_cast<const BYTE*>(src.extra.plans[A]) };
+    const BYTE* const sy{ reinterpret_cast<const BYTE*>(src.extra.plans[Y]) };
+    const BYTE* const s_uv{ reinterpret_cast<const BYTE*>(src.extra.plans[UV]) };
     if (is422)
     {
         return CMemSubPic::AlphaBltAnv12_P210(sa, sy, s_uv, src.pitch, d, dUV, dst.pitch, w, h);
@@ -130,7 +132,7 @@ SimpleSubpic::~SimpleSubpic()
 }
 
 
-[[nodiscard]] HRESULT SimpleSubpic::AlphaBltAnv12_Nv12(SubPicDesc* target, const Bitmap& src)
+[[nodiscard]] HRESULT SimpleSubpic::AlphaBltAnv12_Nv12(SubPicDesc* const target, const Bitmap& src)
 {
     // fix me: check colorspace and log error
     SubPicDesc dst{ *target }; // copy, because we might modify it
@@ -143,8 +145,9 @@ SimpleSubpic::~SimpleSubpic()
         rd.top = dst.h - rd.top;
     }
 
-    int w{ src.size.cx }, h{ src.size.cy };
-    bool bottom_down{ rd.top > rd.bottom };
+    const int w{ src.size.cx };
+    const int h{ src.size.cy };
+    const bool bottom_down{ rd.top > rd.bottom };
 
     BYTE* d{ nullptr };
     BYTE* dUV{ nullptr };
@@ -167,9 +170,9 @@ SimpleSubpic::~SimpleSubpic()
         Y,
         UV
     };
-    const BYTE* sa{ reinterpret_cast<const BYTE*>(src.extra.plans[A]) };
-    const BYTE* sy{ reinterpret_cast<const BYTE*>(src.extra.plans[Y]) };
-    const BYTE* s_uv{ reinterpret_cast<const BYTE*>(src.extra.plans[UV]) };
+    const BYTE* const sa{ reinterpret_cast<const BYTE*>(src.extra.plans[A]) };
+    const BYTE* const sy{ reinterpret_cast<const BYTE*>(src.extra.plans[Y]) };
+    const BYTE* const s_uv{ reinterpret_cast<const BYTE*>(src.extra.plans[UV]) };
     return CMemSubPic::AlphaBltAnv12_Nv12(sa, sy, s_uv, src.pitch, d, dUV, dst.pitch, w, h);
 }
 
@@ -185,7 +188,8 @@ SimpleSubpic::~SimpleSubpic()
         rd.top = dst.h - rd.top;
     }
 
-    int w{ src.size.cx }, h{ src.size.cy };
+    const int w{ src.size.cx };
+    const int h{ src.size.cy };
     const BYTE* s{ reinterpret_cast<const BYTE*>(src.pixels) };
     BYTE* d{ reinterpret_cast<BYTE*>(dst.bits) + dst.pitch * rd.top + ((rd.left * dst.bpp) >> 3) };
 
@@ -212,16 +216,16 @@ SimpleSubpic::~SimpleSubpic()
         for (int j{ 0 }; j < h; ++j, s += src.pitch, d += dst.pitch)
         {
             const BYTE* s2{ s };
-            const BYTE* s2end{ s2 + w * 4U };
+            const BYTE* const s2end{ s2 + w * 4U };
             DWORD* d2{ reinterpret_cast<DWORD*>(d) };
             for (; s2 < s2end; s2 += 4, ++d2)
             {
                 if (s2[3U] < 0xff)
                 {
-                    DWORD bd{ 0x00000100 - (static_cast<DWORD>(s2[3U])) };
-                    DWORD B{ ((*(reinterpret_cast<const DWORD*>(s2)) & 0x000000ff) << 8) / bd };
-                    DWORD V{ ((*(reinterpret_cast<const DWORD*>(s2)) & 0x0000ff00) / bd) << 8 };
-                    DWORD R{ (((*(reinterpret_cast<const DWORD*>(s2)) & 0x00ff0000) >> 8) / bd) << 16 };
+                    const DWORD bd{ 0x00000100 - (static_cast<DWORD>(s2[3U])) };
+                    const DWORD B{ ((*(reinterpret_cast<const DWORD*>(s2)) & 0x000000ff) << 8) / bd };
+                    const DWORD V{ ((*(reinterpret_cast<const DWORD*>(s2)) & 0x0000ff00) / bd) << 8 };
+                    const DWORD R{ (((*(reinterpret_cast<const DWORD*>(s2)) & 0x00ff0000) >> 8) / bd) << 16 };
                     *d2 = B | V | R | ((0xff000000 - (*(reinterpret_cast<const DWORD*>(s2)) & 0xff000000)) & 0xff000000);
                 }
             }
@@ -231,7 +235,7 @@ SimpleSubpic::~SimpleSubpic()
         for (int j{ 0 }; j < h; ++j, s += src.pitch, d += dst.pitch)
         {
             const BYTE* s2{ s };
-            const BYTE* s2end{ s2 + w * 4U };
+            const BYTE* const s2end{ s2 + w * 4U };
             DWORD* d2{ reinterpret_cast<DWORD*>(d) };
             for (; s2 < s2end; s2 += 4, ++d2)
             {
@@ -246,7 +250,7 @@ SimpleSubpic::~SimpleSubpic()
         for (int j{ 0 }; j < h; ++j, s += src.pitch, d += dst.pitch)
         {
             const BYTE* s2{ s };
-            const BYTE* s2end{ s2 + w * 4U };
+            const BYTE* const s2end{ s2 + w * 4U };
             DWORD* d2{ reinterpret_cast<DWORD*>(d) };
             for (; s2 < s2end; s2 += 4, ++d2)
             {
@@ -261,7 +265,7 @@ SimpleSubpic::~SimpleSubpic()
         for (int j{ 0 }; j < h; ++j, s += src.pitch, d += dst.pitch)
         {
             const BYTE* s2{ s };
-            const BYTE* s2end{ s2 + w * 4U };
+            const BYTE* const s2end{ s2 + w * 4U };
             BYTE* d2{ d };
             for (; s2 < s2end; s2 += 4, d2 += 3)
             {
@@ -278,7 +282,7 @@ SimpleSubpic::~SimpleSubpic()
         for (int j{ 0 }; j < h; ++j, s += src.pitch, d += dst.pitch)
         {
             const BYTE* s2{ s };
-            const BYTE* s2end{ s2 + w * 4U };
+            const BYTE* const s2end{ s2 + w * 4U };
             WORD* d2{ reinterpret_cast<WORD*>(d) };
             for (; s2 < s2end; s2 += 4, ++d2)
             {
@@ -297,7 +301,7 @@ SimpleSubpic::~SimpleSubpic()
         for (int j{ 0 }; j < h; ++j, s += src.pitch, d += dst.pitch)
         {
             const BYTE* s2{ s };
-            const BYTE* s2end{ s2 + w * 4U };
+            const BYTE* const s2end{ s2 + w * 4U };
             WORD* d2{ reinterpret_cast<WORD*>(d) };
             for (; s2 < s2end; s2 += 4, ++d2)
             {
@@ -318,7 +322,7 @@ SimpleSubpic::~SimpleSubpic()
     case MSP_YV12:
     case MSP_IYUV: {
         // dst.pitch = abs(dst.pitch);
-        int h2{ h / 2 };
+        const int h2{ h / 2 };
         if (!dst.pitchUV)
         {
             dst.pitchUV = std::abs(dst.pitch) / 2;
@@ -329,12 +333,12 @@ SimpleSubpic::~SimpleSubpic()
             dst.bitsV = dst.bitsU + dst.pitchUV * dst.h / 2;
             if (dst.type == MSP_YV12)
             {
-                BYTE* p{ dst.bitsU };
+                BYTE* const p{ dst.bitsU };
                 dst.bitsU = dst.bitsV;
                 dst.bitsV = p;
             }
         }
-        BYTE* dd[2U];
+        std::array<BYTE*, 2U> dd{};
         dd[0U] = dst.bitsU + dst.pitchUV * rd.top / 2 + rd.left / 2;
         dd[1U] = dst.bitsV + dst.pitchUV * rd.top / 2 + rd.left / 2;
         if (rd.top > rd.bottom)
@@ -351,10 +355,10 @@ SimpleSubpic::~SimpleSubpic()
             U,
             V
         };
-        const BYTE* sa{ reinterpret_cast<const BYTE*>(src.extra.plans[A]) };
-        const BYTE* sy{ reinterpret_cast<const BYTE*>(src.extra.plans[Y]) };
-        const BYTE* su{ reinterpret_cast<const BYTE*>(src.extra.plans[U]) };
-        const BYTE* sv{ reinterpret_cast<const BYTE*>(src.extra.plans[V]) };
+        const BYTE* const sa{ reinterpret_cast<const BYTE*>(src.extra.plans[A]) };
+        const BYTE* const sy{ reinterpret_cast<const BYTE*>(src.extra.plans[Y]) };
+        const BYTE* const su{ reinterpret_cast<const BYTE*>(src.extra.plans[U]) };
+        const BYTE* const sv{ reinterpret_cast<const BYTE*>(src.extra.plans[V]) };
         CMemSubPic::AlphaBltYv12Luma(d, dst.pitch, w, h, sy, sa, src.pitch);
         CMemSubPic::AlphaBltYv12Chroma(dd[0U], dst.pitchUV, w, h2, su, sa, src.pitch);
         CMemSubPic::AlphaBltYv12Chroma(dd[1U], dst.pitchUV, w, h2, sv, sa, src.pitch);
@@ -366,7 +370,7 @@ SimpleSubpic::~SimpleSubpic()
     break;
     case MSP_YV16: {
         // dst.pitch = abs(dst.pitch);
-        int h2{ h };
+        const int h2{ h };
         if (!dst.pitchUV)
         {
             dst.pitchUV = std::abs(dst.pitch);
@@ -376,7 +380,7 @@ SimpleSubpic::~SimpleSubpic()
             dst.bitsU = reinterpret_cast<BYTE*>(dst.bits) + std::abs(dst.pitch) * dst.h;
             dst.bitsV = dst.bitsU + dst.pitchUV * dst.h;
         }
-        BYTE* dd[2U];
+        std::array<BYTE*, 2U> dd{};
         dd[0U] = dst.bitsU + dst.pitchUV * rd.top + rd.left / 2; // only horiz. subsampling
         dd[1U] = dst.bitsV + dst.pitchUV * rd.top + rd.left / 2;
         if (rd.top > rd.bottom)
@@ -393,10 +397,10 @@ SimpleSubpic::~SimpleSubpic()
             U,
             V
         };
-        const BYTE* sa{ reinterpret_cast<const BYTE*>(src.extra.plans[A]) };
-        const BYTE* sy{ reinterpret_cast<const BYTE*>(src.extra.plans[Y]) };
-        const BYTE* su{ reinterpret_cast<const BYTE*>(src.extra.plans[U]) };
-        const BYTE* sv{ reinterpret_cast<const BYTE*>(src.extra.plans[V]) };
+        const BYTE* const sa{ reinterpret_cast<const BYTE*>(src.extra.plans[A]) };
+        const BYTE* const sy{ reinterpret_cast<const BYTE*>(src.extra.plans[Y]) };
+        const BYTE* const su{ reinterpret_cast<const BYTE*>(src.extra.plans[U]) };
+        const BYTE* const sv{ reinterpret_cast<const BYTE*>(src.extra.plans[V]) };
         CMemSubPic::AlphaBltYv12Luma(d, dst.pitch, w, h, sy, sa, src.pitch); // good for YV16
         CMemSubPic::AlphaBltYv16Chroma(dd[0U], dst.pitchUV, w, h2, su, sa, src.pitch);
         CMemSubPic::AlphaBltYv16Chroma(dd[1U], dst.pitchUV, w, h2, sv, sa, src.pitch);
@@ -408,7 +412,7 @@ SimpleSubpic::~SimpleSubpic()
     break;
     case MSP_YV24: {
         // dst.pitch = abs(dst.pitch);
-        int h2{ h };
+        const int h2{ h };
         if (!dst.pitchUV)
         {
             dst.pitchUV = std::abs(dst.pitch);
@@ -418,7 +422,7 @@ SimpleSubpic::~SimpleSubpic()
             dst.bitsU = reinterpret_cast<BYTE*>(dst.bits) + std::abs(dst.pitch) * dst.h;
             dst.bitsV = dst.bitsU + dst.pitchUV * dst.h;
         }
-        BYTE* dd[2U];
+        std::array<BYTE*, 2U> dd{};
         dd[0U] = dst.bitsU + dst.pitchUV * rd.top + rd.left; // 4:4:4: no subsampling
         dd[1U] = dst.bitsV + dst.pitchUV * rd.top + rd.left;
         if (rd.top > rd.bottom)
@@ -435,10 +439,10 @@ SimpleSubpic::~SimpleSubpic()
             U,
             V
         };
-        const BYTE* sa{ reinterpret_cast<const BYTE*>(src.extra.plans[A]) };
-        const BYTE* sy{ reinterpret_cast<const BYTE*>(src.extra.plans[Y]) };
-        const BYTE* su{ reinterpret_cast<const BYTE*>(src.extra.plans[U]) };
-        const BYTE* sv{ reinterpret_cast<const BYTE*>(src.extra.plans[V]) };
+        const BYTE* const sa{ reinterpret_cast<const BYTE*>(src.extra.plans[A]) };
+        const BYTE* const sy{ reinterpret_cast<const BYTE*>(src.extra.plans[Y]) };
+        const BYTE* const su{ reinterpret_cast<const BYTE*>(src.extra.plans[U]) };
+        const BYTE* const sv{ reinterpret_cast<const BYTE*>(src.extra.plans[V]) };
         CMemSubPic::AlphaBltYv12Luma(d, dst.pitch, w, h, sy, sa, src.pitch);         // good for YV16,YV24
         CMemSubPic::AlphaBltYv12Luma(dd[0U], dst.pitchUV, w, h2, su, sa, src.pitch); // good for YV24 luma
         CMemSubPic::AlphaBltYv12Luma(dd[1U], dst.pitchUV, w, h2, sv, sa, src.pitch);
@@ -493,14 +497,15 @@ SimpleSubpic::~SimpleSubpic()
             }
         }
 
-        int w{ bitmap.size.cx }, h = bitmap.size.cy;
+        const int w{ bitmap.size.cx };
+        const int h{ bitmap.size.cy };
         if ((w <= 0) || (h <= 0))
         {
             continue;
         }
 
         const BYTE* top{ reinterpret_cast<const BYTE*>(bitmap.pixels) };
-        const BYTE* bottom{ top + bitmap.pitch * h };
+        const BYTE* const bottom{ top + bitmap.pitch * h };
         if (m_alpha_blt_dst_type == MSP_RGB16)
         {
             ASSERT(xy_color_space == XY_CS_ARGB);
@@ -511,7 +516,7 @@ SimpleSubpic::~SimpleSubpic()
             for (; top < bottom; top += bitmap.pitch, dst += bitmap.pitch)
             {
                 const DWORD* s{ reinterpret_cast<const DWORD*>(top) };
-                const DWORD* e{ s + w };
+                const DWORD* const e{ s + w };
                 DWORD* dst2{ reinterpret_cast<DWORD*>(dst) };
                 for (; s < e; ++s, ++dst2)
                 {
@@ -530,7 +535,7 @@ SimpleSubpic::~SimpleSubpic()
             for (; top < bottom; top += bitmap.pitch, dst += bitmap.pitch)
             {
                 const DWORD* s{ reinterpret_cast<const DWORD*>(top) };
-                const DWORD* e{ s + w };
+                const DWORD* const e{ s + w };
                 DWORD* dst2{ reinterpret_cast<DWORD*>(dst) };
                 for (; s < e; ++s, ++dst2)
                 {
@@ -543,18 +548,18 @@ SimpleSubpic::~SimpleSubpic()
         {
             ASSERT(xy_color_space == XY_CS_AUYV);
 
-            BYTE* dst{ reinterpret_cast<BYTE*>(xy_malloc(bitmap.pitch * h, (bitmap.pos.x * 4) & 15)) };
+            BYTE* const dst{ reinterpret_cast<BYTE*>(xy_malloc(bitmap.pitch * h, (bitmap.pos.x * 4) & 15)) };
             m_buffers.GetAt(i) = dst;
             std::memcpy(dst, bitmap.pixels, bitmap.pitch * h);
             bitmap.pixels = dst;
             for (BYTE* tempTop{ dst }; tempTop < dst + bitmap.pitch * h; tempTop += bitmap.pitch)
             {
                 BYTE* s{ tempTop };
-                BYTE* e{ s + w * 4U };
-                BYTE last_v{ s[0U] }, last_u = s[2U];
+                BYTE* const e{ s + w * 4U };
+                BYTE last_v{ s[0U] }, last_u{ s[2U] };
                 for (; s < e; s += 8) // AUYV AUYV -> AxYU AxYV
                 {
-                    BYTE tmp{ s[4U] };
+                    const BYTE tmp{ s[4U] };
                     s[4U] = (last_v + 2 * s[0U] + s[4U] + 2) >> 2;
                     last_v = tmp;
 
@@ -588,11 +593,12 @@ SimpleSubpic::~SimpleSubpic()
     return S_OK;
 }
 
-void SimpleSubpic::SubsampleAndInterlace(const int index, Bitmap* bitmap, const bool u_first)
+void SimpleSubpic::SubsampleAndInterlace(const int index, Bitmap* const bitmap, const bool u_first)
 {
     ASSERT(bitmap != nullptr);
     // fix me: check alignment and log error
-    int w{ bitmap->size.cx }, h = bitmap->size.cy;
+    const int w{ bitmap->size.cx };
+    const int h{ bitmap->size.cy };
     ASSERT(h % 2 == 0);
     const BYTE* u_start{ reinterpret_cast<const BYTE*>(bitmap->extra.plans[2U]) };
     const BYTE* v_start{ reinterpret_cast<const BYTE*>(bitmap->extra.plans[3U]) };
@@ -603,7 +609,7 @@ void SimpleSubpic::SubsampleAndInterlace(const int index, Bitmap* bitmap, const 
 
     if (!u_first)
     {
-        const BYTE* tmp{ v_start };
+        const BYTE* const tmp{ v_start };
         v_start = u_start;
         u_start = tmp;
     }
@@ -614,7 +620,7 @@ void SimpleSubpic::SubsampleAndInterlace(const int index, Bitmap* bitmap, const 
     {
         for (int i{ 0 }; i < h; i += 2)
         {
-            int w16{ w & ~15 };
+            const int w16{ w & ~15 };
             hleft_vmid_subsample_and_interlace_2_line_sse2(dst, u_start, v_start, w16, bitmap->pitch);
             ASSERT(w > 0);
             hleft_vmid_subsample_and_interlace_2_line_c(dst + w16, u_start + w16, v_start + w16, w & 15, bitmap->pitch, -1);
@@ -634,11 +640,12 @@ void SimpleSubpic::SubsampleAndInterlace(const int index, Bitmap* bitmap, const 
         }
     }
 }
-void SimpleSubpic::SubsampleAndInterlace422(const int index, Bitmap* bitmap, const bool u_first)
+void SimpleSubpic::SubsampleAndInterlace422(const int index, Bitmap* const bitmap, const bool u_first)
 {
     ASSERT(bitmap != nullptr);
     // fix me: check alignment and log error
-    int w{ bitmap->size.cx }, h = bitmap->size.cy;
+    const int w{ bitmap->size.cx };
+    const int h{ bitmap->size.cy };
     // ASSERT(h % 2 == 0); no vertical subsampling
     const BYTE* u_start{ reinterpret_cast<const BYTE*>(bitmap->extra.plans[2U]) };
     const BYTE* v_start{ reinterpret_cast<const BYTE*>(bitmap->extra.plans[3U]) };
@@ -649,7 +656,7 @@ void SimpleSubpic::SubsampleAndInterlace422(const int index, Bitmap* bitmap, con
 
     if (!u_first)
     {
-        const BYTE* tmp{ v_start };
+        const BYTE* const tmp{ v_start };
         v_start = u_start;
         u_start = tmp;
     }
@@ -660,7 +667,7 @@ void SimpleSubpic::SubsampleAndInterlace422(const int index, Bitmap* bitmap, con
     {
         for (int i{ 0 }; i < h; i += 1)
         {
-            int w16{ w & ~15 };
+            const int w16{ w & ~15 };
             subsample_422_and_interlace_2_line_sse2(dst, u_start, v_start, w16, bitmap->pitch);
             ASSERT(w > 0);
             subsample_422_and_interlace_2_line_c(dst + w16, u_start + w16, v_start + w16, w & 15, bitmap->pitch, -1);

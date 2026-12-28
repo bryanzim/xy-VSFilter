@@ -22,6 +22,7 @@
 #pragma once
 
 #include <atlcoll.h>
+#include <array>
 
 // MPC-HC: namespace Subtitle::SubType
 // note: names in G_EXTTYPESTR
@@ -43,7 +44,7 @@ enum exttype
     EXTVTT
 };
 
-extern const TCHAR* G_EXTTYPESTR[];
+extern std::array<const TCHAR*, 14U> G_EXTTYPESTR;
 using SubFile = struct
 {
     CString full_file_name;

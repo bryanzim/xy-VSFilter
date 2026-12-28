@@ -7,6 +7,7 @@
 
 #include <atlcoll.h>
 #include <utility>
+#include <array>
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -39,7 +40,7 @@ private:
     public:
         CNode(
             /* _In_ */ KINARGTYPE key,
-            _In_ UINT nHash) : CPair(key),
+            _In_ const UINT nHash) : CPair(key),
                                m_nHash(nHash)
         {
         }
@@ -57,11 +58,11 @@ private:
 
 public:
     explicit XyAtlMap(
-        _In_ UINT nBins = 17,
-        _In_ float fOptimalLoad = 0.75f,
-        _In_ float fLoThreshold = 0.25f,
-        _In_ float fHiThreshold = 2.25f,
-        _In_ UINT nBlockSize = 10) throw();
+        _In_ const UINT nBins = 17,
+        _In_ const float fOptimalLoad = 0.75f,
+        _In_ const float fLoThreshold = 0.25f,
+        _In_ const float fHiThreshold = 2.25f,
+        _In_ const UINT nBlockSize = 10) throw();
 
     [[nodiscard]] std::size_t GetCount() const throw();
     [[nodiscard]] bool IsEmpty() const throw();
@@ -111,16 +112,16 @@ public:
 
     [[nodiscard]] UINT GetHashTableSize() const throw();
     [[nodiscard]] bool InitHashTable(
-        _In_ UINT nBins,
-        _In_ bool bAllocNow = true);
+        _In_ const UINT nBins,
+        _In_ const bool bAllocNow = true);
     void EnableAutoRehash() throw();
     void DisableAutoRehash() throw();
     void Rehash(_In_ UINT nBins = 0);
     void SetOptimalLoad(
-        _In_ float fOptimalLoad,
-        _In_ float fLoThreshold,
-        _In_ float fHiThreshold,
-        _In_ bool bRehashNow = false);
+        _In_ const float fOptimalLoad,
+        _In_ const float fLoThreshold,
+        _In_ const float fHiThreshold,
+        _In_ const bool bRehashNow = false);
 
 #ifdef _DEBUG
     void AssertValid() const;
@@ -143,12 +144,12 @@ private:
 
 private:
     bool IsLocked() const throw();
-    [[nodiscard]] UINT PickSize(_In_ std::size_t nElements) const throw();
+    [[nodiscard]] UINT PickSize(_In_ const std::size_t nElements) const throw();
     [[nodiscard]] CNode* NewNode(
         /* _In_ */ KINARGTYPE key,
-        _In_ UINT iBin,
-        _In_ UINT nHash);
-    void FreeNode(_Inout_ CNode* pNode);
+        _In_ const UINT iBin,
+        _In_ const UINT nHash);
+    void FreeNode(_Inout_ CNode* const pNode);
     void FreePlexes() throw();
     [[nodiscard]] CNode* GetNode(
         /* _In_ */ KINARGTYPE key,
@@ -157,8 +158,8 @@ private:
         _Deref_out_opt_ CNode*& pPrev) const throw();
     [[nodiscard]] CNode* CreateNode(
         /* _In_ */ KINARGTYPE key,
-        _In_ UINT iBin,
-        _In_ UINT nHash) throw(...);
+        _In_ const UINT iBin,
+        _In_ const UINT nHash) throw(...);
     void RemoveNode(
         _In_ CNode* pNode,
         _In_opt_ CNode* pPrev) throw();
@@ -247,7 +248,7 @@ inline const K& XyAtlMap<K, V, KTraits, VTraits>::GetKeyAt(_In_ POSITION pos) co
 {
     ATLENSURE(pos != nullptr);
 
-    CNode* pNode{ reinterpret_cast<CNode*>(pos) };
+    CNode* const pNode{ reinterpret_cast<CNode*>(pos) };
 
     return (pNode->m_key);
 }
@@ -267,7 +268,7 @@ inline V& XyAtlMap<K, V, KTraits, VTraits>::GetValueAt(_In_ POSITION pos)
 {
     ATLENSURE(pos != nullptr);
 
-    CNode* pNode{ reinterpret_cast<CNode*>(pos) };
+    CNode* const pNode{ reinterpret_cast<CNode*>(pos) };
 
     return (pNode->m_value);
 }
@@ -292,10 +293,10 @@ inline bool XyAtlMap<K, V, KTraits, VTraits>::IsLocked() const throw()
 }
 
 template <typename K, typename V, class KTraits, class VTraits>
-UINT XyAtlMap<K, V, KTraits, VTraits>::PickSize(_In_ std::size_t nElements) const throw()
+UINT XyAtlMap<K, V, KTraits, VTraits>::PickSize(_In_ const std::size_t nElements) const throw()
 {
     // List of primes such that bin_primes[i] is the smallest prime greater than 2^(5+i/3)
-    static const UINT bin_primes[] = {
+    static const std::array<UINT, 61U> bin_primes{
         17, 23, 29, 37, 41, 53, 67, 83, 103, 131, 163, 211, 257, 331, 409, 521, 647, 821,
         1031, 1291, 1627, 2053, 2591, 3251, 4099, 5167, 6521, 8209, 10331,
         13007, 16411, 20663, 26017, 32771, 41299, 52021, 65537, 82571, 104033,
@@ -304,8 +305,8 @@ UINT XyAtlMap<K, V, KTraits, VTraits>::PickSize(_In_ std::size_t nElements) cons
         5284493, 6658049, 8388617, 10568993, 13316089, UINT_MAX
     };
 
-    std::size_t nBins{ static_cast<std::size_t>((nElements / m_fOptimalLoad)) };
-    UINT nBinsEstimate{ UINT(UINT_MAX < nBins ? UINT_MAX : nBins) };
+    const std::size_t nBins{ static_cast<std::size_t>((nElements / m_fOptimalLoad)) };
+    const UINT nBinsEstimate{ static_cast<UINT>(UINT_MAX < nBins ? UINT_MAX : nBins) };
 
     // Find the smallest prime greater than our estimate
     int iPrime{ 0 };
@@ -327,8 +328,8 @@ UINT XyAtlMap<K, V, KTraits, VTraits>::PickSize(_In_ std::size_t nElements) cons
 template <typename K, typename V, class KTraits, class VTraits>
 typename XyAtlMap<K, V, KTraits, VTraits>::CNode* XyAtlMap<K, V, KTraits, VTraits>::CreateNode(
     /* _In_ */ KINARGTYPE key,
-    _In_ UINT iBin,
-    _In_ UINT nHash) throw(...)
+    _In_ const UINT iBin,
+    _In_ const UINT nHash) throw(...)
 {
     CNode* pNode;
 
@@ -443,18 +444,18 @@ void XyAtlMap<K, V, KTraits, VTraits>::SetValueAt(
 {
     ATLASSUME(pos != nullptr);
 
-    CNode* pNode{ static_cast<CNode*>(pos) };
+    CNode* const pNode{ static_cast<CNode*>(pos) };
 
     pNode->m_value = value;
 }
 
 template <typename K, typename V, class KTraits, class VTraits>
 XyAtlMap<K, V, KTraits, VTraits>::XyAtlMap(
-    _In_ UINT nBins,
-    _In_ float fOptimalLoad,
-    _In_ float fLoThreshold,
-    _In_ float fHiThreshold,
-    _In_ UINT nBlockSize) throw() : m_ppBins(nullptr),
+    _In_ const UINT nBins,
+    _In_ const float fOptimalLoad,
+    _In_ const float fLoThreshold,
+    _In_ const float fHiThreshold,
+    _In_ const UINT nBlockSize) throw() : m_ppBins(nullptr),
                                     m_nElements(0),
                                     m_nBins(nBins),
                                     m_fOptimalLoad(fOptimalLoad),
@@ -475,10 +476,10 @@ XyAtlMap<K, V, KTraits, VTraits>::XyAtlMap(
 
 template <typename K, typename V, class KTraits, class VTraits>
 void XyAtlMap<K, V, KTraits, VTraits>::SetOptimalLoad(
-    _In_ float fOptimalLoad,
-    _In_ float fLoThreshold,
-    _In_ float fHiThreshold,
-    _In_ bool bRehashNow)
+    _In_ const float fOptimalLoad,
+    _In_ const float fLoThreshold,
+    _In_ const float fHiThreshold,
+    _In_ const bool bRehashNow)
 {
     ATLASSERT(fOptimalLoad > 0);
     ATLASSERT(((fLoThreshold >= 0) && (fLoThreshold < fOptimalLoad)));
@@ -500,8 +501,8 @@ void XyAtlMap<K, V, KTraits, VTraits>::SetOptimalLoad(
 template <typename K, typename V, class KTraits, class VTraits>
 void XyAtlMap<K, V, KTraits, VTraits>::UpdateRehashThresholds() throw()
 {
-    m_nHiRehashThreshold = std::size_t(m_fHiThreshold * m_nBins);
-    m_nLoRehashThreshold = std::size_t(m_fLoThreshold * m_nBins);
+    m_nHiRehashThreshold = static_cast<std::size_t>(m_fHiThreshold * m_nBins);
+    m_nLoRehashThreshold = static_cast<std::size_t>(m_fLoThreshold * m_nBins);
     if (m_nLoRehashThreshold < 17)
     {
         m_nLoRehashThreshold = 0;
@@ -509,7 +510,7 @@ void XyAtlMap<K, V, KTraits, VTraits>::UpdateRehashThresholds() throw()
 }
 
 template <typename K, typename V, class KTraits, class VTraits>
-bool XyAtlMap<K, V, KTraits, VTraits>::InitHashTable(_In_ UINT nBins, _In_ bool bAllocNow)
+bool XyAtlMap<K, V, KTraits, VTraits>::InitHashTable(_In_ const UINT nBins, _In_ const bool bAllocNow)
 {
     ATLASSUME(m_nElements == 0);
     ATLASSERT(nBins > 0);
@@ -592,8 +593,8 @@ XyAtlMap<K, V, KTraits, VTraits>::~XyAtlMap() throw()
 template <typename K, typename V, class KTraits, class VTraits>
 typename XyAtlMap<K, V, KTraits, VTraits>::CNode* XyAtlMap<K, V, KTraits, VTraits>::NewNode(
     /* _In_ */ KINARGTYPE key,
-    _In_ UINT iBin,
-    _In_ UINT nHash)
+    _In_ const UINT iBin,
+    _In_ const UINT nHash)
 {
     CNode* pNewNode;
 
@@ -647,7 +648,7 @@ typename XyAtlMap<K, V, KTraits, VTraits>::CNode* XyAtlMap<K, V, KTraits, VTrait
 #pragma pop_macro("new")
 
 template <typename K, typename V, class KTraits, class VTraits>
-void XyAtlMap<K, V, KTraits, VTraits>::FreeNode(_Inout_ CNode* pNode)
+void XyAtlMap<K, V, KTraits, VTraits>::FreeNode(_Inout_ CNode* const pNode)
 {
     ATLENSURE(pNode != nullptr);
 
@@ -788,7 +789,7 @@ void XyAtlMap<K, V, KTraits, VTraits>::RemoveNode(
 {
     ATLENSURE(pNode != nullptr);
 
-    UINT iBin{ pNode->GetHash() % m_nBins };
+    const UINT iBin{ pNode->GetHash() % m_nBins };
 
     if (pPrev == nullptr)
     {
@@ -808,9 +809,9 @@ void XyAtlMap<K, V, KTraits, VTraits>::RemoveAtPos(_In_ POSITION pos) throw()
 {
     ATLENSURE(pos != nullptr);
 
-    CNode* pNode{ static_cast<CNode*>(pos) };
+    CNode* const pNode{ static_cast<CNode*>(pos) };
     CNode* pPrev{ nullptr };
-    UINT iBin{ pNode->GetHash() % m_nBins };
+    const UINT iBin{ pNode->GetHash() % m_nBins };
 
     ATLASSUME(m_ppBins[iBin] != nullptr);
     if (pNode == m_ppBins[iBin])
@@ -1055,7 +1056,7 @@ template <
 class XyMru
 {
 public:
-    explicit XyMru(std::size_t max_item_num) : _max_item_num(max_item_num) {}
+    explicit XyMru(const std::size_t max_item_num) : _max_item_num(max_item_num) {}
 
     [[nodiscard]] inline POSITION UpdateCache(POSITION pos)
     {
@@ -1170,7 +1171,7 @@ public:
         }
         return _max_item_num;
     }
-    [[nodiscard]] inline std::size_t GetMaxItemNum() const { return _max_item_num; }
+    [[nodiscard]] constexpr std::size_t GetMaxItemNum() const { return _max_item_num; }
     [[nodiscard]] inline std::size_t GetCurItemNum() const { return _list.GetCount(); }
 
 protected:
@@ -1188,7 +1189,7 @@ template <
 class EnhancedXyMru : public XyMru<K, V, KTraits>
 {
 public:
-    explicit EnhancedXyMru(std::size_t max_item_num) : XyMru<K, V, KTraits>(max_item_num), _cache_hit(0), _query_count(0) {}
+    explicit EnhancedXyMru(const std::size_t max_item_num) : XyMru<K, V, KTraits>(max_item_num), _cache_hit(0), _query_count(0) {}
 
     [[nodiscard]] std::size_t SetMaxItemNum(const std::size_t max_item_num, const bool clear_statistic_info = false)
     {
@@ -1212,7 +1213,7 @@ public:
     [[nodiscard]] inline POSITION Lookup(const K& key)
     {
         ++_query_count;
-        POSITION pos{ __super::Lookup(key) };
+        const POSITION pos{ __super::Lookup(key) };
         _cache_hit += (pos != nullptr);
         return pos;
     }
@@ -1220,7 +1221,7 @@ public:
     {
         ++_query_count;
         bool tmp{ false };
-        POSITION pos{ __super::AddHeadIfNotExists(key, value, &tmp) };
+        const POSITION pos{ __super::AddHeadIfNotExists(key, value, &tmp) };
         _cache_hit += (tmp == false);
         if (new_item_added)
         {
@@ -1229,8 +1230,8 @@ public:
         return pos;
     }
 
-    [[nodiscard]] inline std::size_t GetCacheHitCount() const { return _cache_hit; }
-    [[nodiscard]] inline std::size_t GetQueryCount() const { return _query_count; }
+    [[nodiscard]] constexpr std::size_t GetCacheHitCount() const { return _cache_hit; }
+    [[nodiscard]] constexpr std::size_t GetQueryCount() const { return _query_count; }
 
 protected:
     std::size_t _cache_hit;

@@ -23,10 +23,10 @@
 class CGolombBuffer
 {
 public:
-    CGolombBuffer(BYTE* pBuffer, int nSize);
+    CGolombBuffer(BYTE* const pBuffer, const int nSize);
     ~CGolombBuffer();
 
-    [[nodiscard]] UINT64 BitRead(int nBits, bool fPeek = false);
+    [[nodiscard]] UINT64 BitRead(const int nBits, const bool fPeek = false);
     UINT64 UExpGolombRead();
     INT64 SExpGolombRead();
     void BitByteAlign();
@@ -34,10 +34,10 @@ public:
     [[nodiscard]] inline BYTE ReadByte() { return static_cast<BYTE>(BitRead(8)); }
     [[nodiscard]] inline short ReadShort() { return static_cast<short>(BitRead(16)); }
     [[nodiscard]] inline DWORD ReadDword() { return static_cast<DWORD>(BitRead(32)); }
-    void ReadBuffer(BYTE* pDest, int nSize);
+    void ReadBuffer(BYTE* const pDest, int nSize);
 
     void Reset();
-    void Reset(BYTE* pNewBuffer, int nNewSize);
+    void Reset(BYTE* const pNewBuffer, const int nNewSize);
 
     void SetSize(const int nValue) { m_nSize = nValue; }
     [[nodiscard]] int GetSize() const { return m_nSize; }
@@ -46,7 +46,7 @@ public:
     [[nodiscard]] int GetPos();
     [[nodiscard]] BYTE* GetBufferPos() { return m_pBuffer + m_nBitPos; }
 
-    void SkipBytes(int nCount);
+    void SkipBytes(const int nCount);
 
 private:
     BYTE* m_pBuffer;

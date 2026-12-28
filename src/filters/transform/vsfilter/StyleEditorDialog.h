@@ -20,6 +20,7 @@
  */
 
 #pragma once
+#include <array>
 #include "resource.h"
 #include "afxwin.h"
 #include "afxcmn.h"
@@ -37,7 +38,7 @@ public:
     explicit CColorStatic(CWnd* pParent = nullptr) : m_pColor(nullptr) {}
     virtual ~CColorStatic() {}
 
-    void SetColorPtr(COLORREF* pColor) { m_pColor = pColor; }
+    void SetColorPtr(COLORREF* const pColor) { m_pColor = pColor; }
 
     DECLARE_MESSAGE_MAP()
 
@@ -58,15 +59,15 @@ class CStyleEditorPPage : public CPropertyPage
 
     CString m_title;
 
-    void UpdateControlData(bool fSave);
-    void AskColor(int i);
+    void UpdateControlData(const bool fSave);
+    void AskColor(const int i);
 
 public:
     explicit CStyleEditorPPage();
-    CStyleEditorPPage(CString title, const STSStyle* pstss);
+    CStyleEditorPPage(const CString title, const STSStyle* const pstss);
     virtual ~CStyleEditorPPage();
 
-    void init(CString title, const STSStyle* pstss);
+    void init(const CString title, const STSStyle* const pstss);
 
     // Dialog Data
     enum
@@ -106,9 +107,9 @@ public:
     CSpinButtonCtrl m_marginrightspin;
     CSpinButtonCtrl m_margintopspin;
     CSpinButtonCtrl m_marginbottomspin;
-    CColorStatic m_color[4U];
-    int m_alpha[4U];
-    CSliderCtrl m_alphasliders[4U];
+    std::array<CColorStatic, 4U> m_color;
+    std::array<int, 4U> m_alpha{};
+    std::array<CSliderCtrl, 4U> m_alphasliders{};
     BOOL m_linkalphasliders;
 
     afx_msg void OnBnClickedButton1();
@@ -117,7 +118,7 @@ public:
     afx_msg void OnStnClickedColoroutl();
     afx_msg void OnStnClickedColorshad();
     afx_msg void OnBnClickedCheck1();
-    afx_msg void OnHScroll(UINT nSBCode, UINT nPos, CScrollBar* pScrollBar);
+    afx_msg void OnHScroll(const UINT nSBCode, const UINT nPos, CScrollBar* pScrollBar);
 };
 
 // CStyleEditorDialog : CPropertySheet

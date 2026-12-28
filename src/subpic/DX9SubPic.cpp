@@ -28,7 +28,7 @@
 // CDX9SubPic
 //
 
-CDX9SubPic::CDX9SubPic(IDirect3DSurface9* pSurface, CDX9SubPicAllocator* pAllocator, bool bExternalRenderer)
+CDX9SubPic::CDX9SubPic(IDirect3DSurface9* const pSurface, CDX9SubPicAllocator* const pAllocator, const bool bExternalRenderer)
     : m_pSurface(pSurface), m_pAllocator(pAllocator), m_bExternalRenderer(bExternalRenderer)
 {
     D3DSURFACE_DESC d3dsd;
@@ -49,8 +49,8 @@ CDX9SubPic::~CDX9SubPic()
         {
             for (POSITION pos{ m_pAllocator->m_AllocatedSurfaces.GetHeadPosition() }; pos;)
             {
-                POSITION ThisPos{ pos };
-                CDX9SubPic* pSubPic{ m_pAllocator->m_AllocatedSurfaces.GetNext(pos) };
+                const POSITION ThisPos{ pos };
+                CDX9SubPic* const pSubPic{ m_pAllocator->m_AllocatedSurfaces.GetNext(pos) };
                 if (pSubPic == this)
                 {
                     m_pAllocator->m_AllocatedSurfaces.RemoveAt(ThisPos);
@@ -117,13 +117,13 @@ CDX9SubPic::~CDX9SubPic()
         return E_FAIL;
     }
 
-    IDirect3DTexture9* pSrcTex{ reinterpret_cast<IDirect3DTexture9*>(GetObject()) };
+    IDirect3DTexture9* const pSrcTex{ reinterpret_cast<IDirect3DTexture9*>(GetObject()) };
     CComPtr<IDirect3DSurface9> pSrcSurf;
     pSrcTex->GetSurfaceLevel(0, &pSrcSurf);
     D3DSURFACE_DESC srcDesc;
     pSrcSurf->GetDesc(&srcDesc);
 
-    IDirect3DTexture9* pDstTex{ reinterpret_cast<IDirect3DTexture9*>(pSubPic->GetObject()) };
+    IDirect3DTexture9* const pDstTex{ reinterpret_cast<IDirect3DTexture9*>(pSubPic->GetObject()) };
     CComPtr<IDirect3DSurface9> pDstSurf;
     pDstTex->GetSurfaceLevel(0, &pDstSurf);
     D3DSURFACE_DESC dstDesc;
@@ -131,7 +131,7 @@ CDX9SubPic::~CDX9SubPic()
 
     RECT r;
     SetRect(&r, 0, 0, min(srcDesc.Width, dstDesc.Width), min(srcDesc.Height, dstDesc.Height));
-    POINT p = { 0, 0 };
+    const POINT p{ 0, 0 };
     hr = pD3DDev->UpdateSurface(pSrcSurf, &r, pDstSurf, &p);
     //	ASSERT (SUCCEEDED (hr));
 
@@ -240,7 +240,7 @@ CDX9SubPic::~CDX9SubPic()
         m_rcDirty = CRect(CPoint(0, 0), m_size);
     }
 
-    CComPtr<IDirect3DTexture9> pTexture = reinterpret_cast<IDirect3DTexture9*>(GetObject());
+    const CComPtr<IDirect3DTexture9> pTexture{ reinterpret_cast<IDirect3DTexture9*>(GetObject()) };
     if (pTexture && !(reinterpret_cast<CRect*>(pDirtyRect))->IsRectEmpty())
     {
         pTexture->AddDirtyRect(&m_rcDirty);
@@ -257,10 +257,11 @@ CDX9SubPic::~CDX9SubPic()
         return E_POINTER;
     }
 
-    CRect src(*pSrc), dst(*pDst);
+    const CRect src(*pSrc);
+    const CRect dst(*pDst);
 
     CComPtr<IDirect3DDevice9> pD3DDev;
-    CComPtr<IDirect3DTexture9> pTexture = reinterpret_cast<IDirect3DTexture9*>(GetObject());
+    const CComPtr<IDirect3DTexture9> pTexture{ reinterpret_cast<IDirect3DTexture9*>(GetObject()) };
     if (!pTexture || FAILED(pTexture->GetDevice(&pD3DDev)) || !pD3DDev)
     {
         return E_NOINTERFACE;
@@ -277,8 +278,8 @@ CDX9SubPic::~CDX9SubPic()
             break;
         }
 
-        float w{ static_cast<float>(d3dsd.Width) };
-        float h{ static_cast<float>(d3dsd.Height) };
+        const float w{ static_cast<float>(d3dsd.Width) };
+        const float h{ static_cast<float>(d3dsd.Height) };
 
         struct
         {
@@ -389,7 +390,7 @@ CDX9SubPic::~CDX9SubPic()
 // CDX9SubPicAllocator
 //
 
-CDX9SubPicAllocator::CDX9SubPicAllocator(IDirect3DDevice9* pD3DDev, SIZE maxsize, bool fPow2Textures, bool bExternalRenderer)
+CDX9SubPicAllocator::CDX9SubPicAllocator(IDirect3DDevice9* const pD3DDev, const SIZE maxsize, const bool fPow2Textures, const bool bExternalRenderer)
     : CSubPicAllocatorImpl(maxsize, true, fPow2Textures), m_pD3DDev(pD3DDev), m_maxsize(maxsize), m_bExternalRenderer(bExternalRenderer)
 {
 }
@@ -415,7 +416,7 @@ void CDX9SubPicAllocator::ClearCache()
         CAutoLock Lock(&ms_SurfaceQueueLock);
         for (POSITION pos{ m_AllocatedSurfaces.GetHeadPosition() }; pos;)
         {
-            CDX9SubPic* pSubPic{ m_AllocatedSurfaces.GetNext(pos) };
+            CDX9SubPic* const pSubPic{ m_AllocatedSurfaces.GetNext(pos) };
             pSubPic->m_pAllocator = nullptr;
         }
         m_AllocatedSurfaces.RemoveAll();
@@ -428,7 +429,7 @@ void CDX9SubPicAllocator::ClearCache()
 [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP CDX9SubPicAllocator::ChangeDevice(IUnknown* pDev)
 {
     ClearCache();
-    CComQIPtr<IDirect3DDevice9> pD3DDev{ pDev };
+    const CComQIPtr<IDirect3DDevice9> pD3DDev{ pDev };
     if (!pD3DDev)
     {
         return E_NOINTERFACE;
@@ -481,7 +482,7 @@ void CDX9SubPicAllocator::ClearCache()
     if (!fStatic)
     {
         CAutoLock cSurfaceLock(&ms_SurfaceQueueLock);
-        POSITION FreeSurf{ m_FreeSurfaces.GetHeadPosition() };
+        const POSITION FreeSurf{ m_FreeSurfaces.GetHeadPosition() };
         if (FreeSurf)
         {
             pSurface = m_FreeSurfaces.GetHead();
@@ -514,7 +515,7 @@ void CDX9SubPicAllocator::ClearCache()
     if (!fStatic)
     {
         CAutoLock cSurfaceLock(&ms_SurfaceQueueLock);
-        m_AllocatedSurfaces.AddHead(reinterpret_cast<CDX9SubPic*>(*ppSubPic));
+        m_AllocatedSurfaces.AddHead(static_cast<CDX9SubPic*>(*ppSubPic));
     }
 
     return true;

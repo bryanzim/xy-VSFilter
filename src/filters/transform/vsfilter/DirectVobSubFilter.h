@@ -48,7 +48,7 @@ class __declspec(uuid("93A22E7A-5091-45ef-BA61-6DA26156A5D0")) CDirectVobSubFilt
 
     [[nodiscard]] bool AdjustFrameSize(CSize& s);
 
-    [[nodiscard]] HRESULT TryNotCopy(IMediaSample* pIn, const CMediaType& mt, const BITMAPINFOHEADER& bihIn);
+    [[nodiscard]] HRESULT TryNotCopy(IMediaSample* const pIn, const CMediaType& mt, const BITMAPINFOHEADER& bihIn);
 
     ColorConvTable::YuvMatrixType m_video_yuv_matrix_decided_by_sub;
     ColorConvTable::YuvRangeType m_video_yuv_range_decided_by_sub;
@@ -58,12 +58,12 @@ class __declspec(uuid("93A22E7A-5091-45ef-BA61-6DA26156A5D0")) CDirectVobSubFilt
 protected:
     void GetOutputSize(int& w, int& h, int& arx, int& ary);
     [[nodiscard]] HRESULT Transform(IMediaSample* pIn);
-    [[nodiscard]] HRESULT GetIsEmbeddedSubStream(int iSelected, bool* fIsEmbedded);
+    [[nodiscard]] HRESULT GetIsEmbeddedSubStream(const int iSelected, bool* fIsEmbedded);
 
     void UpdateLanguageCount();
 
 public:
-    CDirectVobSubFilter(LPUNKNOWN punk, HRESULT* phr, const GUID& clsid = __uuidof(CDirectVobSubFilter));
+    CDirectVobSubFilter(const LPUNKNOWN punk, HRESULT* const phr, const GUID& clsid = __uuidof(CDirectVobSubFilter));
     virtual ~CDirectVobSubFilter();
 
     DECLARE_IUNKNOWN
@@ -144,7 +144,7 @@ protected:
 
     /* ResX2 */
     CAutoVectorPtr<BYTE> m_pTempPicBuff;
-    [[nodiscard]] HRESULT Copy(BYTE* pSub, BYTE* pIn, CSize sub, CSize in, int bpp, const GUID& subtype, DWORD black);
+    [[nodiscard]] HRESULT Copy(BYTE* pSub, BYTE* pIn, CSize sub, CSize in, const int bpp, const GUID& subtype, const DWORD black);
     // segment start time, absolute time
     CRefTime m_tPrev;
     REFERENCE_TIME CalcCurrentTime();
@@ -159,7 +159,7 @@ protected:
 
     [[nodiscard]] bool Open();
 
-    [[nodiscard]] int FindPreferedLanguage(bool fHideToo = true);
+    [[nodiscard]] int FindPreferedLanguage(const bool fHideToo = true);
     void UpdatePreferedLanguages(CString lang);
 
     CCritSec m_csSubLock;
@@ -168,14 +168,14 @@ protected:
     CAtlList<bool> m_fIsSubStreamEmbeded;
 
     DWORD_PTR m_nSubtitleId;
-    void UpdateSubtitle(bool fApplyDefStyle = true);
-    void SetSubtitle(ISubStream* pSubStream, bool fApplyDefStyle = true);
-    void InvalidateSubtitle(REFERENCE_TIME rtInvalidate = -1, DWORD_PTR nSubtitleId = -1);
+    void UpdateSubtitle(const bool fApplyDefStyle = true);
+    void SetSubtitle(ISubStream* const pSubStream, const bool fApplyDefStyle = true);
+    void InvalidateSubtitle(const REFERENCE_TIME rtInvalidate = -1, const DWORD_PTR nSubtitleId = -1);
 
     // the text input pin is using these
     void AddSubStream(ISubStream* pSubStream);
     void RemoveSubStream(ISubStream* pSubStream);
-    void Post_EC_OLE_EVENT(CString str, DWORD_PTR nSubtitleId = -1);
+    void Post_EC_OLE_EVENT(CString str, const DWORD_PTR nSubtitleId = -1);
 
 private:
     class CFileReloaderData
@@ -204,12 +204,12 @@ private:
 class __declspec(uuid("9852A670-F845-491b-9BE6-EBD841B8A613")) CDirectVobSubFilter2 : public CDirectVobSubFilter
 {
     [[nodiscard]] bool IsAppBlackListed();
-    [[nodiscard]] bool ShouldWeAutoload(IFilterGraph* pGraph);
+    [[nodiscard]] bool ShouldWeAutoload(IFilterGraph* const pGraph);
     void GetRidOfInternalScriptRenderer();
     void ConnectPotPlayerSubtitlePins();
 
 public:
-    CDirectVobSubFilter2(LPUNKNOWN punk, HRESULT* phr, const GUID& clsid = __uuidof(CDirectVobSubFilter2));
+    CDirectVobSubFilter2(const LPUNKNOWN punk, HRESULT* const phr, const GUID& clsid = __uuidof(CDirectVobSubFilter2));
 
     [[nodiscard]] HRESULT CheckConnect(PIN_DIRECTION dir, IPin* pPin);
     [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP JoinFilterGraph(IFilterGraph* pGraph, LPCWSTR pName);

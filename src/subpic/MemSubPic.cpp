@@ -22,6 +22,7 @@
 #include "stdafx.h"
 #include "MemSubPic.h"
 #include "color_conv_table.h"
+#include "xy_intrinsics.h"
 
 #ifdef SPD_DUMP_FILE
 #include <fstream>
@@ -120,81 +121,26 @@ static void SaveNvxx2File(SubPicDesc& spd, const CRect& cRect, const char* const
 #include "../dsutil/vd.h"
 #include <array>
 
-#ifndef _WIN64
-static void AlphaBlt_YUY2_MMX(const int w, const int h, BYTE* d, const int dstpitch, PCUINT8 s, const int srcpitch)
+[[nodiscard]] static BYTE MixYuv8(const BYTE dst, const BYTE src, const BYTE alpha)
 {
-    for (int j{ 0 }; j < h; ++j, s += srcpitch, d += dstpitch)
+    if (alpha == 255)
     {
-        unsigned int ia, c;
-        PCUINT8 s2{ s };
-        PCUINT8 s2end{ s2 + w * 4 };
-        DWORD* d2{ reinterpret_cast<DWORD*>(d) };
-        ASSERT(w > 0);
-        int last_a{ w > 0 ? s2[3U] : 0 };
-        for (; s2 < s2end; s2 += 8, ++d2)
-        {
-            ia = (last_a + 2 * s2[3U] + s2[7U]) >> 2;
-            last_a = s2[7U];
-            if (ia < 0xff)
-            {
-                // int y1 = (BYTE)(((((*d2&0xff))*s2[3])>>8) + s2[1]); // + y1;
-                // int u = (BYTE)((((((*d2>>8)&0xff))*ia)>>8) + s2[0]); // + u;
-                // int y2 = (BYTE)((((((*d2>>16)&0xff))*s2[7])>>8) + s2[5]); // + y2;
-                // int v = (BYTE)((((((*d2>>24)&0xff))*ia)>>8) + s2[4]); // + v;
-                //*d2 = (v<<24)|(y2<<16)|(u<<8)|y1;
-
-                ia = (ia << 24) | (s2[7U] << 16) | (ia << 8) | s2[3U];
-                c = (s2[4U] << 24) | (s2[5U] << 16) | (s2[0U] << 8) | s2[1U]; // (v<<24)|(y2<<16)|(u<<8)|y1;
-                __asm
-                    {
-                        mov			edi, d2
-                        pxor		mm0, mm0
-                        movd		mm2, c
-                        punpcklbw	mm2, mm0
-                        movd		mm3, [edi]
-                        punpcklbw	mm3, mm0
-                        movd		mm4, ia
-                        punpcklbw	mm4, mm0
-                        psraw		mm4, 1 // or else, overflow because psraw shift in sign bit
-                        pmullw		mm3, mm4
-                        psraw		mm3, 7
-                        paddsw		mm3, mm2
-                        packuswb	mm3, mm3
-                        movd		[edi], mm3
-                    }
-                ;
-            }
-        }
+        return dst;
     }
-    _mm_empty();
+    const int value{ ((dst * alpha) >> 8) + src };
+    return static_cast<BYTE>((value > 255) ? 255 : value);
 }
-#endif
 
-void AlphaBlt_YUY2_C(const int w, const int h, BYTE* d, const int dstpitch, PCUINT8 s, const int srcpitch)
+[[nodiscard]] static WORD MixYuv16(const WORD dst, const BYTE src, const BYTE alpha)
 {
-    for (int j{ 0 }; j < h; ++j, s += srcpitch, d += dstpitch)
+    if (alpha == 255)
     {
-        DWORD ia;
-        PCUINT8 s2{ s };
-        const PCUINT8 s2end{ s2 + w * 4 };
-        DWORD* d2{ reinterpret_cast<DWORD*>(d) };
-        ASSERT(w > 0);
-        int last_a{ w > 0 ? s2[3U] : 0 };
-        for (; s2 < s2end; s2 += 8, ++d2)
-        {
-            ia = (last_a + 2 * s2[3U] + s2[7U]) >> 2;
-            last_a = s2[7U];
-            if (ia < 0xff)
-            {
-                const DWORD y1{ static_cast<BYTE>((((((*d2 & 0xff)) * s2[3U]) >> 8) + s2[1U])) };         // + y1;
-                const DWORD u{ static_cast<BYTE>(((((((*d2 >> 8) & 0xff)) * ia) >> 8) + s2[0U])) };       // + u;
-                const DWORD y2{ static_cast<BYTE>(((((((*d2 >> 16) & 0xff)) * s2[7U]) >> 8) + s2[5U])) }; // + y2;
-                const DWORD v{ static_cast<BYTE>(((((((*d2 >> 24) & 0xff)) * ia) >> 8) + s2[4U])) };      // + v;
-                *d2 = (v << 24) | (y2 << 16) | (u << 8) | y1;
-            }
-        }
+        return dst;
     }
+    const int value{ ((dst * alpha) >> 8) + (src << 8) };
+    return static_cast<WORD>((value > 65535) ? 65535 : value);
 }
+
 
 
 //
@@ -332,7 +278,7 @@ CMemSubPic::~CMemSubPic()
                                     (dst_type == MSP_RGB15))) ||
         ((src_type == MSP_XY_AUYV) && (dst_type == MSP_YUY2)) // ToDo: fix me MSP_AYUV
         ||
-        ((src_type == MSP_AYUV) && (dst_type == MSP_AYUV)) ||
+        ((src_type == MSP_AYUV) && ((dst_type == MSP_AYUV) || (IsPacked444(dst_type)))) ||
         ((src_type == MSP_AYUV_PLANAR) && ((dst_type == MSP_IYUV) ||
                                            (dst_type == MSP_YV12) ||
                                            (dst_type == MSP_YV16) ||
@@ -348,6 +294,7 @@ CMemSubPic::~CMemSubPic()
     }
     else if ((src_type == MSP_RGBA) && ((dst_type == MSP_YUY2) ||
                                         (dst_type == MSP_AYUV) || // ToDo: fix me MSP_AYUV
+                                        (IsPacked444(dst_type)) ||
                                         (dst_type == MSP_IYUV) ||
                                         (dst_type == MSP_YV12) ||
                                         (dst_type == MSP_NV12) ||
@@ -429,7 +376,7 @@ CMemSubPic::~CMemSubPic()
                 }
             }
         }
-        else if ((m_alpha_blt_dst_type == MSP_YV12) || (m_alpha_blt_dst_type == MSP_IYUV) || (m_alpha_blt_dst_type == MSP_YV16) || (m_alpha_blt_dst_type == MSP_YV24) || (m_alpha_blt_dst_type == MSP_AYUV))
+        else if ((m_alpha_blt_dst_type == MSP_YV12) || (m_alpha_blt_dst_type == MSP_IYUV) || (m_alpha_blt_dst_type == MSP_YV16) || (m_alpha_blt_dst_type == MSP_YV24) || (m_alpha_blt_dst_type == MSP_AYUV) || (IsPacked444(m_alpha_blt_dst_type)))
         {
             // nothing to do
         }
@@ -518,7 +465,7 @@ CMemSubPic::~CMemSubPic()
                 }
             }
         }
-        else if (m_alpha_blt_dst_type == MSP_AYUV)
+        else if ((m_alpha_blt_dst_type == MSP_AYUV) || (IsPacked444(m_alpha_blt_dst_type)))
         {
             for (; top < bottom; top += m_spd.pitch)
             {
@@ -669,6 +616,31 @@ void CMemSubPic::SubsampleAndInterlace_422(const CRect& cRect, const bool u_firs
                                         (dst_type == MSP_P216)))
     {
         return AlphaBltAxyuAxyv_P210(pSrc, pDst, pTarget);
+    }
+    else if (((src_type == MSP_AYUV) || (src_type == MSP_RGBA)) && (IsPacked444(dst_type)))
+    {
+        const CRect source(*pSrc);
+        CRect dest(*pDst);
+        if (source.Size() != dest.Size())
+        {
+            return E_INVALIDARG;
+        }
+        const BYTE* const srcBits{ reinterpret_cast<const BYTE*>(m_spd.bits) + source.top * m_spd.pitch + source.left * 4 };
+        int dstPitch{ pTarget->pitch };
+        if (pTarget->h < 0)
+        {
+            const int height{ -pTarget->h };
+            dest.bottom = height - dest.bottom;
+            dest.top = height - dest.top;
+        }
+        BYTE* dstBits{ reinterpret_cast<BYTE*>(pTarget->bits) + dest.top * dstPitch + dest.left * (pTarget->bpp >> 3) };
+        if (dest.top > dest.bottom)
+        {
+            dstBits = reinterpret_cast<BYTE*>(pTarget->bits) + dstPitch * (dest.top - 1) + dest.left * (pTarget->bpp >> 3);
+            dstPitch = -dstPitch;
+        }
+        AlphaBlt_Packed444(source.Width(), source.Height(), dstBits, dstPitch, srcBits, m_spd.pitch, dst_type);
+        return S_OK;
     }
     return E_NOTIMPL;
 }
@@ -2502,11 +2474,95 @@ void CMemSubPic::SubsampleAndInterlace_422_C(BYTE* dst, const BYTE* u, const BYT
 
 void CMemSubPic::AlphaBlt_YUY2(const int w, const int h, BYTE* const d, const int dstpitch, const PCUINT8 s, const int srcpitch)
 {
-#ifdef _WIN64
-    AlphaBlt_YUY2_C(w, h, d, dstpitch, s, srcpitch);
-#else
-    AlphaBlt_YUY2_MMX(w, h, d, dstpitch, s, srcpitch);
-#endif
+    if (w < 2)
+    {
+        return;
+    }
+
+    BYTE* dst{ d };
+    PCUINT8 src{ s };
+    for (int y{ 0 }; y < h; ++y, src += srcpitch, dst += dstpitch)
+    {
+        const BYTE* s2{ src };
+        BYTE* d2{ dst };
+        __m128i previous{ _mm_cvtsi32_si128(s2[3U]) };
+        int x{ 0 };
+        for (; x + 8 <= w; x += 8, s2 += 32, d2 += 16)
+        {
+            const __m128i lo{ _mm_loadu_si128(reinterpret_cast<const __m128i*>(s2)) };
+            const __m128i hi{ _mm_loadu_si128(reinterpret_cast<const __m128i*>(s2 + 16)) };
+            const __m128i uvY{ _mm_packs_epi32(_mm_srai_epi32(_mm_slli_epi32(lo, 16), 16),
+                                               _mm_srai_epi32(_mm_slli_epi32(hi, 16), 16)) };
+            const __m128i yUV{ _mm_or_si128(_mm_srli_epi16(uvY, 8), _mm_slli_epi16(uvY, 8)) };
+            const __m128i a{ _mm_packs_epi32(_mm_srli_epi32(lo, 24), _mm_srli_epi32(hi, 24)) };
+            const __m128i odd{ _mm_srli_epi32(a, 16) };
+            const __m128i left{ _mm_or_si128(_mm_slli_si128(odd, 4), previous) };
+            previous = _mm_srli_si128(odd, 12);
+            const __m128i sum{ _mm_add_epi32(left, _mm_madd_epi16(a, _mm_set1_epi32(0x00010002))) };
+            const __m128i uv{ _mm_srli_epi32(sum, 2) };
+            const __m128i pair{ _mm_or_si128(_mm_slli_epi32(uv, 8), _mm_slli_epi32(uv, 24)) };
+            const __m128i alpha{ _mm_or_si128(a, pair) };
+            const __m128i dstv{ _mm_loadu_si128(reinterpret_cast<const __m128i*>(d2)) };
+            const __m128i zero{ _mm_setzero_si128() };
+            const __m128i scaledLo{ _mm_mullo_epi16(_mm_unpacklo_epi8(dstv, zero), _mm_unpacklo_epi8(alpha, zero)) };
+            const __m128i scaledHi{ _mm_mullo_epi16(_mm_unpackhi_epi8(dstv, zero), _mm_unpackhi_epi8(alpha, zero)) };
+            const __m128i scaled{ _mm_packus_epi16(_mm_srli_epi16(scaledLo, 8), _mm_srli_epi16(scaledHi, 8)) };
+            const __m128i mixed{ _mm_adds_epu8(scaled, yUV) };
+            const __m128i transparent{ _mm_cmpeq_epi8(alpha, _mm_set1_epi8(static_cast<char>(-1))) };
+            _mm_storeu_si128(reinterpret_cast<__m128i*>(d2), _mm_or_si128(_mm_and_si128(transparent, dstv), _mm_andnot_si128(transparent, mixed)));
+        }
+        int lastAlpha{ _mm_cvtsi128_si32(previous) };
+        for (; x + 2 <= w; x += 2, s2 += 8, d2 += 4)
+        {
+            const BYTE alpha{ static_cast<BYTE>((lastAlpha + 2 * s2[3U] + s2[7U]) >> 2) };
+            lastAlpha = s2[7U];
+            d2[0U] = MixYuv8(d2[0U], s2[1U], s2[3U]);
+            d2[1U] = MixYuv8(d2[1U], s2[0U], alpha);
+            d2[2U] = MixYuv8(d2[2U], s2[5U], s2[7U]);
+            d2[3U] = MixYuv8(d2[3U], s2[4U], alpha);
+        }
+    }
+}
+
+void CMemSubPic::AlphaBlt_Packed444(const int w, const int h, BYTE* const d, const int dstpitch, const PCUINT8 s, const int srcpitch, const int dst_type)
+{
+    BYTE* dst{ d };
+    PCUINT8 src{ s };
+    for (int y{ 0 }; y < h; ++y, src += srcpitch, dst += dstpitch)
+    {
+        if (dst_type == MSP_Y410)
+        {
+            DWORD* pixel{ reinterpret_cast<DWORD*>(dst) };
+            for (int x{ 0 }; x < w; ++x)
+            {
+                const BYTE* const p{ src + x * 4 };
+                if (p[3U] == 255)
+                {
+                    continue;
+                }
+                const auto blend = [&](const int shift, const BYTE color) {
+                    const WORD channel{ static_cast<WORD>(((pixel[x] >> shift) & 1023U) << 6) };
+                    return static_cast<DWORD>(MixYuv16(channel, color, p[3U]) >> 6) << shift;
+                };
+                pixel[x] = (pixel[x] & 0xc0000000) | blend(0, p[1U]) | blend(10, p[2U]) | blend(20, p[0U]);
+            }
+        }
+        else
+        {
+            WORD* pixel{ reinterpret_cast<WORD*>(dst) };
+            for (int x{ 0 }; x < w; ++x, pixel += 4)
+            {
+                const BYTE* const p{ src + x * 4 };
+                if (p[3U] == 255)
+                {
+                    continue;
+                }
+                pixel[0U] = MixYuv16(pixel[0U], p[1U], p[3U]);
+                pixel[1U] = MixYuv16(pixel[1U], p[2U], p[3U]);
+                pixel[2U] = MixYuv16(pixel[2U], p[0U], p[3U]);
+            }
+        }
+    }
 }
 
 [[nodiscard]] HRESULT CMemSubPic::FlipAlphaValue(const CRect& dirtyRect)
@@ -2545,6 +2601,8 @@ CMemSubPicAllocator::CMemSubPicAllocator(const int alpha_blt_dst_type, const SIZ
             m_type = MSP_XY_AUYV;
             break;
         case MSP_AYUV:
+        case MSP_Y410:
+        case MSP_Y416:
             m_type = MSP_AYUV;
             break;
         case MSP_IYUV:

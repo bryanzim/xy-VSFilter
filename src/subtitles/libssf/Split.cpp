@@ -51,7 +51,7 @@ namespace ssf
                     j = len;
                 }
 
-                CStringW s{ i < j ? str.Mid(i, j - i) : L"" };
+                CStringW s{ (i < j) ? str.Mid(i, j - i) : CStringW(L"") };
 
                 switch (type)
                 {

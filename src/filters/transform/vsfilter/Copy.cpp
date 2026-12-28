@@ -68,6 +68,23 @@ void BltLineRGB32(DWORD* const d, BYTE* sub, const int w, const GUID& subtype)
             *db = (*db + (*sub << 8)) >> 1;
         }
     }
+    else if (subtype == MEDIASUBTYPE_Y410)
+    {
+        DWORD* pixel{ d };
+        for (int x{ 0 }; x < w; ++x, ++sub, ++pixel)
+        {
+            const DWORD y{ (((*pixel >> 10) & 1023U) + (static_cast<DWORD>(*sub) << 2)) / 2U };
+            *pixel = (*pixel & ~(1023U << 10)) | (y << 10);
+        }
+    }
+    else if (subtype == MEDIASUBTYPE_Y416)
+    {
+        WORD* pixel{ reinterpret_cast<WORD*>(d) };
+        for (int x{ 0 }; x < w; ++x, ++sub, pixel += 4)
+        {
+            pixel[1U] = static_cast<WORD>((pixel[1U] + (static_cast<WORD>(*sub) << 8)) / 2);
+        }
+    }
     else if (subtype == MEDIASUBTYPE_YUY2)
     {
         BYTE* ds{ reinterpret_cast<BYTE*>(d) };
@@ -164,6 +181,25 @@ void BltLineRGB32(DWORD* const d, BYTE* sub, const int w, const GUID& subtype)
 
     ASSERT(wSub >= wIn);
 
+    const auto fillBlack = [subtype, black](BYTE* const dst, const int nbytes) {
+        if (subtype == MEDIASUBTYPE_Y416)
+        {
+            WORD* pixel{ reinterpret_cast<WORD*>(dst) };
+            const int pixels{ nbytes / 8 };
+            for (int i{ 0 }; i < pixels; ++i, pixel += 4)
+            {
+                pixel[0U] = 0x8000;
+                pixel[1U] = 0x1000;
+                pixel[2U] = 0x8000;
+                pixel[3U] = 0xffff;
+            }
+        }
+        else
+        {
+            memsetd(dst, black, nbytes);
+        }
+    };
+
     {
         int i{ 0 }, j{ 0 };
 
@@ -171,7 +207,7 @@ void BltLineRGB32(DWORD* const d, BYTE* sub, const int w, const GUID& subtype)
 
         for (; i < j; ++i, pSub += pitchSub)
         {
-            memsetd(pSub, black, dpLeft + dpMid + dpRight);
+            fillBlack(pSub, dpLeft + dpMid + dpRight);
         }
 
         j += hIn;
@@ -190,9 +226,9 @@ void BltLineRGB32(DWORD* const d, BYTE* sub, const int w, const GUID& subtype)
         {
             for (const int k{ min(j, hSub) }; i < k; ++i, pIn += pitchIn, pSub += pitchSub)
             {
-                memsetd(pSub, black, dpLeft);
+                fillBlack(pSub, dpLeft);
                 std::memcpy(pSub + dpLeft, pIn, dpMid);
-                memsetd(pSub + dpLeft + dpMid, black, dpRight);
+                fillBlack(pSub + dpLeft + dpMid, dpRight);
             }
         }
 
@@ -200,7 +236,7 @@ void BltLineRGB32(DWORD* const d, BYTE* sub, const int w, const GUID& subtype)
 
         for (; i < j; ++i, pSub += pitchSub)
         {
-            memsetd(pSub, black, dpLeft + dpMid + dpRight);
+            fillBlack(pSub, dpLeft + dpMid + dpRight);
         }
     }
 

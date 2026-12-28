@@ -270,11 +270,11 @@ void CWord::PaintFromNoneBluredOverlay(const SharedPtrOverlay raterize_result, c
 
     int border_x{ static_cast<int>(m_style.get().outlineWidthX * m_target_scale_x + 0.5) }; // fix me: rounding err
     int border_y{ static_cast<int>(m_style.get().outlineWidthY * m_target_scale_y + 0.5) }; // fix me: rounding err
-    const int wide_border{ border_x > border_y ? border_x : border_y };
     if (m_style.get().borderStyle == 1)
     {
         border_x = border_y = 0;
     }
+    const int wide_border{ border_x > border_y ? border_x : border_y };
 
     OverlayNoOffsetMruCache* const overlay_key_cache{ CacheManager::GetOverlayNoOffsetMruCache() };
     OverlayNoOffsetKey overlay_no_offset_key{ shared_ptr_path_data2, psub.x, psub.y, border_x, border_y };
@@ -3021,7 +3021,7 @@ void CRenderedTextSubtitle::ParsePolygon(CSubtitle* const sub, const CStringW& s
     return ParseSSATag(sub, *assTags, style, org, fAnimate);
 }
 
-[[nodiscard]] bool CRenderedTextSubtitle::ParseHtmlTag(CSubtitle* const sub, CStringW str, STSStyle& style, STSStyle& org)
+[[nodiscard]] bool CRenderedTextSubtitle::ParseHtmlTag(CSubtitle* const sub, CStringW str, STSStyle& style, const STSStyle& org, std::vector<STSStyle>& fontStack)
 {
     if (str.Find(L"!--") == 0)
     {
@@ -3086,6 +3086,7 @@ void CRenderedTextSubtitle::ParsePolygon(CSubtitle* const sub, const CStringW& s
     {
         if (!fClosing)
         {
+            fontStack.push_back(style);
             for (std::size_t attribIndex{ 0U }; attribIndex < attribs.GetCount(); ++attribIndex)
             {
                 if (params[attribIndex].IsEmpty())
@@ -3099,17 +3100,12 @@ void CRenderedTextSubtitle::ParsePolygon(CSubtitle* const sub, const CStringW& s
                 }
                 else if (attribs[attribIndex] == L"size")
                 {
-                    if (params[attribIndex][0U] == L'+')
+                    const long size{ std::wcstol(params[attribIndex], nullptr, 10) };
+                    const bool relative{ (params[attribIndex][0U] == L'+') || (params[attribIndex][0U] == L'-') };
+                    const double newSize{ relative ? (style.fontSize + size) : static_cast<double>(size) };
+                    if (newSize > 0)
                     {
-                        style.fontSize += std::wcstol(params[attribIndex], nullptr, 10);
-                    }
-                    else if (params[attribIndex][0U] == L'-')
-                    {
-                        style.fontSize -= std::wcstol(params[attribIndex], nullptr, 10);
-                    }
-                    else
-                    {
-                        style.fontSize = std::wcstol(params[attribIndex], nullptr, 10);
+                        style.fontSize = newSize;
                     }
                 }
                 else if (attribs[attribIndex] == L"color")
@@ -3132,27 +3128,27 @@ void CRenderedTextSubtitle::ParsePolygon(CSubtitle* const sub, const CStringW& s
                 {
                     style.shadowDepthX = style.shadowDepthY = std::wcstol(params[attribIndex], nullptr, 10);
                 }
-                if ((nColor >= 0) && (nColor < 4))
+                if (nColor >= 0)
                 {
-                    const CString key{ params[attribIndex].TrimLeft(L'#') };
-                    DWORD val;
-                    if (g_colors.Lookup(key, val))
-                    {
-                        style.colors[nColor] = val;
-                    }
-                    else if ((style.colors[nColor] = _tcstol(key, nullptr, 16)) == 0)
-                    {
-                        style.colors[nColor] = 0x00ffffff;
-                    } // default is white
-                    style.colors[nColor] = ((style.colors[nColor] >> 16) & 0xff) | ((style.colors[nColor] & 0xff) << 16) | (style.colors[nColor] & 0x00ff00);
+                    style.colors[nColor] = ParseHtmlColor(params[attribIndex]);
                 }
             }
         }
         else
         {
-            style.fontName = org.fontName;
-            style.fontSize = org.fontSize;
-            std::memcpy(style.colors.data(), org.colors.data(), sizeof(style.colors));
+            // Restore only attributes owned by <font>. Other tags can span its end.
+            const STSStyle& previous{ fontStack.empty() ? org : fontStack.back() };
+            style.fontName = previous.fontName;
+            style.fontSize = previous.fontSize;
+            style.outlineWidthX = previous.outlineWidthX;
+            style.outlineWidthY = previous.outlineWidthY;
+            style.shadowDepthX = previous.shadowDepthX;
+            style.shadowDepthY = previous.shadowDepthY;
+            std::memcpy(style.colors.data(), previous.colors.data(), sizeof(style.colors));
+            if (!fontStack.empty())
+            {
+                fontStack.pop_back();
+            }
         }
     }
     else if ((tag == L"k") && (attribs.GetCount() == 1) && (attribs[0U] == L"t"))
@@ -3203,6 +3199,7 @@ void CRenderedTextSubtitle::ParsePolygon(CSubtitle* const sub, const CStringW& s
     }
     CStringW str{ GetStrW(entry, true) };
     STSStyle stss, orgstss;
+    std::vector<STSStyle> fontStack;
     static_cast<void>(GetStyle(entry, &stss));
     if ((stss.fontScaleX == stss.fontScaleY) && (m_dPARCompensation != 1.0))
     {
@@ -3270,7 +3267,7 @@ void CRenderedTextSubtitle::ParsePolygon(CSubtitle* const sub, const CStringW& s
         }
         else if ((str[0U] == L'<') && ((i = str.Find(L'>')) > 0))
         {
-            fParsed = ParseHtmlTag(sub, str.Mid(1, i - 1), stss, orgstss);
+            fParsed = ParseHtmlTag(sub, str.Mid(1, i - 1), stss, orgstss, fontStack);
             if (fParsed)
             {
                 str = str.Mid(i + 1);

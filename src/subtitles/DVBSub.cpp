@@ -572,8 +572,8 @@ HRESULT CDVBSub::ParseDisplay(CGolombBuffer& gb, const WORD wSegLength)
     m_Display.version_number = static_cast<BYTE>(gb.BitRead(4));
     m_Display.display_window_flag = static_cast<BYTE>(gb.BitRead(1));
     static_cast<void>(gb.BitRead(3)); // reserved
-    m_Display.width = gb.ReadShort() + 1;
-    m_Display.height = gb.ReadShort() + 1;
+    m_Display.width = static_cast<int>(static_cast<WORD>(gb.ReadShort())) + 1;
+    m_Display.height = static_cast<int>(static_cast<WORD>(gb.ReadShort())) + 1;
     if (m_Display.display_window_flag)
     {
         m_Display.horizontal_position_minimun = gb.ReadShort();

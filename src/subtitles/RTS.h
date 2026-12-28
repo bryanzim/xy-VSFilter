@@ -32,6 +32,7 @@
 #include "mru_cache.h"
 #include "xy_int_map.h"
 #include <array>
+#include <vector>
 
 // how hard positioned is the ass cmd
 enum AssCmdPosLevel
@@ -443,7 +444,7 @@ private:
     [[nodiscard]] bool ParseSSATag(CSubtitle* const sub, const AssTagList& assTags, STSStyle& style, const STSStyle& org, const bool fAnimate = false);
     [[nodiscard]] bool ParseSSATag(CSubtitle* const sub, const CStringW& str, STSStyle& style, const STSStyle& org, const bool fAnimate = false);
 
-    [[nodiscard]] bool ParseHtmlTag(CSubtitle* const sub, CStringW str, STSStyle& style, STSStyle& org);
+    [[nodiscard]] bool ParseHtmlTag(CSubtitle* const sub, CStringW str, STSStyle& style, const STSStyle& org, std::vector<STSStyle>& fontStack);
 
     [[nodiscard]] double CalcAnimation(double dst, const double src, const bool fAnimate);
 

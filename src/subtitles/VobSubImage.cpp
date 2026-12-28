@@ -111,6 +111,15 @@ bool CVobSubImage::Decode(BYTE* const lpData, const std::size_t packetSize, cons
     {
         const int plane{ row & 1 };
         std::size_t& offset{ nibble[plane] };
+        if (offset >= end[plane])
+        {
+            if (row == 0)
+            {
+                return false;
+            }
+            rect.bottom = rect.top + row;
+            break;
+        }
         for (int column{ rect.left }; column < rect.right;)
         {
             unsigned code{ 0U };

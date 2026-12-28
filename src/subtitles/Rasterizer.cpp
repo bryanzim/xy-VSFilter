@@ -32,6 +32,16 @@
 #include "xy_widen_region.h"
 #include <array>
 
+[[nodiscard]] static bool OverlayAllocationFits(const int overlayWidth, const int overlayHeight, int& pitch)
+{
+    if ((overlayWidth <= 0) || (overlayWidth > (INT_MAX - 15)) || (overlayHeight <= 0))
+    {
+        return false;
+    }
+    pitch = (overlayWidth + 15) & ~15;
+    return overlayHeight <= (INT_MAX / pitch);
+}
+
 #ifndef _MAX /* avoid collision with common (nonconforming) macros */
 #define _MAX (std::max)
 #define _MIN (std::min)
@@ -113,7 +123,12 @@ private:
             this->sigma = requestedSigma;
         }
 
-        this->g_w = static_cast<int>(std::ceil(requestedSigma * 3)) | 1;
+        const double width{ std::ceil(requestedSigma * 3) };
+        if (!((width >= 0) && (width <= (INT_MAX / 8))))
+        {
+            return -1;
+        }
+        this->g_w = static_cast<int>(width) | 1;
         this->g_r = this->g_w / 2;
         this->g_w_ex = (this->g_w + 3) & ~3;
 
@@ -807,7 +822,10 @@ extern "C" void* memsetSSE2(void* dest, int c, std::size_t count);
     overlay->mHeight = height;
     overlay->mOverlayWidth = ((width + 7) >> 3) + 1;
     overlay->mOverlayHeight = ((height + 7) >> 3) + 1;
-    overlay->mOverlayPitch = (overlay->mOverlayWidth + 15) & ~15;
+    if (!OverlayAllocationFits(overlay->mOverlayWidth, overlay->mOverlayHeight, overlay->mOverlayPitch))
+    {
+        return false;
+    }
 
     BYTE* const body{ reinterpret_cast<BYTE*>(xy_malloc(overlay->mOverlayPitch * overlay->mOverlayHeight)) };
     if (body == nullptr)
@@ -950,7 +968,10 @@ const float Rasterizer::GAUSSIAN_BLUR_THREHOLD{ 0.333333f };
         return false;
     }
 
-    output_overlay->mOverlayPitch = (output_overlay->mOverlayWidth + 15) & ~15;
+    if (!OverlayAllocationFits(output_overlay->mOverlayWidth, output_overlay->mOverlayHeight, output_overlay->mOverlayPitch))
+    {
+        return false;
+    }
 
     BYTE* const body{ reinterpret_cast<BYTE*>(xy_malloc(output_overlay->mOverlayPitch * output_overlay->mOverlayHeight)) };
     if (body == nullptr)
@@ -1043,6 +1064,11 @@ const float Rasterizer::GAUSSIAN_BLUR_THREHOLD{ 0.333333f };
     {
         return false;
     }
+    if ((!input_overlay.mBody) || ((!input_overlay.mfWideOutlineEmpty) && (!input_overlay.mBorder)))
+    {
+        output_overlay->CleanUp();
+        return false;
+    }
     if ((input_overlay.mOverlayWidth <= 0) || (input_overlay.mOverlayHeight <= 0))
     {
         return true;
@@ -1104,6 +1130,10 @@ const float Rasterizer::GAUSSIAN_BLUR_THREHOLD{ 0.333333f };
 
     const GaussianCoefficients& filter_x{ fw_filter_x.get() };
     const GaussianCoefficients& filter_y{ fw_filter_y.get() };
+    if ((!filter_x.g_f) || (!filter_y.g_f))
+    {
+        return false;
+    }
 
     const int bluradjust_x{ filter_x.g_r * 8 };
     const int bluradjust_y{ filter_y.g_r * 8 };
@@ -1114,9 +1144,16 @@ const float Rasterizer::GAUSSIAN_BLUR_THREHOLD{ 0.333333f };
     output_overlay->mOverlayWidth = input_overlay.mOverlayWidth + (bluradjust_x >> 2);
     output_overlay->mOverlayHeight = input_overlay.mOverlayHeight + (bluradjust_y >> 2);
 
-    output_overlay->mOverlayPitch = (output_overlay->mOverlayWidth + 15) & ~15;
+    if (!OverlayAllocationFits(output_overlay->mOverlayWidth, output_overlay->mOverlayHeight, output_overlay->mOverlayPitch))
+    {
+        return false;
+    }
 
     BYTE* const blur_plan{ reinterpret_cast<BYTE*>(xy_malloc(output_overlay->mOverlayPitch * output_overlay->mOverlayHeight)) };
+    if (blur_plan == nullptr)
+    {
+        return false;
+    }
     // memset(blur_plan, 0, output_overlay->mOverlayPitch * output_overlay->mOverlayHeight);
 
     const BYTE* plan_input{ input_overlay.mfWideOutlineEmpty ? input_overlay.mBody.get() : input_overlay.mBorder.get() };
@@ -1176,7 +1213,10 @@ const float Rasterizer::GAUSSIAN_BLUR_THREHOLD{ 0.333333f };
     output_overlay->mOverlayWidth = input_overlay.mOverlayWidth + (bluradjust_x >> 2);
     output_overlay->mOverlayHeight = input_overlay.mOverlayHeight + (bluradjust_y >> 2);
 
-    output_overlay->mOverlayPitch = (output_overlay->mOverlayWidth + 15) & ~15;
+    if (!OverlayAllocationFits(output_overlay->mOverlayWidth, output_overlay->mOverlayHeight, output_overlay->mOverlayPitch))
+    {
+        return false;
+    }
 
     BYTE* const body{ reinterpret_cast<BYTE*>(xy_malloc(output_overlay->mOverlayPitch * output_overlay->mOverlayHeight)) };
     if (body == nullptr)
@@ -1909,9 +1949,17 @@ constexpr int kSwitchPointCount{ 6 };
                 break;
             }
             const int new_x{ SwitchPointBefore(sw[3U], spanEnd) ? static_cast<int>(sw[3U]) : spanEnd };
+            if (new_x <= last_x)
+            {
+                sw += 2;
+                continue;
+            }
+            // Color stops are overlay-relative. The mask already starts at the
+            // clipped left edge, so advance it by the visible span offset only.
+            const byte* const mask{ (alpha_mask_data != nullptr) ? (alpha_mask_data + (last_x - xo)) : nullptr };
             overlay->FillAlphaMash(s_base, fBody, fBorder,
                                    last_x, yo, new_x - last_x, h,
-                                   alpha_mask_data, alpha_mask_pitch,
+                                   mask, alpha_mask_pitch,
                                    alpha);
             last_x = new_x;
             sw += 2;
@@ -2390,74 +2438,35 @@ void FillAlphaMashBody_c(BYTE* dst, const BYTE* src, const int color_alpha, cons
 
 void FillAlphaMashBody_sse2(BYTE* dst, const BYTE* src, const int color_alpha, const int w, int h, const int pitch)
 {
-#ifndef _WIN64
-    const int ROUDN_ERR{ 1 << (6 - 1) };
-
-    const int x0{ ((reinterpret_cast<int>(dst) + 3) & ~3) - reinterpret_cast<int>(dst) < w ? ((reinterpret_cast<int>(dst) + 3) & ~3) - reinterpret_cast<int>(dst) : w };      // IMPORTANT! Should not exceed w.
-    const int x00{ ((reinterpret_cast<int>(dst) + 15) & ~15) - reinterpret_cast<int>(dst) < w ? ((reinterpret_cast<int>(dst) + 15) & ~15) - reinterpret_cast<int>(dst) : w }; // IMPORTANT! Should not exceed w.
-    const int x_end00{ ((reinterpret_cast<int>(dst) + w) & ~15) - reinterpret_cast<int>(dst) };
-    const int x_end0{ ((reinterpret_cast<int>(dst) + w) & ~3) - reinterpret_cast<int>(dst) };
-    const int x_end{ w };
-    __m64 color_alpha_64{ _mm_set1_pi16(color_alpha) };
-    __m64 round_err_64{ _mm_set1_pi16(ROUDN_ERR) };
-    __m128i color_alpha_128{ _mm_set1_epi16(color_alpha) };
-    __m128i round_err_128{ _mm_set1_epi16(ROUDN_ERR) };
-    while (h--)
+    // The loads and stores are unaligned, so only the row width bounds the
+    // vector loop. FillAlphaMashBody_c handles the remaining columns.
+    const int vector_w{ w & ~15 };
+    const __m128i color_alpha_128{ _mm_set1_epi16(color_alpha) };
+    const __m128i round_err_128{ _mm_set1_epi16(32) };
+    const __m128i zero{ _mm_setzero_si128() };
+    BYTE* row_dst{ dst };
+    const BYTE* row_src{ src };
+    for (int i{ 0 }; i < h; ++i)
     {
-        int j{ 0 };
-        for (; j < x0; ++j)
+        for (int j{ 0 }; j < vector_w; j += 16)
         {
-            dst[j] = ((src[j] * color_alpha) + ROUDN_ERR) >> 6;
-        }
-        for (; j < x00; j += 4)
-        {
-            __m64 src1{ _mm_cvtsi32_si64(*reinterpret_cast<const int*>(src + j)) };
-            __m64 zero{ _mm_setzero_si64() };
-            src1 = _mm_unpacklo_pi8(src1, zero);
-            src1 = _mm_mullo_pi16(src1, color_alpha_64);
-            src1 = _mm_adds_pu16(src1, round_err_64);
-            src1 = _mm_srli_pi16(src1, 6);
-            src1 = _mm_packs_pu16(src1, src1);
-            *reinterpret_cast<int*>(dst + j) = _mm_cvtsi64_si32(src1);
-        }
-        __m128i zero{ _mm_setzero_si128() };
-        for (; j < x_end00; j += 16)
-        {
-            __m128i src1{ _mm_loadu_si128(reinterpret_cast<const __m128i*>(src + j)) };
+            __m128i src1{ _mm_loadu_si128(reinterpret_cast<const __m128i*>(row_src + j)) };
             __m128i srchi{ src1 };
             src1 = _mm_unpacklo_epi8(src1, zero);
             srchi = _mm_unpackhi_epi8(srchi, zero);
             src1 = _mm_mullo_epi16(src1, color_alpha_128);
             srchi = _mm_mullo_epi16(srchi, color_alpha_128);
             src1 = _mm_adds_epu16(src1, round_err_128);
-            src1 = _mm_srli_epi16(src1, 6);
             srchi = _mm_adds_epu16(srchi, round_err_128);
+            src1 = _mm_srli_epi16(src1, 6);
             srchi = _mm_srli_epi16(srchi, 6);
             src1 = _mm_packus_epi16(src1, srchi);
-            _mm_storeu_si128(reinterpret_cast<__m128i*>(dst + j), src1);
+            _mm_storeu_si128(reinterpret_cast<__m128i*>(row_dst + j), src1);
         }
-        for (; j < x_end0; j += 4)
-        {
-            __m64 src1{ _mm_cvtsi32_si64(*reinterpret_cast<const int*>(src + j)) };
-            __m64 zero64{ _mm_setzero_si64() };
-            src1 = _mm_unpacklo_pi8(src1, zero64);
-            src1 = _mm_mullo_pi16(src1, color_alpha_64);
-            src1 = _mm_adds_pu16(src1, round_err_64);
-            src1 = _mm_srli_pi16(src1, 6);
-            src1 = _mm_packs_pu16(src1, src1);
-            *reinterpret_cast<int*>(dst + j) = _mm_cvtsi64_si32(src1);
-        }
-        for (; j < x_end; ++j)
-        {
-            dst[j] = ((src[j] * color_alpha) + ROUDN_ERR) >> 6;
-        }
-        src += pitch;
-        dst += pitch;
+        row_src += pitch;
+        row_dst += pitch;
     }
-    _mm_empty();
-#else
-    FillAlphaMashBody_c(dst, src, color_alpha, w, h, pitch);
-#endif
+    FillAlphaMashBody_c(dst + vector_w, src + vector_w, color_alpha, w - vector_w, h, pitch);
 }
 
 void FillAlphaMashBorder_c(BYTE* dst, const BYTE* border, const BYTE* body, const int color_alpha, const int w, int h, const int pitch)
@@ -2480,45 +2489,20 @@ void FillAlphaMashBorder_c(BYTE* dst, const BYTE* border, const BYTE* body, cons
 
 void FillAlphaMashBorder_sse2(BYTE* dst, const BYTE* border, const BYTE* body, const int color_alpha, const int w, int h, const int pitch)
 {
-#ifndef _WIN64
-    const int ROUDN_ERR{ 1 << (6 - 1) };
-
-    const int x0{ ((reinterpret_cast<int>(dst) + 3) & ~3) - reinterpret_cast<int>(dst) < w ? ((reinterpret_cast<int>(dst) + 3) & ~3) - reinterpret_cast<int>(dst) : w };      // IMPORTANT! Should not exceed w.
-    const int x00{ ((reinterpret_cast<int>(dst) + 15) & ~15) - reinterpret_cast<int>(dst) < w ? ((reinterpret_cast<int>(dst) + 15) & ~15) - reinterpret_cast<int>(dst) : w }; // IMPORTANT! Should not exceed w.
-    const int x_end00{ ((reinterpret_cast<int>(dst) + w) & ~15) - reinterpret_cast<int>(dst) };
-    const int x_end0{ ((reinterpret_cast<int>(dst) + w) & ~3) - reinterpret_cast<int>(dst) };
-    const int x_end{ w };
-    __m64 color_alpha_64{ _mm_set1_pi16(color_alpha) };
-    __m64 round_err_64{ _mm_set1_pi16(ROUDN_ERR) };
-    __m128i color_alpha_128{ _mm_set1_epi16(color_alpha) };
-    __m128i round_err_128{ _mm_set1_epi16(ROUDN_ERR) };
-    while (h--)
+    // See FillAlphaMashBody_sse2 for the loop bounds.
+    const int vector_w{ w & ~15 };
+    const __m128i color_alpha_128{ _mm_set1_epi16(color_alpha) };
+    const __m128i round_err_128{ _mm_set1_epi16(1 << (6 - 1)) };
+    const __m128i zero{ _mm_setzero_si128() };
+    BYTE* row_dst{ dst };
+    const BYTE* row_border{ border };
+    const BYTE* row_body{ body };
+    for (int i{ 0 }; i < h; ++i)
     {
-        int j{ 0 };
-        for (; j < x0; ++j)
+        for (int j{ 0 }; j < vector_w; j += 16)
         {
-            int temp{ border[j] - body[j] };
-            temp = temp < 0 ? 0 : temp;
-            dst[j] = ((temp * color_alpha) + ROUDN_ERR) >> 6;
-        }
-        for (; j < x00; j += 4)
-        {
-            __m64 border1{ _mm_cvtsi32_si64(*reinterpret_cast<const int*>(border + j)) };
-            __m64 body1{ _mm_cvtsi32_si64(*reinterpret_cast<const int*>(body + j)) };
-            border1 = _mm_subs_pu8(border1, body1);
-            __m64 zero{ _mm_setzero_si64() };
-            border1 = _mm_unpacklo_pi8(border1, zero);
-            border1 = _mm_mullo_pi16(border1, color_alpha_64);
-            border1 = _mm_adds_pu16(border1, round_err_64);
-            border1 = _mm_srli_pi16(border1, 6);
-            border1 = _mm_packs_pu16(border1, border1);
-            *reinterpret_cast<int*>(dst + j) = _mm_cvtsi64_si32(border1);
-        }
-        __m128i zero{ _mm_setzero_si128() };
-        for (; j < x_end00; j += 16)
-        {
-            __m128i border1{ _mm_loadu_si128(reinterpret_cast<const __m128i*>(border + j)) };
-            __m128i body1{ _mm_loadu_si128(reinterpret_cast<const __m128i*>(body + j)) };
+            __m128i border1{ _mm_loadu_si128(reinterpret_cast<const __m128i*>(row_border + j)) };
+            const __m128i body1{ _mm_loadu_si128(reinterpret_cast<const __m128i*>(row_body + j)) };
             border1 = _mm_subs_epu8(border1, body1);
             __m128i srchi{ border1 };
             border1 = _mm_unpacklo_epi8(border1, zero);
@@ -2530,35 +2514,13 @@ void FillAlphaMashBorder_sse2(BYTE* dst, const BYTE* border, const BYTE* body, c
             border1 = _mm_srli_epi16(border1, 6);
             srchi = _mm_srli_epi16(srchi, 6);
             border1 = _mm_packus_epi16(border1, srchi);
-            _mm_storeu_si128(reinterpret_cast<__m128i*>(dst + j), border1);
+            _mm_storeu_si128(reinterpret_cast<__m128i*>(row_dst + j), border1);
         }
-        for (; j < x_end0; j += 4)
-        {
-            __m64 border1{ _mm_cvtsi32_si64(*reinterpret_cast<const int*>(border + j)) };
-            __m64 body1{ _mm_cvtsi32_si64(*reinterpret_cast<const int*>(body + j)) };
-            border1 = _mm_subs_pu8(border1, body1);
-            __m64 zero64{ _mm_setzero_si64() };
-            border1 = _mm_unpacklo_pi8(border1, zero64);
-            border1 = _mm_mullo_pi16(border1, color_alpha_64);
-            border1 = _mm_adds_pu16(border1, round_err_64);
-            border1 = _mm_srli_pi16(border1, 6);
-            border1 = _mm_packs_pu16(border1, border1);
-            *reinterpret_cast<int*>(dst + j) = _mm_cvtsi64_si32(border1);
-        }
-        for (; j < x_end; ++j)
-        {
-            int temp{ border[j] - body[j] };
-            temp = temp < 0 ? 0 : temp;
-            dst[j] = ((temp * color_alpha) + ROUDN_ERR) >> 6;
-        }
-        body += pitch;
-        border += pitch;
-        dst += pitch;
+        row_body += pitch;
+        row_border += pitch;
+        row_dst += pitch;
     }
-    _mm_empty();
-#else
-    FillAlphaMashBorder_c(dst, border, body, color_alpha, w, h, pitch);
-#endif
+    FillAlphaMashBorder_c(dst + vector_w, border + vector_w, body + vector_w, color_alpha, w - vector_w, h, pitch);
 }
 
 void FillAlphaMashBodyMasked_c(BYTE* dst,
@@ -2594,44 +2556,21 @@ void FillAlphaMashBodyMasked_sse2(BYTE* dst,
                                   const BYTE* am,
                                   const int am_pitch)
 {
-#ifndef _WIN64
+    // See FillAlphaMashBody_sse2 for the loop bounds.
     const int ROUND_ERR{ 1 << (12 - 1) };
-
-    const int x0{ ((reinterpret_cast<int>(dst) + 3) & ~3) - reinterpret_cast<int>(dst) < w ? ((reinterpret_cast<int>(dst) + 3) & ~3) - reinterpret_cast<int>(dst) : w };      // IMPORTANT! Should not exceed w.
-    const int x00{ ((reinterpret_cast<int>(dst) + 15) & ~15) - reinterpret_cast<int>(dst) < w ? ((reinterpret_cast<int>(dst) + 15) & ~15) - reinterpret_cast<int>(dst) : w }; // IMPORTANT! Should not exceed w.
-    const int x_end00{ ((reinterpret_cast<int>(dst) + w) & ~15) - reinterpret_cast<int>(dst) };
-    const int x_end0{ ((reinterpret_cast<int>(dst) + w) & ~3) - reinterpret_cast<int>(dst) };
-    const int x_end{ w };
-    __m64 color_alpha_64{ _mm_set1_pi16(color_alpha) };
-    __m64 round_err_64{ _mm_set1_pi16(ROUND_ERR >> 8) }; // important!
-    __m128i color_alpha_128{ _mm_set1_epi16(color_alpha) };
-    __m128i round_err_128{ _mm_set1_epi16(ROUND_ERR >> 8) }; // important!
-    while (h--)
+    const int vector_w{ w & ~15 };
+    const __m128i color_alpha_128{ _mm_set1_epi16(color_alpha) };
+    const __m128i round_err_128{ _mm_set1_epi16(ROUND_ERR >> 8) }; // important!
+    const __m128i zero{ _mm_setzero_si128() };
+    BYTE* row_dst{ dst };
+    const BYTE* row_src{ src };
+    const BYTE* row_am{ am };
+    for (int i{ 0 }; i < h; ++i)
     {
-        int j{ 0 };
-        for (; j < x0; ++j)
+        for (int j{ 0 }; j < vector_w; j += 16)
         {
-            dst[j] = ((src[j] * am[j] * color_alpha) + ROUND_ERR) >> 12;
-        }
-        for (; j < x00; j += 4)
-        {
-            __m64 src1{ _mm_cvtsi32_si64(*reinterpret_cast<const int*>(src + j)) };
-            __m64 mask{ _mm_cvtsi32_si64(*reinterpret_cast<const int*>(am + j)) };
-            __m64 zero{ _mm_setzero_si64() };
-            src1 = _mm_unpacklo_pi8(src1, zero);
-            src1 = _mm_mullo_pi16(src1, color_alpha_64);
-            mask = _mm_unpacklo_pi8(zero, mask); // important!
-            src1 = _mm_mulhi_pi16(src1, mask);   // important!
-            src1 = _mm_adds_pu16(src1, round_err_64);
-            src1 = _mm_srli_pi16(src1, 12 + 8 - 16); // important!
-            src1 = _mm_packs_pu16(src1, src1);
-            *reinterpret_cast<int*>(dst + j) = _mm_cvtsi64_si32(src1);
-        }
-        __m128i zero{ _mm_setzero_si128() };
-        for (; j < x_end00; j += 16)
-        {
-            __m128i src1{ _mm_loadu_si128(reinterpret_cast<const __m128i*>(src + j)) };
-            __m128i mask{ _mm_loadu_si128(reinterpret_cast<const __m128i*>(am + j)) };
+            __m128i src1{ _mm_loadu_si128(reinterpret_cast<const __m128i*>(row_src + j)) };
+            __m128i mask{ _mm_loadu_si128(reinterpret_cast<const __m128i*>(row_am + j)) };
             __m128i src1hi{ src1 };
             __m128i maskhi{ mask };
 
@@ -2649,34 +2588,13 @@ void FillAlphaMashBodyMasked_sse2(BYTE* dst,
             src1hi = _mm_srli_epi16(src1hi, 12 + 8 - 16);
             src1 = _mm_packus_epi16(src1, src1hi);
 
-            _mm_storeu_si128(reinterpret_cast<__m128i*>(dst + j), src1);
+            _mm_storeu_si128(reinterpret_cast<__m128i*>(row_dst + j), src1);
         }
-        for (; j < x_end0; j += 4)
-        {
-            __m64 src1{ _mm_cvtsi32_si64(*reinterpret_cast<const int*>(src + j)) };
-            __m64 mask{ _mm_cvtsi32_si64(*reinterpret_cast<const int*>(am + j)) };
-            __m64 zero64{ _mm_setzero_si64() };
-            src1 = _mm_unpacklo_pi8(src1, zero64);
-            src1 = _mm_mullo_pi16(src1, color_alpha_64);
-            mask = _mm_unpacklo_pi8(zero64, mask); // important!
-            src1 = _mm_mulhi_pi16(src1, mask);     // important!
-            src1 = _mm_adds_pu16(src1, round_err_64);
-            src1 = _mm_srli_pi16(src1, 12 + 8 - 16); // important!
-            src1 = _mm_packs_pu16(src1, src1);
-            *reinterpret_cast<int*>(dst + j) = _mm_cvtsi64_si32(src1);
-        }
-        for (; j < x_end; ++j)
-        {
-            dst[j] = ((src[j] * am[j] * color_alpha) + ROUND_ERR) >> 12;
-        }
-        src += pitch;
-        am += am_pitch;
-        dst += pitch;
+        row_src += pitch;
+        row_am += am_pitch;
+        row_dst += pitch;
     }
-    _mm_empty();
-#else
-    FillAlphaMashBodyMasked_c(dst, src, color_alpha, w, h, pitch, am, am_pitch);
-#endif
+    FillAlphaMashBodyMasked_c(dst + vector_w, src + vector_w, color_alpha, w - vector_w, h, pitch, am + vector_w, am_pitch);
 }
 
 void FillAlphaMashBorderMasked_c(BYTE* dst,
@@ -2717,51 +2635,25 @@ void FillAlphaMashBorderMasked_sse2(BYTE* dst,
                                     const BYTE* am,
                                     const int am_pitch)
 {
-#ifndef _WIN64
+    // See FillAlphaMashBody_sse2 for the loop bounds.
     const int ROUND_ERR{ 1 << (12 - 1) };
-
-    const int x0{ ((reinterpret_cast<int>(dst) + 3) & ~3) - reinterpret_cast<int>(dst) < w ? ((reinterpret_cast<int>(dst) + 3) & ~3) - reinterpret_cast<int>(dst) : w };      // IMPORTANT! Should not exceed w.
-    const int x00{ ((reinterpret_cast<int>(dst) + 15) & ~15) - reinterpret_cast<int>(dst) < w ? ((reinterpret_cast<int>(dst) + 15) & ~15) - reinterpret_cast<int>(dst) : w }; // IMPORTANT! Should not exceed w.
-    const int x_end00{ ((reinterpret_cast<int>(dst) + w) & ~15) - reinterpret_cast<int>(dst) };
-    const int x_end0{ ((reinterpret_cast<int>(dst) + w) & ~3) - reinterpret_cast<int>(dst) };
-    const int x_end{ w };
-    __m64 color_alpha_64{ _mm_set1_pi16(color_alpha) };
-    __m64 round_err_64{ _mm_set1_pi16(ROUND_ERR >> 8) }; // important!
-    __m128i color_alpha_128{ _mm_set1_epi16(color_alpha) };
-    __m128i round_err_128{ _mm_set1_epi16(ROUND_ERR >> 8) }; // important!
-    while (h--)
+    const int vector_w{ w & ~15 };
+    const __m128i color_alpha_128{ _mm_set1_epi16(color_alpha) };
+    const __m128i round_err_128{ _mm_set1_epi16(ROUND_ERR >> 8) }; // important!
+    const __m128i zero{ _mm_setzero_si128() };
+    BYTE* row_dst{ dst };
+    const BYTE* row_border{ border };
+    const BYTE* row_body{ body };
+    const BYTE* row_am{ am };
+    for (int i{ 0 }; i < h; ++i)
     {
-        int j{ 0 };
-        for (; j < x0; ++j)
+        for (int j{ 0 }; j < vector_w; j += 16)
         {
-            int temp{ border[j] - body[j] };
-            temp = temp < 0 ? 0 : temp;
-            dst[j] = ((temp * am[j] * color_alpha) + ROUND_ERR) >> 12;
-        }
-        for (; j < x00; j += 4)
-        {
-            __m64 border1{ _mm_cvtsi32_si64(*reinterpret_cast<const int*>(border + j)) };
-            __m64 body1{ _mm_cvtsi32_si64(*reinterpret_cast<const int*>(body + j)) };
-            border1 = _mm_subs_pu8(border1, body1);
-            __m64 mask{ _mm_cvtsi32_si64(*reinterpret_cast<const int*>(am + j)) };
-            __m64 zero{ _mm_setzero_si64() };
-            border1 = _mm_unpacklo_pi8(border1, zero);
-            border1 = _mm_mullo_pi16(border1, color_alpha_64);
-            mask = _mm_unpacklo_pi8(zero, mask);     // important!
-            border1 = _mm_mulhi_pi16(border1, mask); // important!
-            border1 = _mm_adds_pu16(border1, round_err_64);
-            border1 = _mm_srli_pi16(border1, 12 + 8 - 16); // important!
-            border1 = _mm_packs_pu16(border1, border1);
-            *reinterpret_cast<int*>(dst + j) = _mm_cvtsi64_si32(border1);
-        }
-        __m128i zero{ _mm_setzero_si128() };
-        for (; j < x_end00; j += 16)
-        {
-            __m128i border1{ _mm_loadu_si128(reinterpret_cast<const __m128i*>(border + j)) };
-            __m128i body1{ _mm_loadu_si128(reinterpret_cast<const __m128i*>(body + j)) };
+            __m128i border1{ _mm_loadu_si128(reinterpret_cast<const __m128i*>(row_border + j)) };
+            const __m128i body1{ _mm_loadu_si128(reinterpret_cast<const __m128i*>(row_body + j)) };
             border1 = _mm_subs_epu8(border1, body1);
 
-            __m128i mask{ _mm_loadu_si128(reinterpret_cast<const __m128i*>(am + j)) };
+            __m128i mask{ _mm_loadu_si128(reinterpret_cast<const __m128i*>(row_am + j)) };
             __m128i srchi{ border1 };
             __m128i maskhi{ mask };
 
@@ -2779,39 +2671,14 @@ void FillAlphaMashBorderMasked_sse2(BYTE* dst,
             srchi = _mm_srli_epi16(srchi, 12 + 8 - 16);
             border1 = _mm_packus_epi16(border1, srchi);
 
-            _mm_storeu_si128(reinterpret_cast<__m128i*>(dst + j), border1);
+            _mm_storeu_si128(reinterpret_cast<__m128i*>(row_dst + j), border1);
         }
-        for (; j < x_end0; j += 4)
-        {
-            __m64 border1{ _mm_cvtsi32_si64(*reinterpret_cast<const int*>(border + j)) };
-            __m64 body1{ _mm_cvtsi32_si64(*reinterpret_cast<const int*>(body + j)) };
-            border1 = _mm_subs_pu8(border1, body1);
-            __m64 mask{ _mm_cvtsi32_si64(*reinterpret_cast<const int*>(am + j)) };
-            __m64 zero64{ _mm_setzero_si64() };
-            border1 = _mm_unpacklo_pi8(border1, zero64);
-            border1 = _mm_mullo_pi16(border1, color_alpha_64);
-            mask = _mm_unpacklo_pi8(zero64, mask);   // important!
-            border1 = _mm_mulhi_pi16(border1, mask); // important!
-            border1 = _mm_adds_pu16(border1, round_err_64);
-            border1 = _mm_srli_pi16(border1, 12 + 8 - 16); // important!
-            border1 = _mm_packs_pu16(border1, border1);
-            *reinterpret_cast<int*>(dst + j) = _mm_cvtsi64_si32(border1);
-        }
-        for (; j < x_end; ++j)
-        {
-            int temp{ border[j] - body[j] };
-            temp = temp < 0 ? 0 : temp;
-            dst[j] = ((temp * am[j] * color_alpha) + ROUND_ERR) >> 12;
-        }
-        body += pitch;
-        border += pitch;
-        am += am_pitch;
-        dst += pitch;
+        row_body += pitch;
+        row_border += pitch;
+        row_am += am_pitch;
+        row_dst += pitch;
     }
-    _mm_empty();
-#else
-    FillAlphaMashBorderMasked_c(dst, border, body, color_alpha, w, h, pitch, am, am_pitch);
-#endif
+    FillAlphaMashBorderMasked_c(dst + vector_w, border + vector_w, body + vector_w, color_alpha, w - vector_w, h, pitch, am + vector_w, am_pitch);
 }
 
 void Overlay::FillAlphaMash(byte* const outputAlphaMask, const bool fBody, const bool fBorder, const int x, const int y, const int w, const int h, const byte* const pAlphaMask, const int pitch, const DWORD color_alpha)

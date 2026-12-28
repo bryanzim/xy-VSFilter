@@ -54,4 +54,5 @@ using SubFile = struct
     /*exttype ext;*/
 };
 
+[[nodiscard]] CString SubtitleSearchBase(const CString& path);
 extern void GetSubFileNames(CString fn, CAtlArray<CString>& paths, CString load_ext_list, CAtlArray<SubFile>& ret);

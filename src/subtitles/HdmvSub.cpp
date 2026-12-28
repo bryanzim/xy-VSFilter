@@ -432,8 +432,8 @@ bool CHdmvSub::ParseCompositionObject(CGolombBuffer* const pGBuffer, Composition
 
 void CHdmvSub::ParseVideoDescriptor(CGolombBuffer* const pGBuffer, VIDEO_DESCRIPTOR* const pVideoDescriptor)
 {
-    pVideoDescriptor->nVideoWidth = pGBuffer->ReadShort();
-    pVideoDescriptor->nVideoHeight = pGBuffer->ReadShort();
+    pVideoDescriptor->nVideoWidth = static_cast<WORD>(pGBuffer->ReadShort());
+    pVideoDescriptor->nVideoHeight = static_cast<WORD>(pGBuffer->ReadShort());
     pVideoDescriptor->bFrameRate = pGBuffer->ReadByte();
 }
 

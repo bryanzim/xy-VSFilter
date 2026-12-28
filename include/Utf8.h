@@ -54,6 +54,12 @@ namespace Utf8
         {
             return false;
         } // character does not fit in buffer
+        // Exclude overlong encodings, UTF-16 surrogates and values above U+10FFFF.
+        if (((buf[0U] == 0xe0) && (buf[1U] < 0xa0)) || ((buf[0U] == 0xed) && (buf[1U] >= 0xa0)) ||
+            ((buf[0U] == 0xf0) && (buf[1U] < 0x90)) || ((buf[0U] == 0xf4) && (buf[1U] >= 0x90)))
+        {
+            return false;
+        }
         for (int i{ charContinuationBytes }; i > 0; --i)
         {
             if (!isContinuation(*(++buf)))

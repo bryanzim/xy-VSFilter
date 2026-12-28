@@ -29,6 +29,8 @@
 #include <initguid.h>
 #include "..\..\include\moreuuids.h"
 #include <array>
+#include <cstring>
+#include <vector>
 
 // our first format id
 #define __GAB1__ "GAB1"
@@ -225,6 +227,10 @@ static void ReadGabSample(CRenderedTextSubtitle& subtitles, BYTE* const pData, c
     }
 
     const int len{ pSample->GetActualDataLength() };
+    if (len <= 0)
+    {
+        return S_FALSE;
+    }
 
     // GAB carries its own entry times or a complete subtitle file.
     if ((m_mt.majortype == MEDIATYPE_Text) && (len >= static_cast<int>(sizeof(__GAB1__))))
@@ -544,18 +550,22 @@ CSubtitleInputPin::CSubtitleInputPin(CBaseFilter* const pFilter, CCritSec* const
                 pRTS->m_subtitleType = EXTVTT;
             }
 
-            if ((dwOffset > 0) && (mt.cbFormat - dwOffset > 0))
+            if ((dwOffset > 0) && (mt.cbFormat > dwOffset))
             {
-                const CMediaType mt1{ mt };
-                if ((mt1.pbFormat[dwOffset + 0] != 0xef) && (mt1.pbFormat[dwOffset + 1] != 0xbb) && (mt1.pbFormat[dwOffset + 2] != 0xfb))
+                BYTE* const header{ mt.pbFormat + dwOffset };
+                const int length{ static_cast<int>(mt.cbFormat - dwOffset) };
+                static const constexpr std::array<BYTE, 3U> bom{ 0xef, 0xbb, 0xbf };
+                if ((length >= 3) && (std::memcmp(header, bom.data(), bom.size()) == 0))
                 {
-                    dwOffset -= 3;
-                    mt1.pbFormat[dwOffset + 0] = 0xef;
-                    mt1.pbFormat[dwOffset + 1] = 0xbb;
-                    mt1.pbFormat[dwOffset + 2] = 0xbf;
+                    static_cast<void>(pRTS->Open(header, length, DEFAULT_CHARSET, pRTS->m_name));
                 }
-
-                static_cast<void>(pRTS->Open(mt1.pbFormat + dwOffset, mt1.cbFormat - dwOffset, DEFAULT_CHARSET, pRTS->m_name));
+                else if (length <= (INT_MAX - 3))
+                {
+                    std::vector<BYTE> utf8(bom.size() + static_cast<std::size_t>(length));
+                    std::memcpy(utf8.data(), bom.data(), bom.size());
+                    std::memcpy(utf8.data() + bom.size(), header, static_cast<std::size_t>(length));
+                    static_cast<void>(pRTS->Open(utf8.data(), static_cast<int>(utf8.size()), DEFAULT_CHARSET, pRTS->m_name));
+                }
             }
             ret = DEBUG_NEW CTextSubtitleInputPinHepler{ pRTS, m_mt };
         }

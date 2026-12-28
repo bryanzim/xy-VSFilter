@@ -204,11 +204,14 @@ void CDirectVobSubFilter::GetOutputSize(int& w, int& h, int& arx, int& ary)
         const bool fNV12{ ((mt.subtype == MEDIASUBTYPE_NV12) || (mt.subtype == MEDIASUBTYPE_NV21)) };
         const bool fP010{ ((mt.subtype == MEDIASUBTYPE_P010) || (mt.subtype == MEDIASUBTYPE_P016)) };
         const bool fP210{ ((mt.subtype == MEDIASUBTYPE_P210) || (mt.subtype == MEDIASUBTYPE_P216)) };
+        const bool fPacked444{ ((mt.subtype == MEDIASUBTYPE_Y410) || (mt.subtype == MEDIASUBTYPE_Y416)) };
 
         const int bpp{ fP010 || fP210 ? 16 : (fYV24 || fYV16 || fYV12 || fNV12) ? 8
                                                                           : bihIn.biBitCount };
         const DWORD black{ fP010 || fP210 ? 0x10001000 : (fYV24 || fYV16 || fYV12 || fNV12) ? 0x10101010
                                                : (bihIn.biCompression == '2YUY')      ? 0x80108010
+                                               : (mt.subtype == MEDIASUBTYPE_Y410)    ? 0xe0010200
+                                               : fPacked444                           ? 0x10008000
                                                                                       : 0 };
 
         if (FAILED(Copy(static_cast<BYTE*>(m_pTempPicBuff), pDataIn, sub, in, bpp, mt.subtype, black)))
@@ -832,6 +835,14 @@ void CDirectVobSubFilter::InitSubPicQueue()
     else if (subtype == MEDIASUBTYPE_P216)
     {
         m_spd.type = MSP_P216;
+    }
+    else if (subtype == MEDIASUBTYPE_Y410)
+    {
+        m_spd.type = MSP_Y410;
+    }
+    else if (subtype == MEDIASUBTYPE_Y416)
+    {
+        m_spd.type = MSP_Y416;
     }
 
     m_spd.w = m_w;
@@ -2278,7 +2289,33 @@ void CDirectVobSubFilter::SetupFRD(CStringArray& paths, CAtlArray<HANDLE>& handl
         {
             paths.Add(fn);
 
-            const HANDLE h{ FindFirstChangeNotification(fn, FALSE, FILE_NOTIFY_CHANGE_LAST_WRITE) };
+            const HANDLE h{ FindFirstChangeNotification(fn, FALSE, FILE_NOTIFY_CHANGE_LAST_WRITE | FILE_NOTIFY_CHANGE_FILE_NAME) };
+            if (h != INVALID_HANDLE_VALUE)
+            {
+                handles.Add(h);
+            }
+        }
+    }
+
+    CString media{ m_xy_str_opt[STRING_FILE_NAME] };
+    media.Replace('/', '\\');
+    const int slash{ media.ReverseFind('\\') };
+    if (slash >= 0)
+    {
+        CString dir{ media.Left(slash + 1) };
+        dir.Replace('\\', '/');
+        bool fFound{ false };
+        for (int j{ 0 }; (!fFound) && (j < paths.GetCount()); ++j)
+        {
+            if (paths[j] == dir)
+            {
+                fFound = true;
+            }
+        }
+        if (!fFound)
+        {
+            paths.Add(dir);
+            const HANDLE h{ FindFirstChangeNotification(dir, FALSE, FILE_NOTIFY_CHANGE_LAST_WRITE | FILE_NOTIFY_CHANGE_FILE_NAME) };
             if (h != INVALID_HANDLE_VALUE)
             {
                 handles.Add(h);
@@ -2332,7 +2369,13 @@ void CDirectVobSubFilter::SetupFRD(CStringArray& paths, CAtlArray<HANDLE>& handl
                 const CString fn{ m_frd.files.GetNext(pos) };
 
                 CFileStatus status;
-                if (CFileGetStatus(fn, status) && (m_frd.mtime[i] != status.m_mtime))
+                const bool present{ CFileGetStatus(fn, status) == TRUE };
+                if (!present)
+                {
+                    j = 0;
+                    break;
+                }
+                if (m_frd.mtime[i] != status.m_mtime)
                 {
                     for (j = 0; j < 10; ++j)
                     {
@@ -2363,11 +2406,46 @@ void CDirectVobSubFilter::SetupFRD(CStringArray& paths, CAtlArray<HANDLE>& handl
                 for (int i{ 0 }; reloadPos; ++i)
                 {
                     CFileStatus status;
-                    if (CFileGetStatus(m_frd.files.GetNext(reloadPos), status) && (m_frd.mtime[i] != status.m_mtime))
+                    const CString reloadFile{ m_frd.files.GetNext(reloadPos) };
+                    const bool present{ CFileGetStatus(reloadFile, status) == TRUE };
+                    if (!present || (m_frd.mtime[i] != status.m_mtime))
                     {
                         static_cast<void>(Open());
                         SetupFRD(paths, handles);
                         break;
+                    }
+                }
+                if (reloadPos == nullptr)
+                {
+                    CAtlArray<CString> searchPaths;
+                    for (int pathIndex{ 0 }; pathIndex < 10; ++pathIndex)
+                    {
+                        CString tmp;
+                        tmp.Format(IDS_RP_PATH, pathIndex);
+                        const CString path{ theApp.GetProfileString(ResStr(IDS_R_DEFTEXTPATHES), tmp) };
+                        if (!path.IsEmpty())
+                        {
+                            searchPaths.Add(path);
+                        }
+                    }
+                    CAtlArray<SubFile> found;
+                    GetSubFileNames(m_xy_str_opt[STRING_FILE_NAME], searchPaths, m_xy_str_opt[DirectVobSubXyOptions::STRING_LOAD_EXT_LIST], found);
+                    bool foundNew{ false };
+                    {
+                        CAutoLock lock(&m_csSubLock);
+                        for (std::size_t foundIndex{ 0U }; foundIndex < found.GetCount(); ++foundIndex)
+                        {
+                            if (!m_frd.files.Find(found[foundIndex].full_file_name))
+                            {
+                                foundNew = true;
+                                break;
+                            }
+                        }
+                    }
+                    if (foundNew)
+                    {
+                        static_cast<void>(Open());
+                        SetupFRD(paths, handles);
                     }
                 }
             }

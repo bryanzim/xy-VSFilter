@@ -215,7 +215,7 @@ DWORD CharSetToCodePage(const DWORD dwCharSet)
         {
             ;
         }
-        tag = i < tag.GetLength() ? tag.Mid(i) : _T("");
+        tag = (i < tag.GetLength()) ? tag.Mid(i) : CString(_T(""));
         if (!tag.IsEmpty() && (tag[0U] == '\"'))
         {
             tag = tag.Mid(1);
@@ -234,7 +234,7 @@ DWORD CharSetToCodePage(const DWORD dwCharSet)
         {
             attribs[attrib] = param;
         }
-        tag = i + 1 < tag.GetLength() ? tag.Mid(i + 1) : _T("");
+        tag = (i + 1 < tag.GetLength()) ? tag.Mid(i + 1) : CString(_T(""));
     }
 
     return (type);

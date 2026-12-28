@@ -2,8 +2,14 @@ function(xy_first_party_warnings target)
     target_compile_features(${target} PRIVATE cxx_std_17)
     target_compile_options(${target} PRIVATE
         /W4
+        /WX
+        /permissive-
+        /Zc:__cplusplus
         /w34706
         $<$<AND:$<CONFIG:Release>,$<COMPILE_LANG_AND_ID:CXX,MSVC>>:/Gw /Qfast_transcendentals>
+        $<$<COMPILE_LANG_AND_ID:CXX,Clang>:/clang:-Wall>
+        $<$<COMPILE_LANG_AND_ID:CXX,Clang>:/clang:-Wextra>
+        $<$<COMPILE_LANG_AND_ID:CXX,Clang>:/clang:-Werror>
         $<$<COMPILE_LANG_AND_ID:CXX,Clang>:/clang:-Wno-non-pod-varargs>
         $<$<COMPILE_LANG_AND_ID:CXX,Clang>:/clang:-Wno-c++11-narrowing>
         $<$<COMPILE_LANG_AND_ID:CXX,Clang>:/clang:-Werror=parentheses>
@@ -53,26 +59,28 @@ function(xy_first_party_warnings target)
         $<$<COMPILE_LANG_AND_ID:CXX,Clang>:/clang:-Werror=microsoft-template>
         $<$<COMPILE_LANG_AND_ID:CXX,Clang>:/clang:-Werror=mismatched-new-delete>
         $<$<COMPILE_LANG_AND_ID:CXX,Clang>:/clang:-Werror=delete-non-abstract-non-virtual-dtor>
-        $<$<COMPILE_LANG_AND_ID:CXX,Clang>:/clang:-Wshadow>
+        $<$<COMPILE_LANG_AND_ID:CXX,Clang>:/clang:-Werror=shadow>
         $<$<COMPILE_LANG_AND_ID:CXX,Clang>:/clang:-Werror=implicit-fallthrough>
-        $<$<COMPILE_LANG_AND_ID:CXX,Clang>:/clang:-Wformat>
+        $<$<COMPILE_LANG_AND_ID:CXX,Clang>:/clang:-Werror=format>
         $<$<COMPILE_LANG_AND_ID:CXX,Clang>:/clang:-Werror=deprecated-copy>
         $<$<COMPILE_LANG_AND_ID:CXX,Clang>:/clang:-Werror=extra-semi>
         $<$<COMPILE_LANG_AND_ID:CXX,Clang>:/clang:-Wno-c++98-compat-extra-semi>
-        $<$<COMPILE_LANG_AND_ID:CXX,Clang>:/clang:-Wunreachable-code>
-        $<$<COMPILE_LANG_AND_ID:CXX,Clang>:/clang:-Wmove>
-        $<$<COMPILE_LANG_AND_ID:CXX,Clang>:/clang:-Wrange-loop-analysis>
-        $<$<COMPILE_LANG_AND_ID:CXX,Clang>:/clang:-Wconditional-uninitialized>
-        $<$<COMPILE_LANG_AND_ID:CXX,Clang>:/clang:-Wtautological-compare>
-        $<$<COMPILE_LANG_AND_ID:CXX,Clang>:/clang:-Wfor-loop-analysis>
-        $<$<COMPILE_LANG_AND_ID:CXX,Clang>:/clang:-Wheader-hygiene>
-        $<$<COMPILE_LANG_AND_ID:CXX,Clang>:/clang:-Wmicrosoft-goto>)
+        $<$<COMPILE_LANG_AND_ID:CXX,Clang>:/clang:-Werror=unreachable-code>
+        $<$<COMPILE_LANG_AND_ID:CXX,Clang>:/clang:-Werror=move>
+        $<$<COMPILE_LANG_AND_ID:CXX,Clang>:/clang:-Werror=range-loop-analysis>
+        $<$<COMPILE_LANG_AND_ID:CXX,Clang>:/clang:-Werror=conditional-uninitialized>
+        $<$<COMPILE_LANG_AND_ID:CXX,Clang>:/clang:-Werror=tautological-compare>
+        $<$<COMPILE_LANG_AND_ID:CXX,Clang>:/clang:-Werror=for-loop-analysis>
+        $<$<COMPILE_LANG_AND_ID:CXX,Clang>:/clang:-Werror=header-hygiene>
+        $<$<COMPILE_LANG_AND_ID:CXX,Clang>:/clang:-Werror=microsoft-goto>)
 endfunction()
 
 function(xy_third_party_warnings target)
     target_compile_options(${target} PRIVATE
         /W0
+        /WX-
         $<$<COMPILE_LANG_AND_ID:CXX,Clang>:/clang:-Wno-non-pod-varargs>
         $<$<COMPILE_LANG_AND_ID:CXX,Clang>:/clang:-Wno-c++11-narrowing>
+        $<$<COMPILE_LANG_AND_ID:CXX,Clang>:/clang:-Wno-error>
         $<$<COMPILE_LANG_AND_ID:CXX,Clang>:/clang:-w>)
 endfunction()

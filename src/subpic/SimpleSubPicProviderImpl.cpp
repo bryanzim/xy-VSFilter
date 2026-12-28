@@ -281,7 +281,7 @@ SimpleSubPicProvider::~SimpleSubPicProvider()
 {
     if ((type == MSP_RGBA) ||
         ((type == MSP_XY_AUYV) && (m_alpha_blt_dst_type == MSP_YUY2)) ||
-        ((type == MSP_AYUV) && (m_alpha_blt_dst_type == MSP_AYUV)) // ToDo: fix me MSP_AYUV
+        ((type == MSP_AYUV) && ((m_alpha_blt_dst_type == MSP_AYUV) || (IsPacked444(m_alpha_blt_dst_type)))) // ToDo: fix me MSP_AYUV
         ||
         ((type == MSP_AYUV_PLANAR) && ((m_alpha_blt_dst_type == MSP_IYUV) ||
                                        (m_alpha_blt_dst_type == MSP_YV12) ||

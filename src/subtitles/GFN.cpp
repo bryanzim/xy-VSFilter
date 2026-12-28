@@ -20,6 +20,7 @@
  */
 
 #include "stdafx.h"
+#include <algorithm>
 #include <io.h>
 #include "TextFile.h"
 #include "GFN.h"
@@ -51,39 +52,40 @@ static int SubFileCompare(const void* const elem1, const void* const elem2)
 class ExtSupport
 {
 public:
-    bool init(const CString& load_ext_list)
+    explicit ExtSupport(const CString& load_ext_list)
     {
         const int extsubnum{ static_cast<int>(G_EXTTYPESTR.size()) };
         for (int i{ 0 }; i < extsubnum; ++i)
         {
             ext_map[CString(G_EXTTYPESTR[i])] = -1;
         }
-        for (int i{ 0 }, start{ 0 }; true; ++i)
+        for (int i{ 0 }, start{ 0 }; start >= 0; ++i)
         {
-            const CString ext{ load_ext_list.Tokenize(_T(";"), start) };
-            if (ext != "")
+            CString ext{ load_ext_list.Tokenize(_T(";"), start) };
+            ext.Trim();
+            ext.MakeLower();
+            int order{ 0 };
+            if (ext_map.Lookup(ext, order) && (order == -1))
             {
-                int tmp{ 0 };
-                if (ext_map.Lookup(ext, tmp))
-                {
-                    ext_map[ext] = i;
-                }
-            }
-            else
-            {
-                break;
+                ext_map[ext] = i;
             }
         }
-        return true;
     }
 
-    [[nodiscard]] int ext_support_order(const CString& ext)
+    [[nodiscard]] int ext_support_order(const CString& ext) const
     {
         int tmp{ 0 };
         return ext_map.Lookup(ext, tmp) ? tmp : -1;
     }
     CAtlMap<CString, int, CStringElementTraits<CString>> ext_map;
 };
+
+CString SubtitleSearchBase(const CString& path)
+{
+    const int name{ (std::max)(path.ReverseFind('/'), path.ReverseFind('\\')) + 1 };
+    const int dot{ path.ReverseFind('.') };
+    return (dot > name) ? path.Left(dot) : path;
+}
 
 void GetSubFileNames(CString fn, CAtlArray<CString>& paths, CString load_ext_list, CAtlArray<SubFile>& ret)
 {
@@ -104,24 +106,14 @@ void GetSubFileNames(CString fn, CAtlArray<CString>& paths, CString load_ext_lis
         }
     }
 
-    int l{ fn.GetLength() }, l2{ l };
-    l2 = fn.ReverseFind('.');
-    l = fn.ReverseFind('/') + 1;
-    if (l2 < l)
+    const int name{ fn.ReverseFind('/') + 1 };
+    const CString orgpath{ fn.Left(name) };
+    const CString title{ SubtitleSearchBase(fn).Mid(name) };
+    if (title.IsEmpty())
     {
-        l2 = l;
-    }
-
-    const CString orgpath{ fn.Left(l) };
-    const CString title{ fn.Mid(l, l2 - l) };
-    const CString filename{ title + _T(".nooneexpectsthespanishinquisition") };
-
-    ExtSupport ext_support;
-    if (!ext_support.init(load_ext_list))
-    {
-        XY_LOG_INFO(_T("unexpected error"));
         return;
     }
+    const ExtSupport ext_support(load_ext_list);
 
     if (!fWeb)
     {
@@ -131,8 +123,8 @@ void GetSubFileNames(CString fn, CAtlArray<CString>& paths, CString load_ext_lis
             CString path{ paths[k] };
             path.Replace('\\', '/');
 
-            l = path.GetLength();
-            if ((l > 0) && (path[l - 1] != '/'))
+            const int pathLength{ path.GetLength() };
+            if ((pathLength > 0) && (path[pathLength - 1] != '/'))
             {
                 path += '/';
             }
@@ -145,60 +137,45 @@ void GetSubFileNames(CString fn, CAtlArray<CString>& paths, CString load_ext_lis
             path.Replace(_T("/./"), _T("/"));
             path.Replace('/', '\\');
 
-            CAtlList<CString> sl;
-
-            bool fEmpty{ true };
-
             const HANDLE hFile{ FindFirstFile(path + title + _T(".*"), &wfd) };
-            if (hFile != INVALID_HANDLE_VALUE)
-            {
-                do
-                {
-                    if (filename.CompareNoCase(wfd.cFileName) != 0)
-                    {
-                        fEmpty = false;
-                        sl.AddTail(wfd.cFileName);
-                    }
-                } while (FindNextFile(hFile, &wfd));
-
-                FindClose(hFile);
-            }
-
-            if (fEmpty)
+            if (hFile == INVALID_HANDLE_VALUE)
             {
                 continue;
             }
-
-            POSITION pos{ sl.GetHeadPosition() };
-            while (pos)
+            do
             {
-                const CString& subFileName{ sl.GetNext(pos) };
-                const int dotPos{ subFileName.ReverseFind('.') };
-                const CString ext{ subFileName.Mid(dotPos + 1).MakeLower() };
-                const int ext_order{ ext_support.ext_support_order(ext) };
-                if (ext_order > -1)
+                if ((wfd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0U)
                 {
-                    SubFile f;
-                    f.full_file_name = path + subFileName;
-
-                    const int firstDotPos{ subFileName.Find('.') };
-                    if (firstDotPos == dotPos)
-                    {
-                        f.extra_name = "";
-                    }
-                    else
-                    {
-                        f.extra_name = subFileName.Mid(firstDotPos + 1, dotPos - firstDotPos - 1);
-                    }
-
-                    f.ext_order = ext_order;
-                    f.path_order = k;
-                    ret.Add(f);
+                    continue;
                 }
-            }
+                const CString candidate{ wfd.cFileName };
+                const int dot{ candidate.ReverseFind('.') };
+                // Windows also matches the extensionless video itself against title.*.
+                if (dot < title.GetLength())
+                {
+                    continue;
+                }
+                CString ext{ candidate.Mid(dot + 1) };
+                const int order{ ext_support.ext_support_order(ext.MakeLower()) };
+                if (order < 0)
+                {
+                    continue;
+                }
+
+                SubFile file;
+                file.full_file_name = path + candidate;
+                if (dot > title.GetLength())
+                {
+                    file.extra_name = candidate.Mid(title.GetLength() + 1, dot - title.GetLength() - 1);
+                }
+                file.ext_order = order;
+                file.path_order = static_cast<int>(k);
+                ret.Add(file);
+            } while (FindNextFile(hFile, &wfd));
+            FindClose(hFile);
         }
     }
-    else if (l > 7)
+    else if (name > 7)
     {
         CWebTextFile wtf; // :)
         if (wtf.Open(orgpath + title + WEBSUBEXT))

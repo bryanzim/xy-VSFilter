@@ -63,6 +63,7 @@ public:
                                                       const int w, const int h);
 
     static void AlphaBlt_YUY2(const int w, const int h, BYTE* const d, const int dstpitch, const PCUINT8 s, const int srcpitch);
+    static void AlphaBlt_Packed444(const int w, const int h, BYTE* const d, const int dstpitch, const PCUINT8 s, const int srcpitch, const int dst_type);
 
     static void SubsampleAndInterlace(BYTE* dst, const BYTE* u, const BYTE* v, const int h, const int w, const int pitch);
     static void SubsampleAndInterlaceC(BYTE* dst, const BYTE* u, const BYTE* v, const int h, const int w, const int pitch);

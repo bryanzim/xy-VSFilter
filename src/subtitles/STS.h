@@ -140,7 +140,7 @@ public:
     void Free();
 };
 
-using STSEntry = struct
+struct STSEntry
 {
     CStringW str;
     bool fUnicode;
@@ -333,3 +333,4 @@ public:
     explicit CHtmlColorMap();
 };
 extern CHtmlColorMap g_colors;
+[[nodiscard]] COLORREF ParseHtmlColor(CStringW value);

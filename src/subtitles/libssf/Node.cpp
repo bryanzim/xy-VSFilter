@@ -327,7 +327,7 @@ namespace ssf
             if (m_num_string != num_string)
             {
                 Split sa(':', str);
-                Split sa2('.', sa ? sa[sa - 1] : L"");
+                Split sa2('.', sa ? sa[sa - 1] : CStringW(L""));
 
                 if ((sa == 0) || (sa2 == 0) || (sa2 > 2))
                 {

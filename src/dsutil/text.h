@@ -145,7 +145,7 @@ template <class T, typename SEP>
 T ImplodeEsc(const CAtlList<T>& sl, const SEP sep, const SEP esc = _T('\\'))
 {
     T ret;
-    T escsep{ explicit T(esc) + explicit T(sep) };
+    T escsep{ T{ esc } + T{ sep } };
     POSITION pos{ sl.GetHeadPosition() };
     while (pos)
     {

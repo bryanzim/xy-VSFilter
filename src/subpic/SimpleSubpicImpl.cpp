@@ -4,6 +4,7 @@
 #include "xy_intrinsics.h"
 #include "../subtitles/xy_malloc.h"
 #include "MemSubPic.h"
+#include "color_conv_table.h"
 #include <array>
 
 //////////////////////////////////////////////////////////////////////////
@@ -195,7 +196,7 @@ SimpleSubpic::~SimpleSubpic()
 
     if (rd.top > rd.bottom)
     {
-        if ((dst.type == MSP_RGB32) || (dst.type == MSP_RGB24) || (dst.type == MSP_RGB16) || (dst.type == MSP_RGB15) || (dst.type == MSP_YUY2) || (dst.type == MSP_AYUV))
+        if ((dst.type == MSP_RGB32) || (dst.type == MSP_RGB24) || (dst.type == MSP_RGB16) || (dst.type == MSP_RGB15) || (dst.type == MSP_YUY2) || (dst.type == MSP_AYUV) || (IsPacked444(dst.type)))
         {
             d = reinterpret_cast<BYTE*>(dst.bits) + dst.pitch * (rd.top - 1) + (rd.left * dst.bpp >> 3);
         }
@@ -245,6 +246,10 @@ SimpleSubpic::~SimpleSubpic()
                 }
             }
         }
+        break;
+    case MSP_Y410:
+    case MSP_Y416:
+        CMemSubPic::AlphaBlt_Packed444(w, h, d, dst.pitch, s, src.pitch, dst.type);
         break;
     case MSP_AYUV:
         for (int j{ 0 }; j < h; ++j, s += src.pitch, d += dst.pitch)
@@ -588,6 +593,31 @@ SimpleSubpic::~SimpleSubpic()
         {
             ASSERT(xy_color_space == XY_CS_AYUV_PLANAR);
             SubsampleAndInterlace(i, &bitmap, false);
+        }
+        else if (IsPacked444(m_alpha_blt_dst_type))
+        {
+            ASSERT(xy_color_space == XY_CS_ARGB);
+            BYTE* dst{ reinterpret_cast<BYTE*>(xy_malloc(bitmap.pitch * h, (bitmap.pos.x * 4) & 15)) };
+            m_buffers.GetAt(i) = dst;
+            bitmap.pixels = dst;
+            for (; top < bottom; top += bitmap.pitch, dst += bitmap.pitch)
+            {
+                const BYTE* s{ top };
+                BYTE* d{ dst };
+                const BYTE* const e{ s + w * 4U };
+                for (; s < e; s += 4, d += 4)
+                {
+                    if (s[3U] < 0xff)
+                    {
+                        *reinterpret_cast<DWORD*>(d) = ColorConvTable::PreMulArgb2Ayuv(s[3U], s[2U], s[1U], s[0U]);
+                    }
+                    else
+                    {
+                        d[0U] = d[1U] = d[2U] = 0;
+                        d[3U] = 0xff;
+                    }
+                }
+            }
         }
     }
     return S_OK;

@@ -339,6 +339,23 @@ CHtmlColorMap::CHtmlColorMap()
 
 CHtmlColorMap g_colors;
 
+[[nodiscard]] COLORREF ParseHtmlColor(CStringW value)
+{
+    static_cast<void>(value.TrimLeft(L'#'));
+    DWORD rgb{ 0U };
+    if (!g_colors.Lookup(CString(value.MakeLower()), rgb))
+    {
+        wchar_t* end{ nullptr };
+        rgb = static_cast<DWORD>(std::wcstoul(value, &end, 16));
+        if ((end == value.GetString()) || (*end != L'\0') || (rgb > 0xffffffU))
+        {
+            return 0xffffff;
+        }
+    }
+    // HTML stores RRGGBB. COLORREF and ASS use BBGGRR.
+    return RGB(rgb >> 16, rgb >> 8, rgb);
+}
+
 [[nodiscard]] static CStringW SSAColorTag(CStringW arg, CStringW ctag = L"c")
 {
     DWORD val, color;
@@ -1135,85 +1152,105 @@ static bool OpenVTT(CTextFile* file, CSimpleTextSubtitle& ret, const int CharSet
 }
 
 
-static bool OpenSubRipper(CTextFile* const file, CSimpleTextSubtitle& ret, const int CharSet)
+[[nodiscard]] static bool ParseSubRipTiming(const CStringW& line, int& start, int& end)
 {
-    CStringW buff;
-    while (file->ReadString(buff))
+    WCHAR sep{ 0 };
+    int hh1{ 0 };
+    int mm1{ 0 };
+    int ss1{ 0 };
+    int hh2{ 0 };
+    int mm2{ 0 };
+    int ss2{ 0 };
+    std::array<WCHAR, 5U> msStr1{ 0 };
+    std::array<WCHAR, 5U> msStr2{ 0 };
+    const int count{ swscanf_s(line, L"%d%c%d%c%d%4[^-] --> %d%c%d%c%d%4s",
+                               &hh1, &sep, 1, &mm1, &sep, 1, &ss1, msStr1.data(), static_cast<unsigned int>(msStr1.size()),
+                               &hh2, &sep, 1, &mm2, &sep, 1, &ss2, msStr2.data(), static_cast<unsigned int>(msStr2.size())) };
+    if (count < 11)
     {
-        static_cast<void>(FastTrim(buff));
-        if (buff.IsEmpty())
-        {
-            continue;
-        }
-
-        WCHAR sep;
-        int hh1, mm1, ss1, ms1, hh2, mm2, ss2, ms2;
-        std::array<WCHAR, 5U> msStr1{ 0 };
-        std::array<WCHAR, 5U> msStr2{ 0 };
-        const int c{ swscanf_s(buff, L"%d%c%d%c%d%4[^-] --> %d%c%d%c%d%4s\n",
-                          &hh1, &sep, 1, &mm1, &sep, 1, &ss1, msStr1.data(), static_cast<unsigned int>(msStr1.size()),
-                          &hh2, &sep, 1, &mm2, &sep, 1, &ss2, msStr2.data(), static_cast<unsigned int>(msStr2.size())) };
-
-        if (c == 1)
-        { // numbering
-        }
-        else if (c >= 11)
-        { // time info
-            // Parse ms if present
-            if (2 != swscanf_s(msStr1.data(), L"%c%d", &sep, 1, &ms1))
-            {
-                ms1 = 0;
-            }
-            if (2 != swscanf_s(msStr2.data(), L"%c%d", &sep, 1, &ms2))
-            {
-                ms2 = 0;
-            }
-
-            CStringW str, tmp;
-
-            bool fFoundEmpty{ false };
-
-            while (true)
-            {
-                const bool fEOF{ !file->ReadString(tmp) };
-                if (fEOF && tmp.IsEmpty())
-                {
-                    break;
-                }
-
-                static_cast<void>(FastTrim(tmp));
-                if (tmp.IsEmpty())
-                {
-                    fFoundEmpty = true;
-                }
-
-                int num2;
-                WCHAR wc;
-                if ((swscanf_s(tmp, L"%d%c", &num2, &wc, 1) == 1) && fFoundEmpty)
-                {
-                    break;
-                }
-
-                str += tmp + '\n';
-
-                if (fEOF)
-                {
-                    break;
-                }
-            }
-
-            ret.Add(
-                SubRipper2SSA(str, CharSet),
-                file->IsUnicode(),
-                MS2RT((((hh1 * 60i64 + mm1) * 60i64) + ss1) * 1000i64 + ms1),
-                MS2RT((((hh2 * 60i64 + mm2) * 60i64) + ss2) * 1000i64 + ms2));
-        }
-        else if (c != EOF)
-        { // might be another format
-            return false;
-        }
+        return false;
     }
 
+    // Short SubRip fields are integer milliseconds, e.g. ",5" means 5 ms.
+    const auto timestamp = [](const int h, const int m, const int s, const WCHAR* const field) -> int {
+        const long long ms{ ((((static_cast<long long>(h) * 60) + m) * 60) + s) * 1000 + std::wcstol(field + 1, nullptr, 10) };
+        return ((ms >= 0) && (ms <= INT_MAX)) ? static_cast<int>(ms) : -1;
+    };
+    start = timestamp(hh1, mm1, ss1, msStr1.data());
+    end = timestamp(hh2, mm2, ss2, msStr2.data());
+    return (start >= 0) && (end >= 0);
+}
+
+static bool OpenSubRipper(CTextFile* const file, CSimpleTextSubtitle& ret, const int CharSet)
+{
+    CStringW line, text;
+    int start{ 0 }, end{ 0 };
+    bool inCue{ false };
+    bool atBoundary{ true };
+    int numberStart{ -1 };
+    while (file->ReadString(line))
+    {
+        static_cast<void>(FastTrim(line));
+        if (line.IsEmpty())
+        {
+            if (inCue)
+            {
+                text += L'\n';
+            }
+            atBoundary = true;
+            continue;
+        }
+        if (atBoundary)
+        {
+            int nextStart{ 0 };
+            int nextEnd{ 0 };
+            if (ParseSubRipTiming(line, nextStart, nextEnd))
+            {
+                if (numberStart >= 0)
+                {
+                    text.Truncate(numberStart);
+                }
+                if (inCue)
+                {
+                    ret.Add(SubRipper2SSA(text, CharSet), file->IsUnicode(), MS2RT(start), MS2RT(end));
+                }
+                text.Empty();
+                numberStart = -1;
+                start = nextStart;
+                end = nextEnd;
+                inCue = true;
+                atBoundary = false;
+                continue;
+            }
+            // Keep consecutive numbers and blank lines as text until a timestamp
+            // confirms they are cue numbering. At EOF they can be caption text.
+            if (line.SpanIncluding(L"0123456789") == line)
+            {
+                if (!inCue)
+                {
+                    continue;
+                }
+                if (numberStart < 0)
+                {
+                    numberStart = text.GetLength();
+                }
+            }
+            else
+            {
+                if (!inCue)
+                {
+                    return false;
+                }
+                numberStart = -1;
+                atBoundary = false;
+            }
+        }
+        text += line + L'\n';
+    }
+    if (inCue)
+    {
+        ret.Add(SubRipper2SSA(text, CharSet), file->IsUnicode(), MS2RT(start), MS2RT(end));
+    }
     return !ret.IsEmpty();
 }
 
@@ -1301,15 +1338,15 @@ static bool OpenSubViewer(CTextFile* const file, CSimpleTextSubtitle& ret, const
 
                 if (tag == L"font")
                 {
-                    font = def.fontName.CompareNoCase(param) ? param : L"";
+                    font = def.fontName.CompareNoCase(param) ? param : CStringW(L"");
                 }
                 else if (tag == L"colf")
                 {
-                    color = def.colors[0U] != static_cast<COLORREF>(std::wcstol((static_cast<LPCWSTR>(param)) + 2, nullptr, 16)) ? param : L"";
+                    color = (def.colors[0U] != static_cast<COLORREF>(std::wcstol((static_cast<LPCWSTR>(param)) + 2, nullptr, 16))) ? param : CStringW(L"");
                 }
                 else if (tag == L"size")
                 {
-                    size = def.fontSize != std::wcstol(param, 0, 10) ? param : L"";
+                    size = (def.fontSize != std::wcstol(param, 0, 10)) ? param : CStringW(L"");
                 }
                 else if (tag == L"style")
                 {
@@ -2493,14 +2530,8 @@ static bool OpenSubStationAlpha(CTextFile* const file, CSimpleTextSubtitle& ret,
     ret.m_eYCbCrRange = CSimpleTextSubtitle::YCbCrRange_TV;
 
     CStringW buff;
-    while (true)
+    while (file->ReadString(buff))
     {
-        const bool fEOF{ !file->ReadString(buff) };
-        if (fEOF && buff.IsEmpty())
-        {
-            break;
-        }
-
         static_cast<void>(FastTrim(buff));
         if (buff.IsEmpty() || (buff.GetAt(0) == ';'))
         {
@@ -2548,13 +2579,11 @@ static bool OpenSubStationAlpha(CTextFile* const file, CSimpleTextSubtitle& ret,
                 {
                     marginRect.bottom = NextInt(&__buff);
                 }
-                Effect = TryNextStr(&__buff);
-
-                const CStringW buff2{ __buff };
-                const int len{ min(Effect.GetLength(), buff2.GetLength()) };
-                if (Effect.Left(len) == buff2.Left(len))
+                // Some scripts omit the effect field. With no separator left,
+                // the remaining string is the caption itself.
+                if (std::wcschr(__buff, L','))
                 {
-                    Effect.Empty();
+                    Effect = TryNextStr(&__buff);
                 }
 
                 Style.TrimLeft(_T('*'));
@@ -2563,7 +2592,7 @@ static bool OpenSubStationAlpha(CTextFile* const file, CSimpleTextSubtitle& ret,
                     Style = _T("Default");
                 }
 
-                ret.AddSTSEntryOnly(buff2,
+                ret.AddSTSEntryOnly(__buff,
                                     file->IsUnicode(),
                                     MS2RT((((hh1 * 60i64 + mm1) * 60i64) + ss1) * 1000i64 + ms1_div10 * 10i64),
                                     MS2RT((((hh2 * 60i64 + mm2) * 60i64) + ss2) * 1000i64 + ms2_div10 * 10i64),
@@ -2880,10 +2909,6 @@ static bool OpenSubStationAlpha(CTextFile* const file, CSimpleTextSubtitle& ret,
                 ret.m_eYCbCrMatrix = CSimpleTextSubtitle::YCbCrMatrix_BT2020;
                 ret.m_eYCbCrRange = CSimpleTextSubtitle::YCbCrRange_PC;
             }
-        }
-        if (fEOF)
-        {
-            break;
         }
     }
     //    ret.Sort();
@@ -4178,7 +4203,7 @@ bool CSimpleTextSubtitle::Open(CTextFile* const f, const int CharSet, const CStr
                 const std::size_t n{ CountLines(f, pos, f->GetPosition(), lastLine) };
                 CString msg;
                 msg.Format(_T("Unable to parse the subtitle file. Syntax error at line %Iu:\n\"%s\""), n + 1, lastLine.GetString());
-                AfxMessageBox(msg, MB_OK | MB_ICONERROR);
+                XY_LOG_ERROR(msg.GetString());
                 Empty();
                 break;
             }

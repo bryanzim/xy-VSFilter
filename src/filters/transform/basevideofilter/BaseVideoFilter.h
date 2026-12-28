@@ -56,6 +56,7 @@ private:
 protected:
     CCritSec m_csReceive;
     bool m_donot_follow_upstream_preferred_order;
+    bool m_checkColorInfo;
 
     int m_w, m_h, m_arx, m_ary;
 
@@ -67,6 +68,7 @@ protected:
     int m_outputFmtCount;
 
     [[nodiscard]] HRESULT GetDeliveryBuffer(const int w, const int h, IMediaSample** ppOut);
+    [[nodiscard]] HRESULT UpdateColorInfo(IMediaSample* sample);
     [[nodiscard]] HRESULT CopyBuffer(BYTE* const pOut, BYTE* const pIn, const int w, const int h, const int pitchIn, const GUID& subtype, const bool fInterlaced = false);
     [[nodiscard]] HRESULT CopyBuffer(BYTE* pOut, BYTE** const ppIn, const int w, int h, int pitchIn, const GUID& subtype, const bool fInterlaced = false);
 

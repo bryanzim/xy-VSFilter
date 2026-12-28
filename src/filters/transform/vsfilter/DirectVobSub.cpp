@@ -23,6 +23,7 @@
 #include "DirectVobSub.h"
 #include "VSFilter.h"
 #include "moreuuids.h"
+#include "../../../subtitles/GFN.h"
 #include "../../../subtitles/TextRendererMode.h"
 #include <numeric>
 #include <array>
@@ -1052,10 +1053,8 @@ bool DirectVobSubImpl::IsEmbeddedLoadEnabled()
         break;
     case STRING_FILE_NAME: {
         CAutoLock cAutoLock{ m_propsLock };
-        CStringW tmp{ *reinterpret_cast<const CStringW*>(value) };
-        tmp = tmp.Left(tmp.ReverseFind(L'.') + 1);
-        const CStringW file_name{ m_xy_str_opt[STRING_FILE_NAME].Left(m_xy_str_opt[STRING_FILE_NAME].ReverseFind(L'.') + 1) };
-        if (!file_name.CompareNoCase(tmp))
+        const CStringW& path{ *reinterpret_cast<const CStringW*>(value) };
+        if (!SubtitleSearchBase(path).CompareNoCase(SubtitleSearchBase(m_xy_str_opt[STRING_FILE_NAME])))
         {
             return S_FALSE;
         }

@@ -983,43 +983,44 @@ bool CVobSubFile::ReadRar(const CString fn)
     {
         const CString subfn(HeaderDataEx.FileNameW);
 
-        if (!subfn.Right(4).CompareNoCase(_T(".sub")))
+        if (((HeaderDataEx.Flags & RHDF_DIRECTORY) != 0) || (subfn.Right(4).CompareNoCase(_T(".sub")) != 0))
         {
-            CAutoVectorPtr<BYTE> buff;
-            if (HeaderDataEx.UnpSizeHigh || !HeaderDataEx.UnpSize || !buff.Allocate(HeaderDataEx.UnpSize))
+            if (ProcessFile(hArcData, RAR_SKIP, nullptr, nullptr) != 0)
             {
-                CloseArchive(hArcData);
-#ifndef USE_UNRAR_STATIC
-                FreeLibrary(h);
-#endif
-                return false;
+                break;
             }
-
-            output.data = buff;
-            output.remaining = HeaderDataEx.UnpSize;
-
-            if (ProcessFile(hArcData, RAR_TEST, nullptr, nullptr) || output.remaining)
-            {
-                CloseArchive(hArcData);
-#ifndef USE_UNRAR_STATIC
-                FreeLibrary(h);
-#endif
-
-                return false;
-            }
-
-            m_sub.SetLength(HeaderDataEx.UnpSize);
-            m_sub.SeekToBegin();
-            m_sub.Write(buff, HeaderDataEx.UnpSize);
-            m_sub.SeekToBegin();
-
-            break;
+            continue;
         }
 
-        if (ProcessFile(hArcData, RAR_SKIP, nullptr, nullptr))
+        CAutoVectorPtr<BYTE> buff;
+        if ((HeaderDataEx.UnpSizeHigh != 0) || (HeaderDataEx.UnpSize == 0) || (!buff.Allocate(HeaderDataEx.UnpSize)))
         {
-            break;
+            CloseArchive(hArcData);
+#ifndef USE_UNRAR_STATIC
+            FreeLibrary(h);
+#endif
+            return false;
         }
+
+        output.data = buff;
+        output.remaining = HeaderDataEx.UnpSize;
+
+        if ((ProcessFile(hArcData, RAR_TEST, nullptr, nullptr) != 0) || (output.remaining != 0))
+        {
+            CloseArchive(hArcData);
+#ifndef USE_UNRAR_STATIC
+            FreeLibrary(h);
+#endif
+
+            return false;
+        }
+
+        m_sub.SetLength(HeaderDataEx.UnpSize);
+        m_sub.SeekToBegin();
+        m_sub.Write(buff, HeaderDataEx.UnpSize);
+        m_sub.SeekToBegin();
+
+        break;
     }
 
     CloseArchive(hArcData);
@@ -2645,6 +2646,7 @@ bool CVobSubFile::SaveMaestro(CString fn, const int delay)
 CVobSubStream::CVobSubStream(CCritSec* const pLock)
     : CSubPicProviderImpl(pLock)
 {
+    InitSettings();
 }
 
 CVobSubStream::~CVobSubStream()
@@ -2895,6 +2897,7 @@ DECLSPEC_NOTHROW STDMETHODIMP_(bool)
 
 DECLSPEC_NOTHROW STDMETHODIMP CVobSubStream::Render(SubPicDesc& spd, const REFERENCE_TIME rt, const double fps, RECT& bbox)
 {
+    CAutoLock cAutoLock(&m_csSubPics);
     if (spd.bpp != 32)
     {
         return E_INVALIDARG;
@@ -2915,6 +2918,11 @@ DECLSPEC_NOTHROW STDMETHODIMP CVobSubStream::Render(SubPicDesc& spd, const REFER
                     return E_FAIL;
                 }
                 m_img.iIdx = static_cast<std::size_t>(reinterpret_cast<INT_PTR>(pos));
+            }
+
+            if ((m_fOnlyShowForcedSubs) && (!m_img.fForced))
+            {
+                return E_FAIL;
             }
 
             return __super::Render(spd, bbox);

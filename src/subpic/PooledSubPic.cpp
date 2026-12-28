@@ -82,6 +82,8 @@ CPooledSubPicAllocator::CPooledSubPicAllocator(const int alpha_blt_dst_type, con
             _type = MSP_XY_AUYV;
             break;
         case MSP_AYUV:
+        case MSP_Y410:
+        case MSP_Y416:
             _type = MSP_AYUV;
             break;
         case MSP_IYUV:
@@ -199,7 +201,7 @@ CPooledSubPicAllocator::~CPooledSubPicAllocator()
 {
     if ((type == MSP_RGBA) ||
         ((type == MSP_XY_AUYV) && (_alpha_blt_dst_type == MSP_YUY2)) ||
-        ((type == MSP_AYUV) && (_alpha_blt_dst_type == MSP_AYUV)) ||
+        ((type == MSP_AYUV) && ((_alpha_blt_dst_type == MSP_AYUV) || (IsPacked444(_alpha_blt_dst_type)))) ||
         ((type == MSP_AYUV_PLANAR) && ((_alpha_blt_dst_type == MSP_IYUV) ||
                                        (_alpha_blt_dst_type == MSP_YV12) ||
                                        (_alpha_blt_dst_type == MSP_P010) ||

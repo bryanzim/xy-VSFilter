@@ -30,6 +30,7 @@
 #include "../../../dsutil/DSUtil.h"
 #include "../../../dsutil/MediaTypes.h"
 #include "../../../subtitles/TextRendererMode.h"
+#include <array>
 
 namespace
 {
@@ -54,9 +55,9 @@ namespace
     }
 }
 
-BOOL WINAPI MyGetDialogSize(int iResourceID, DLGPROC pDlgProc, LPARAM lParam, SIZE* pResult)
+BOOL WINAPI MyGetDialogSize(const int iResourceID, const DLGPROC pDlgProc, const LPARAM lParam, SIZE* const pResult)
 {
-    HWND hwnd{ CreateDialogParam(AfxGetResourceHandle(),
+    const HWND hwnd{ CreateDialogParam(AfxGetResourceHandle(),
                                  MAKEINTRESOURCE(iResourceID),
                                  GetDesktopWindow(),
                                  pDlgProc,
@@ -79,18 +80,18 @@ BOOL WINAPI MyGetDialogSize(int iResourceID, DLGPROC pDlgProc, LPARAM lParam, SI
 
 /************************************************************************/
 
-[[nodiscard]] DirectVobSubXyOptions::SubStyle* NewSubStyles(int count);
-void DeleteSubStyles(DirectVobSubXyOptions::SubStyle* style, int count);
-[[nodiscard]] HRESULT GetSubStyles(IXyOptions* filter, DirectVobSubXyOptions::SubStyle** style, int* count);
-[[nodiscard]] HRESULT CreateSubStyleEditDialog(const STSStyle& default_style, const DirectVobSubXyOptions::SubStyle sub_styles[], int count, CPropertySheet& dlg, /*out*/ CStyleEditorPPage** pages);
-void EditStyle(HWND hWnd, IXyOptions* filter, /* in-out */ STSStyle* default_style);
+[[nodiscard]] DirectVobSubXyOptions::SubStyle* NewSubStyles(const int count);
+void DeleteSubStyles(DirectVobSubXyOptions::SubStyle* const style, const int count);
+[[nodiscard]] HRESULT GetSubStyles(IXyOptions* const filter, DirectVobSubXyOptions::SubStyle** style, int* count);
+[[nodiscard]] HRESULT CreateSubStyleEditDialog(const STSStyle& default_style, const DirectVobSubXyOptions::SubStyle sub_styles[], const int count, CPropertySheet& dlg, /*out*/ CStyleEditorPPage** pages);
+void EditStyle(const HWND hWnd, IXyOptions* const filter, /* in-out */ STSStyle* default_style);
 
 /********************/
 
 [[nodiscard]] DirectVobSubXyOptions::SubStyle* NewSubStyles(const int count)
 {
     using namespace DirectVobSubXyOptions;
-    SubStyle* ret{ DEBUG_NEW SubStyle[count] };
+    SubStyle* const ret{ DEBUG_NEW SubStyle[count] };
     if (ret == nullptr)
     {
         XY_LOG_FATAL("Overflow");
@@ -113,7 +114,7 @@ void EditStyle(HWND hWnd, IXyOptions* filter, /* in-out */ STSStyle* default_sty
     return ret;
 }
 
-void DeleteSubStyles(DirectVobSubXyOptions::SubStyle* style, const int count)
+void DeleteSubStyles(DirectVobSubXyOptions::SubStyle* const style, const int count)
 
 {
     if (!style)
@@ -127,7 +128,7 @@ void DeleteSubStyles(DirectVobSubXyOptions::SubStyle* style, const int count)
     delete[] style;
 }
 
-[[nodiscard]] HRESULT GetSubStyles(IXyOptions* filter, DirectVobSubXyOptions::SubStyle** style, int* count)
+[[nodiscard]] HRESULT GetSubStyles(IXyOptions* const filter, DirectVobSubXyOptions::SubStyle** style, int* count)
 {
     ASSERT((style && count));
     *style = nullptr;
@@ -164,14 +165,14 @@ void DeleteSubStyles(DirectVobSubXyOptions::SubStyle* style, const int count)
     for (int i{ 0 }; i < count; ++i)
     {
         ASSERT(sub_styles);
-        CString title{ sub_styles[i].name };
+        const CString title{ sub_styles[i].name };
         (*pages)[i + 1].init(title, static_cast<STSStyle*>(sub_styles[i].style));
         dlg.AddPage((*pages) + i + 1);
     }
     return S_OK;
 }
 
-void EditStyle(const HWND hWnd, IXyOptions* filter, /* in-out */ STSStyle* default_style)
+void EditStyle(const HWND hWnd, IXyOptions* const filter, /* in-out */ STSStyle* default_style)
 {
     int style_count{ 0 };
     DirectVobSubXyOptions::SubStyle* styles{ nullptr };
@@ -219,12 +220,12 @@ void EditStyle(const HWND hWnd, IXyOptions* filter, /* in-out */ STSStyle* defau
         return E_FAIL;
     }
 
-    WCHAR wszTitle[STR_MAX_LENGTH];
+    std::array<WCHAR, STR_MAX_LENGTH> wszTitle{};
 #ifdef UNICODE
-    wcscpy_s(wszTitle, STR_MAX_LENGTH, str);
+    wcscpy_s(wszTitle.data(), STR_MAX_LENGTH, str);
     wszTitle[STR_MAX_LENGTH - 1] = 0;
 #else
-    std::mbstowcs(wszTitle, str, str.GetLength() + 1);
+    std::mbstowcs(wszTitle.data(), str, str.GetLength() + 1);
 #endif
 
     CheckPointer(pPageInfo, E_POINTER);
@@ -232,7 +233,7 @@ void EditStyle(const HWND hWnd, IXyOptions* filter, /* in-out */ STSStyle* defau
     // Allocate dynamic memory for the property page title
 
     LPOLESTR pszTitle;
-    HRESULT hr{ AMGetWideString(wszTitle, &pszTitle) };
+    const HRESULT hr{ AMGetWideString(wszTitle.data(), &pszTitle) };
     if (FAILED(hr))
     {
         NOTE("No caption memory");
@@ -282,7 +283,7 @@ void EditStyle(const HWND hWnd, IXyOptions* filter, /* in-out */ STSStyle* defau
 
 /* CDVSBasePPage */
 
-CDVSBasePPage::CDVSBasePPage(TCHAR* pName, LPUNKNOWN lpunk, int DialogId, int TitleId)
+CDVSBasePPage::CDVSBasePPage(TCHAR* const pName, const LPUNKNOWN lpunk, const int DialogId, const int TitleId)
     : CBasePropertyPage(pName, lpunk, DialogId, TitleId), m_fDisableInstantUpdate(false), m_bIsInitialized(FALSE), m_fAttached(false)
 {
 }
@@ -426,7 +427,7 @@ void CDVSBasePPage::AttachControls()
         m_controls.GetNextAssoc(pos, id, pControl);
         if (pControl)
         {
-            [[maybe_unused]] BOOL fRet{ pControl->Attach(GetDlgItem(m_Dlg, id)) };
+            [[maybe_unused]] const BOOL fRet{ pControl->Attach(GetDlgItem(m_Dlg, id)) };
             ASSERT(fRet);
         }
     }
@@ -466,7 +467,7 @@ void CDVSBasePPage::BindControl(UINT id, CWnd& control)
 
 /* CDVSMainPPage */
 
-CDVSMainPPage::CDVSMainPPage(LPUNKNOWN pUnk, HRESULT* phr)
+CDVSMainPPage::CDVSMainPPage(const LPUNKNOWN pUnk, HRESULT* const phr)
     : CDVSBasePPage(NAME("DirectVobSub Property Page (main)"), pUnk, IDD_DVSMAINPAGE, IDD_DVSMAINPAGE), m_nLangs(0), m_ppLangs(nullptr)
 {
     BindControl(IDC_FILENAME, m_fnedit);
@@ -551,7 +552,7 @@ void CDVSMainPPage::UpdateObjectData(const bool fSave)
     HRESULT hr{ NOERROR };
     if (fSave)
     {
-        hr = m_pDirectVobSub->put_FileName(m_fn);
+        hr = m_pDirectVobSub->put_FileName(m_fn.data());
         CHECK_N_LOG(hr, "Failed to set option");
         if (hr == S_OK)
         {
@@ -583,7 +584,7 @@ void CDVSMainPPage::UpdateObjectData(const bool fSave)
     }
     else
     {
-        hr = m_pDirectVobSub->get_FileName(m_fn);
+        hr = m_pDirectVobSub->get_FileName(m_fn.data());
         CHECK_N_LOG(hr, "Failed to get option");
         int nLangs{ 0 };
         hr = m_pDirectVobSub->get_LanguageCount(&nLangs);
@@ -616,10 +617,10 @@ void CDVSMainPPage::UpdateControlData(const bool fSave)
         CString fn;
         m_fnedit.GetWindowText(fn);
 #ifdef UNICODE
-        wcscpy_s(m_fn, MAX_PATH, fn);
+        wcscpy_s(m_fn.data(), MAX_PATH, fn);
         m_fn[MAX_PATH - 1] = 0;
 #else
-        std::mbstowcs(m_fn, fn, fn.GetLength() + 1);
+        std::mbstowcs(m_fn.data(), fn, fn.GetLength() + 1);
 #endif
         m_iSelectedLanguage = m_langs.GetCurSel();
         m_fOverridePlacement = !!m_oplacement.GetCheck();
@@ -638,7 +639,7 @@ void CDVSMainPPage::UpdateControlData(const bool fSave)
     }
     else
     {
-        m_fnedit.SetWindowText(CString(m_fn));
+        m_fnedit.SetWindowText(CString(m_fn.data()));
         m_oplacement.SetCheck(m_fOverridePlacement);
         m_subposx.SetRange(-20, 120);
         m_subposx.SetPos(m_PlacementXperc);
@@ -689,7 +690,7 @@ void CDVSMainPPage::UpdateControlData(const bool fSave)
 
 /* CDVSGeneralPPage */
 
-CDVSGeneralPPage::CDVSGeneralPPage(LPUNKNOWN pUnk, HRESULT* phr, TCHAR* pName /* = NAME("DirectVobSub Property Page (general settings)") */)
+CDVSGeneralPPage::CDVSGeneralPPage(const LPUNKNOWN pUnk, HRESULT* const phr, TCHAR* const pName /* = NAME("DirectVobSub Property Page (general settings)") */)
     : CDVSBasePPage(pName, pUnk, IDD_DVSGENERALPAGE, IDD_DVSGENERALPAGE)
 {
     BindControl(IDC_VEREXTCOMBO, m_verext);
@@ -831,7 +832,7 @@ void CDVSGeneralPPage::UpdateControlData(const bool fSave)
 
 /* CDVSMiscPPage */
 
-CDVSMiscPPage::CDVSMiscPPage(LPUNKNOWN pUnk, HRESULT* phr, TCHAR* pName /* = NAME("DirectVobSub Property Page (misc settings)") */)
+CDVSMiscPPage::CDVSMiscPPage(const LPUNKNOWN pUnk, HRESULT* const phr, TCHAR* const pName /* = NAME("DirectVobSub Property Page (misc settings)") */)
     : CDVSBasePPage(pName, pUnk, IDD_DVSMISCPAGE, IDD_DVSMISCPAGE)
 {
     BindControl(IDC_FLIP, m_flippic);
@@ -997,7 +998,7 @@ void CDVSMiscPPage::UpdateControlData(const bool fSave)
 
 /* CDVSTimingPPage */
 
-CDVSTimingPPage::CDVSTimingPPage(LPUNKNOWN lpunk, HRESULT* phr, TCHAR* pName /*= NAME("DirectVobSub Timing Property Page")*/)
+CDVSTimingPPage::CDVSTimingPPage(const LPUNKNOWN lpunk, HRESULT* const phr, TCHAR* const pName /*= NAME("DirectVobSub Timing Property Page")*/)
     : CDVSBasePPage(pName, lpunk, IDD_DVSTIMINGPAGE, IDD_DVSTIMINGPAGE)
 {
     BindControl(IDC_SPIN5, m_subdelay);
@@ -1052,7 +1053,7 @@ void CDVSTimingPPage::UpdateControlData(const bool fSave)
 }
 
 /* CDVSMorePPage */
-CDVSMorePPage::CDVSMorePPage(LPUNKNOWN pUnk, HRESULT* phr) : CDVSBasePPage(NAME("DirectVobSub More Property Page"), pUnk, IDD_DVSMOREPAGE, IDD_DVSMOREPAGE)
+CDVSMorePPage::CDVSMorePPage(const LPUNKNOWN pUnk, HRESULT* const phr) : CDVSBasePPage(NAME("DirectVobSub More Property Page"), pUnk, IDD_DVSMOREPAGE, IDD_DVSMOREPAGE)
 {
     BindControl(IDC_SPINPathCache, m_path_cache);
     BindControl(IDC_SPINScanlineCache, m_scanline_cache);
@@ -1280,7 +1281,7 @@ void CDVSMorePPage::UpdateControlData(const bool fSave)
 
 /* CDVSAboutPPage */
 
-CDVSAboutPPage::CDVSAboutPPage(LPUNKNOWN lpunk, HRESULT* phr, TCHAR* pName /*=NAME("About Property Page")*/)
+CDVSAboutPPage::CDVSAboutPPage(const LPUNKNOWN lpunk, HRESULT* const phr, TCHAR* const pName /*=NAME("About Property Page")*/)
     : CDVSBasePPage(pName, lpunk, IDD_DVSABOUTPAGE, IDD_DVSABOUTPAGE)
 {
 }
@@ -1299,7 +1300,7 @@ CDVSAboutPPage::CDVSAboutPPage(LPUNKNOWN lpunk, HRESULT* phr, TCHAR* pName /*=NA
         int chars{ 0 };
         hr = m_pDirectVobSubXy->XyGetString(DirectVobSubXyOptions::STRING_NAME, &name, &chars);
         CHECK_N_LOG(hr, "Failed to get option");
-        CStringW str_name{ name, chars };
+        const CStringW str_name{ name, chars };
         LocalFree(name);
 
         version.Format("%ls %s (git %s)\nxy-VSFilter\nCopyright 2001-2012 Yu Zhuohuang, Gabest et. al.",
@@ -1314,7 +1315,7 @@ CDVSAboutPPage::CDVSAboutPPage(LPUNKNOWN lpunk, HRESULT* phr, TCHAR* pName /*=NA
 }
 /* CDVSZoomPPage */
 
-CDVSZoomPPage::CDVSZoomPPage(LPUNKNOWN pUnk, HRESULT* phr) : CDVSBasePPage(NAME("DirectVobSub Zoom Property Page"), pUnk, IDD_DVSZOOMPAGE, IDD_DVSZOOMPAGE)
+CDVSZoomPPage::CDVSZoomPPage(const LPUNKNOWN pUnk, HRESULT* const phr) : CDVSBasePPage(NAME("DirectVobSub Zoom Property Page"), pUnk, IDD_DVSZOOMPAGE, IDD_DVSZOOMPAGE)
 {
     BindControl(IDC_SPIN1, m_posx);
     BindControl(IDC_SPIN2, m_posy);
@@ -1389,7 +1390,7 @@ void CDVSZoomPPage::UpdateObjectData(const bool fSave)
 
 /* CDVSColorPPage */
 
-CDVSColorPPage::CDVSColorPPage(LPUNKNOWN pUnk, HRESULT* phr, TCHAR* pName /*= NAME("DirectVobSub Property Page (color settings)")*/)
+CDVSColorPPage::CDVSColorPPage(const LPUNKNOWN pUnk, HRESULT* const phr, TCHAR* const pName /*= NAME("DirectVobSub Property Page (color settings)")*/)
     : CDVSBasePPage(pName, pUnk, IDD_DVSCOLORPAGE, IDD_DVSCOLORPAGE), m_outputColorSpace(nullptr), m_inputColorSpace(nullptr)
 {
     BindControl(IDC_OUTPUT_FORMAT_LIST, m_outputFmtList);
@@ -1419,9 +1420,9 @@ CDVSColorPPage::CDVSColorPPage(LPUNKNOWN pUnk, HRESULT* phr, TCHAR* pName /*= NA
                 int sel{ m_outputFmtList.GetSelectionMark() };
                 if (sel > 0)
                 {
-                    CString str{ m_outputFmtList.GetItemText(sel, 0) };
-                    int iPos{ static_cast<int>(m_outputFmtList.GetItemData(sel)) };
-                    BOOL checked{ m_outputFmtList.GetCheck(sel) };
+                    const CString str{ m_outputFmtList.GetItemText(sel, 0) };
+                    const int iPos{ static_cast<int>(m_outputFmtList.GetItemData(sel)) };
+                    const BOOL checked{ m_outputFmtList.GetCheck(sel) };
                     m_outputFmtList.DeleteItem(sel);
                     --sel;
                     m_outputFmtList.InsertItem(sel, str);
@@ -1440,9 +1441,9 @@ CDVSColorPPage::CDVSColorPPage(LPUNKNOWN pUnk, HRESULT* phr, TCHAR* pName /*= NA
                 int sel{ m_outputFmtList.GetSelectionMark() };
                 if ((sel >= 0) && (sel < m_outputFmtList.GetItemCount() - 1))
                 {
-                    CString str{ m_outputFmtList.GetItemText(sel, 0) };
-                    int iPos{ static_cast<int>(m_outputFmtList.GetItemData(sel)) };
-                    BOOL checked{ m_outputFmtList.GetCheck(sel) };
+                    const CString str{ m_outputFmtList.GetItemText(sel, 0) };
+                    const int iPos{ static_cast<int>(m_outputFmtList.GetItemData(sel)) };
+                    const BOOL checked{ m_outputFmtList.GetCheck(sel) };
                     m_outputFmtList.DeleteItem(sel);
                     ++sel;
                     m_outputFmtList.InsertItem(sel, str);
@@ -1573,7 +1574,7 @@ CDVSColorPPage::~CDVSColorPPage()
 
 /* CDVSPathsPPage */
 
-CDVSPathsPPage::CDVSPathsPPage(LPUNKNOWN lpunk, HRESULT* phr, TCHAR* pName /*= NAME("DirectVobSub Paths Property Page")*/)
+CDVSPathsPPage::CDVSPathsPPage(const LPUNKNOWN lpunk, HRESULT* const phr, TCHAR* const pName /*= NAME("DirectVobSub Paths Property Page")*/)
     : CDVSBasePPage(pName, lpunk, IDD_DVSPATHSPAGE, IDD_DVSPATHSPAGE)
 {
     BindControl(IDC_PATHLIST, m_pathlist);
@@ -1595,7 +1596,7 @@ CDVSPathsPPage::CDVSPathsPPage(LPUNKNOWN lpunk, HRESULT* phr, TCHAR* pName /*= N
         case LBN_SELCHANGE:
             if (reinterpret_cast<HWND>(lParam) == m_pathlist.m_hWnd)
             {
-                int i{ m_pathlist.GetCurSel() };
+                const int i{ m_pathlist.GetCurSel() };
                 m_remove.EnableWindow(i >= 3 ? TRUE : FALSE);
                 if (i >= 0)
                 {
@@ -1619,12 +1620,12 @@ CDVSPathsPPage::CDVSPathsPPage(LPUNKNOWN lpunk, HRESULT* phr, TCHAR* pName /*= N
             switch (LOWORD(wParam))
             {
             case IDC_BROWSE: {
-                TCHAR pathbuff[MAX_PATH];
+                std::array<TCHAR, MAX_PATH> pathbuff{};
 
                 BROWSEINFO bi;
                 bi.hwndOwner = m_Dlg;
                 bi.pidlRoot = nullptr;
-                bi.pszDisplayName = pathbuff;
+                bi.pszDisplayName = pathbuff.data();
                 bi.lpszTitle = _T("");
                 bi.ulFlags = BIF_RETURNONLYFSDIRS | BIF_EDITBOX | BIF_VALIDATE | BIF_USENEWUI;
                 bi.lpfn = nullptr;
@@ -1634,8 +1635,8 @@ CDVSPathsPPage::CDVSPathsPPage(LPUNKNOWN lpunk, HRESULT* phr, TCHAR* pName /*= N
                 LPITEMIDLIST iil;
                 if ((iil = SHBrowseForFolder(&bi)))
                 {
-                    SHGetPathFromIDList(iil, pathbuff);
-                    m_path.SetWindowText(pathbuff);
+                    SHGetPathFromIDList(iil, pathbuff.data());
+                    m_path.SetWindowText(pathbuff.data());
                 }
 
                 return (true);
@@ -1685,7 +1686,9 @@ void CDVSPathsPPage::UpdateObjectData(const bool fSave)
 {
     if (fSave)
     {
-        CString chk(_T("123456789")), path, tmp;
+        const CString chk(_T("123456789"));
+        CString path;
+        CString tmp;
         int i{ 0 };
         do
         {
@@ -1705,7 +1708,9 @@ void CDVSPathsPPage::UpdateObjectData(const bool fSave)
     }
     else
     {
-        CString chk(_T("123456789")), path, tmp;
+        const CString chk(_T("123456789"));
+        CString path;
+        CString tmp;
         int i{ 0 };
         do
         {
@@ -1747,7 +1752,7 @@ void CDVSPathsPPage::UpdateControlData(const bool fSave)
 //
 // CXySubFilterMainPPage
 //
-CXySubFilterMainPPage::CXySubFilterMainPPage(LPUNKNOWN pUnk, HRESULT* phr)
+CXySubFilterMainPPage::CXySubFilterMainPPage(const LPUNKNOWN pUnk, HRESULT* const phr)
     : CDVSBasePPage(NAME("XySubFilter Property Page (main)"), pUnk, IDD_XY_SUB_FILTER_MAINPAGE, IDD_XY_SUB_FILTER_MAINPAGE), m_nLangs(0), m_ppLangs(nullptr)
 {
     BindControl(IDC_FILENAME, m_fnedit);
@@ -1848,7 +1853,7 @@ void CXySubFilterMainPPage::UpdateObjectData(const bool fSave)
     HRESULT hr{ NOERROR };
     if (fSave)
     {
-        hr = m_pDirectVobSub->put_FileName(m_fn);
+        hr = m_pDirectVobSub->put_FileName(m_fn.data());
         CHECK_N_LOG(hr, "Failed to set option");
         if (hr == S_OK)
         {
@@ -1884,7 +1889,7 @@ void CXySubFilterMainPPage::UpdateObjectData(const bool fSave)
     }
     else
     {
-        hr = m_pDirectVobSub->get_FileName(m_fn);
+        hr = m_pDirectVobSub->get_FileName(m_fn.data());
         CHECK_N_LOG(hr, "Failed to get option");
         int nLangs{ 0 };
         hr = m_pDirectVobSub->get_LanguageCount(&nLangs);
@@ -1921,10 +1926,10 @@ void CXySubFilterMainPPage::UpdateControlData(const bool fSave)
         CString fn;
         m_fnedit.GetWindowText(fn);
 #ifdef UNICODE
-        wcscpy_s(m_fn, MAX_PATH, fn);
+        wcscpy_s(m_fn.data(), MAX_PATH, fn);
         m_fn[MAX_PATH - 1] = 0;
 #else
-        std::mbstowcs(m_fn, fn, fn.GetLength() + 1);
+        std::mbstowcs(m_fn.data(), fn, fn.GetLength() + 1);
 #endif
         m_iSelectedLanguage = m_langs.GetCurSel();
         m_fOverridePlacement = !!m_oplacement.GetCheck();
@@ -1944,7 +1949,7 @@ void CXySubFilterMainPPage::UpdateControlData(const bool fSave)
     }
     else
     {
-        m_fnedit.SetWindowText(CString(m_fn));
+        m_fnedit.SetWindowText(CString(m_fn.data()));
         m_oplacement.SetCheck(m_fOverridePlacement);
         m_subposx.SetRange(-20, 120);
         m_subposx.SetPos(m_PlacementXperc);
@@ -1986,7 +1991,7 @@ void CXySubFilterMainPPage::UpdateControlData(const bool fSave)
 //
 // CXySubFilterMorePPage
 //
-CXySubFilterMorePPage::CXySubFilterMorePPage(LPUNKNOWN pUnk, HRESULT* phr)
+CXySubFilterMorePPage::CXySubFilterMorePPage(const LPUNKNOWN pUnk, HRESULT* const phr)
     : CDVSBasePPage(NAME("XySubFilter Property Page (more)"), pUnk, IDD_XY_SUB_FILTER_MOREPAGE, IDD_XY_SUB_FILTER_MOREPAGE)
 {
     BindControl(IDC_SPINPathCache, m_path_cache);

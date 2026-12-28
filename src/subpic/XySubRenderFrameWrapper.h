@@ -8,8 +8,8 @@ interface IXySubRenderFrame;
 class XySubRenderFrameWrapper : public CUnknown, public IXySubRenderFrame
 {
 public:
-    XySubRenderFrameWrapper(CMemSubPic* inner_obj, const CRect& output_rect, const CRect& clip_rect,
-                            ULONGLONG id,
+    XySubRenderFrameWrapper(CMemSubPic* const inner_obj, const CRect& output_rect, const CRect& clip_rect,
+                            const ULONGLONG id,
                             HRESULT* phr = nullptr);
     virtual ~XySubRenderFrameWrapper() {}
 
@@ -32,7 +32,7 @@ private:
 class XySubRenderFrameWrapper2 : public CUnknown, public IXySubRenderFrame
 {
 public:
-    XySubRenderFrameWrapper2(IXySubRenderFrame* inner_obj, ULONGLONG context_id);
+    XySubRenderFrameWrapper2(IXySubRenderFrame* const inner_obj, const ULONGLONG context_id);
     virtual ~XySubRenderFrameWrapper2() {}
 
     DECLARE_IUNKNOWN
@@ -51,6 +51,6 @@ private:
 };
 
 #ifdef SUBTITLE_FRAME_DUMP_FILE
-HRESULT DumpSubRenderFrame(IXySubRenderFrame* sub, const char* filename);
-[[nodiscard]] HRESULT DumpToBitmap(IXySubRenderFrame* sub, LPCTSTR filename, bool dump_alpha_channel, bool dump_rgb_bmp, DWORD background_color);
+HRESULT DumpSubRenderFrame(IXySubRenderFrame* const sub, const char* const filename);
+[[nodiscard]] HRESULT DumpToBitmap(IXySubRenderFrame* const sub, const LPCTSTR filename, const bool dump_alpha_channel, const bool dump_rgb_bmp, const DWORD background_color);
 #endif

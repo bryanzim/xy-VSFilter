@@ -35,12 +35,12 @@ namespace ssf
         std::size_t m_limit;
 
     public:
-        explicit Cache(std::size_t limit) { m_limit = max(1, limit); }
+        explicit Cache(const std::size_t limit) { m_limit = max(1, limit); }
         virtual ~Cache() { RemoveAll(); }
 
         void RemoveAll()
         {
-            POSITION pos = m_key2obj.GetStartPosition();
+            POSITION pos{ m_key2obj.GetStartPosition() };
             while (pos)
             {
                 delete m_key2obj.GetNextValue(pos);
@@ -49,9 +49,9 @@ namespace ssf
             m_objs.RemoveAll();
         }
 
-        void Add(const CStringW& key, T& obj, bool fFlush = true)
+        void Add(const CStringW& key, T& obj, const bool fFlush = true)
         {
-            if (typename StringMapW<T>::CPair* p = m_key2obj.Lookup(key))
+            if (typename StringMapW<T>::CPair* const p= m_key2obj.Lookup(key))
             {
                 delete p->m_value;
             }
@@ -72,7 +72,7 @@ namespace ssf
         {
             while (m_objs.GetCount() > m_limit)
             {
-                CStringW key{ m_objs.RemoveHead() };
+                const CStringW key{ m_objs.RemoveHead() };
                 ASSERT(m_key2obj.Lookup(key));
                 delete m_key2obj[key];
                 m_key2obj.RemoveKey(key);
@@ -99,14 +99,14 @@ namespace ssf
     {
     public:
         explicit FontCache() : Cache(20U) {}
-        FontWrapper* Create(HDC hDC, const LOGFONT& lf);
+        FontWrapper* Create(const HDC hDC, const LOGFONT& lf);
     };
 
     class GlyphPathCache : public Cache<GlyphPath*>
     {
     public:
         explicit GlyphPathCache() : Cache(100U) {}
-        GlyphPath* Create(HDC hDC, const FontWrapper* f, WCHAR c);
+        GlyphPath* Create(const HDC hDC, const FontWrapper* const f, const WCHAR c);
     };
 
     class Row : public CAutoPtrList<Glyph>
@@ -141,7 +141,7 @@ namespace ssf
         CRect rect;
         float layer;
         explicit SubRect() {}
-        SubRect(const CRect& r, float l) : rect(r), layer(l) {}
+        SubRect(const CRect& r, const float l) : rect(r), layer(l) {}
     };
 
     class SubRectAllocator : public StringMapW<SubRect>
@@ -151,7 +151,7 @@ namespace ssf
 
     public:
         void UpdateTarget(const CSize& vs, const CRect& vr);
-        void GetRect(CRect& rect, const Subtitle* s, const Align& align, int tlb, int brb);
+        void GetRect(CRect& rect, const Subtitle* s, const Align& align, const int tlb, const int brb);
     };
 
     class Renderer
@@ -168,6 +168,6 @@ namespace ssf
         virtual ~Renderer();
 
         void NextSegment(const CAutoPtrList<Subtitle>& subs);
-        RenderedSubtitle* Lookup(const Subtitle* s, const CSize& vs, const CRect& vr);
+        RenderedSubtitle* Lookup(const Subtitle* const s, const CSize& vs, const CRect& vr);
     };
 }

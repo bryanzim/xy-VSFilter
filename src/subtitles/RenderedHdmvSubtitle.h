@@ -34,7 +34,7 @@ CRenderedHdmvSubtitle : public CSubPicProviderImpl,
                         public ISubStream
 {
 public:
-    CRenderedHdmvSubtitle(CCritSec* pLock, SUBTITLE_TYPE nType, const CString& name, LCID lcid);
+    CRenderedHdmvSubtitle(CCritSec* const pLock, const SUBTITLE_TYPE nType, const CString& name, const LCID lcid);
     ~CRenderedHdmvSubtitle(void);
 
     [[nodiscard]] DECLARE_IUNKNOWN
@@ -64,7 +64,7 @@ public:
     DECLSPEC_NOTHROW STDMETHODIMP Reload();
 
     [[nodiscard]] HRESULT ParseSample(IMediaSample* pSample);
-    [[nodiscard]] HRESULT NewSegment(REFERENCE_TIME tStart, REFERENCE_TIME tStop, double dRate);
+    [[nodiscard]] HRESULT NewSegment(const REFERENCE_TIME tStart, const REFERENCE_TIME tStop, const double dRate);
     void EndOfStream();
 
     [[nodiscard]] HRESULT SetYuvType(CBaseSub::ColorType colorType, CBaseSub::YuvRangeType yuvRangeType);

@@ -28,15 +28,15 @@ class CStdioFile64 : public CStdioFile
 
 public:
     explicit CStdioFile64() : CStdioFile() {}
-    explicit CStdioFile64(CAtlTransactionManager* pTM) : CStdioFile(pTM) {}
-    explicit CStdioFile64(FILE* pOpenStream) : CStdioFile(pOpenStream) {}
-    CStdioFile64(LPCTSTR lpszFileName, UINT nOpenFlags) : CStdioFile(lpszFileName, nOpenFlags) {}
-    CStdioFile64(LPCTSTR lpszFileName, UINT nOpenFlags, CAtlTransactionManager* pTM) : CStdioFile(lpszFileName, nOpenFlags, pTM) {}
+    explicit CStdioFile64(CAtlTransactionManager* const pTM) : CStdioFile(pTM) {}
+    explicit CStdioFile64(FILE* const pOpenStream) : CStdioFile(pOpenStream) {}
+    CStdioFile64(const LPCTSTR lpszFileName, const UINT nOpenFlags) : CStdioFile(lpszFileName, nOpenFlags) {}
+    CStdioFile64(const LPCTSTR lpszFileName, const UINT nOpenFlags, CAtlTransactionManager* const pTM) : CStdioFile(lpszFileName, nOpenFlags, pTM) {}
 
     virtual ~CStdioFile64() {}
 
     [[nodiscard]] virtual ULONGLONG GetPosition() const;
     [[nodiscard]] virtual ULONGLONG GetLength() const;
 
-    [[nodiscard]] virtual ULONGLONG Seek(LONGLONG lOff, UINT nFrom);
+    [[nodiscard]] virtual ULONGLONG Seek(LONGLONG lOff, const UINT nFrom);
 };

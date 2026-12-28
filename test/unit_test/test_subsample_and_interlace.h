@@ -19,21 +19,21 @@ protected:
     {
     }
 
-    [[nodiscard]] const UV_TestData& GetZeroData(int w)
+    [[nodiscard]] const UV_TestData& GetZeroData(const int w)
 
     {
         data1.w = w;
         data1.FillZero();
         return data1;
     }
-    [[nodiscard]] const UV_TestData& GetRandomData(int w)
+    [[nodiscard]] const UV_TestData& GetRandomData(const int w)
     {
         data1.w = w;
         FillRandByte(data1.u, w);
         FillRandByte(data1.v, w);
         return data1;
     }
-    void FillRandByte(BYTE* buf, const int size)
+    void FillRandByte(BYTE* const buf, const int size)
     {
         for (int i{ 0 }; i < size; ++i)
         {

@@ -88,7 +88,7 @@ DECLSPEC_NOTHROW STDMETHODIMP_(VOID) CSubPicProviderExWrapper::GetStartStop(POSI
 [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP CSubPicProviderExWrapper::RenderEx(SubPicDesc& spd, const REFERENCE_TIME rt, const double fps, CAtlList<CRect>& rectList)
 {
     CRect cRect;
-    HRESULT hr{ Render(spd, rt, fps, cRect) };
+    const HRESULT hr{ Render(spd, rt, fps, cRect) };
     if (SUCCEEDED(hr))
     {
         rectList.AddTail(cRect);

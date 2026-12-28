@@ -42,7 +42,7 @@ namespace ssf
         public:
             float m_start, m_stop;
             explicit Segment() {}
-            Segment(float start, float stop, const SegmentItem* si = nullptr);
+            Segment(const float start, const float stop, const SegmentItem* const si = nullptr);
             Segment(const Segment& s);
             void operator=(const Segment& s);
         };
@@ -50,14 +50,14 @@ namespace ssf
         class SegmentList : public CAtlList<Segment>
         {
             CAtlArray<Segment*> m_index;
-            std::size_t Index(bool fForce = false);
+            std::size_t Index(const bool fForce = false);
 
         public:
             void RemoveAll();
-            void Insert(float start, float stop, Definition* pDef);
-            void Lookup(float at, CAtlList<SegmentItem>& sis);
-            bool Lookup(float at, std::size_t& k);
-            const Segment* GetSegment(std::size_t k);
+            void Insert(float start, float stop, Definition* const pDef);
+            void Lookup(const float at, CAtlList<SegmentItem>& sis);
+            bool Lookup(const float at, std::size_t& k);
+            [[nodiscard]] const Segment* GetSegment(const std::size_t k);
         };
 
         SegmentList m_segments;
@@ -67,7 +67,7 @@ namespace ssf
         virtual ~SubtitleFile();
 
         void Parse(InputStream& s);
-        void Append(InputStream& s, float start, float stop, bool fSetTime = false);
-        bool Lookup(float at, CAutoPtrList<Subtitle>& subs);
+        void Append(InputStream& s, const float start, const float stop, const bool fSetTime = false);
+        bool Lookup(const float at, CAutoPtrList<Subtitle>& subs);
     };
 }

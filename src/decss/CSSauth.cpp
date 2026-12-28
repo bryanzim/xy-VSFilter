@@ -1,69 +1,69 @@
 #include "stdafx.h"
 
-static void CSSengine(int varient, unsigned char const* input, unsigned char* output);
+#include <array>
 
-void CSSkey1(int varient, unsigned char const* challenge, unsigned char* key)
+static void CSSengine(const int varient, const unsigned char* const input, unsigned char* const output);
+
+void CSSkey1(const int varient, const unsigned char* const challenge, unsigned char* const key)
 {
-    static unsigned char perm_challenge[] = { 1, 3, 0, 7, 5, 2, 9, 6, 4, 8 };
+    static const std::array<unsigned char, 10U> perm_challenge{ 1, 3, 0, 7, 5, 2, 9, 6, 4, 8 };
 
-    unsigned char scratch[10U];
-    int i;
+    std::array<unsigned char, 10U> scratch{};
 
-    for (i = 9; i >= 0; --i)
+    for (int i{ 9 }; i >= 0; --i)
     {
-        scratch[i] = challenge[perm_challenge[i]];
+        scratch[static_cast<std::size_t>(i)] = challenge[perm_challenge[static_cast<std::size_t>(i)]];
     }
 
-    CSSengine(varient, scratch, key);
+    CSSengine(varient, scratch.data(), key);
 }
 
-void CSSkey2(int varient, unsigned char const* challenge, unsigned char* key)
+void CSSkey2(const int varient, const unsigned char* const challenge, unsigned char* const key)
 {
-    static unsigned char perm_challenge[] = { 6, 1, 9, 3, 8, 5, 7, 4, 0, 2 };
+    static const std::array<unsigned char, 10U> perm_challenge{ 6, 1, 9, 3, 8, 5, 7, 4, 0, 2 };
 
-    static unsigned char perm_varient[] = {
+    static const std::array<unsigned char, 32U> perm_varient{
         0x0a, 0x08, 0x0e, 0x0c, 0x0b, 0x09, 0x0f, 0x0d,
         0x1a, 0x18, 0x1e, 0x1c, 0x1b, 0x19, 0x1f, 0x1d,
         0x02, 0x00, 0x06, 0x04, 0x03, 0x01, 0x07, 0x05,
         0x12, 0x10, 0x16, 0x14, 0x13, 0x11, 0x17, 0x15
     };
 
-    unsigned char scratch[10U];
-    int i;
+    std::array<unsigned char, 10U> scratch{};
 
-    for (i = 9; i >= 0; --i)
+    for (int i{ 9 }; i >= 0; --i)
     {
-        scratch[i] = challenge[perm_challenge[i]];
+        scratch[static_cast<std::size_t>(i)] = challenge[perm_challenge[static_cast<std::size_t>(i)]];
     }
 
-    CSSengine(perm_varient[varient], scratch, key);
+    CSSengine(perm_varient[static_cast<std::size_t>(varient)], scratch.data(), key);
 }
 
-void CSSbuskey(int varient, unsigned char const* challenge, unsigned char* key)
+void CSSbuskey(const int varient, const unsigned char* const challenge, unsigned char* const key)
 {
-    static unsigned char perm_challenge[] = { 4, 0, 3, 5, 7, 2, 8, 6, 1, 9 };
-    static unsigned char perm_varient[] = {
+    static const std::array<unsigned char, 10U> perm_challenge{ 4, 0, 3, 5, 7, 2, 8, 6, 1, 9 };
+    static const std::array<unsigned char, 32U> perm_varient{
         0x12, 0x1a, 0x16, 0x1e, 0x02, 0x0a, 0x06, 0x0e,
         0x10, 0x18, 0x14, 0x1c, 0x00, 0x08, 0x04, 0x0c,
         0x13, 0x1b, 0x17, 0x1f, 0x03, 0x0b, 0x07, 0x0f,
         0x11, 0x19, 0x15, 0x1d, 0x01, 0x09, 0x05, 0x0d
     };
 
-    unsigned char scratch[10U];
-    int i;
+    std::array<unsigned char, 10U> scratch{};
 
-    for (i = 9; i >= 0; --i)
+    for (int i{ 9 }; i >= 0; --i)
     {
-        scratch[i] = challenge[perm_challenge[i]];
+        scratch[static_cast<std::size_t>(i)] = challenge[perm_challenge[static_cast<std::size_t>(i)]];
     }
 
-    CSSengine(perm_varient[varient], scratch, key);
+    CSSengine(perm_varient[static_cast<std::size_t>(varient)], scratch.data(), key);
 }
 
-static void CSSgenbits(unsigned char* output, int len, unsigned char const* s)
+static void CSSgenbits(unsigned char* output, int len, const unsigned char* const s)
 {
-    unsigned long lfsr0, lfsr1;
-    unsigned char b1_combined; /* Save the old value of bit 1 for feedback */
+    unsigned long lfsr0{};
+    unsigned long lfsr1{};
+    unsigned char b1_combined{}; /* Save the old value of bit 1 for feedback */
 
     /* In order to ensure that the LFSR works we need to ensure that the
      * initial values are non-zero.  Thus when we initialise them from
@@ -77,13 +77,13 @@ static void CSSgenbits(unsigned char* output, int len, unsigned char const* s)
     b1_combined = 0;
     do
     {
-        int bit;
-        unsigned char val;
+        unsigned char val{};
 
-        for (bit = 0, val = 0; bit < 8; ++bit)
+        for (int bit{ 0 }; bit < 8; ++bit)
         {
-            unsigned char o_lfsr0, o_lfsr1; /* Actually only 1 bit each */
-            unsigned char combined;
+            unsigned char o_lfsr0{}; /* Actually only 1 bit each */
+            unsigned char o_lfsr1{};
+            unsigned char combined{};
 
             o_lfsr0 = ((lfsr0 >> 24) ^ (lfsr0 >> 21) ^ (lfsr0 >> 20) ^ (lfsr0 >> 12)) & 1;
             lfsr0 = (lfsr0 << 1) | o_lfsr0;
@@ -103,110 +103,16 @@ static void CSSgenbits(unsigned char* output, int len, unsigned char const* s)
     } while (--len > 0);
 }
 
-unsigned char CSSsecret[];
-unsigned char CSSvarients[];
-unsigned char CSStable0[];
-unsigned char CSStable1[];
-unsigned char CSStable2[];
-unsigned char CSStable3[];
-
-static void CSSengine(int varient, unsigned char const* input, unsigned char* output)
-{
-    unsigned char cse, term, index;
-    unsigned char temp1[5U];
-    unsigned char temp2[5U];
-    unsigned char bits[30U];
-
-    int i;
-
-    /* Feed the CSSsecret into the input values such that
-     * we alter the seed to the LFSR's used above,  then
-     * generate the bits to play with.
-     */
-    for (i = 5; --i >= 0;)
-    {
-        temp1[i] = input[5 + i] ^ CSSsecret[i] ^ CSStable2[i];
-    }
-
-    CSSgenbits(&bits[29U], sizeof bits, temp1);
-
-    /* This term is used throughout the following to
-     * select one of 32 different variations on the
-     * algorithm.
-     */
-    cse = CSSvarients[varient] ^ CSStable2[varient];
-
-    /* Now the actual blocks doing the encryption.  Each
-     * of these works on 40 bits at a time and are quite
-     * similar.
-     */
-    for (i = 5, term = 0; --i >= 0; term = input[i])
-    {
-        index = bits[25 + i] ^ input[i];
-        index = CSStable1[index] ^ ~CSStable2[index] ^ cse;
-
-        temp1[i] = CSStable2[index] ^ CSStable3[index] ^ term;
-    }
-    temp1[4U] ^= temp1[0U];
-
-    for (i = 5, term = 0; --i >= 0; term = temp1[i])
-    {
-        index = bits[20 + i] ^ temp1[i];
-        index = CSStable1[index] ^ ~CSStable2[index] ^ cse;
-
-        temp2[i] = CSStable2[index] ^ CSStable3[index] ^ term;
-    }
-    temp2[4U] ^= temp2[0U];
-
-    for (i = 5, term = 0; --i >= 0; term = temp2[i])
-    {
-        index = bits[15 + i] ^ temp2[i];
-        index = CSStable1[index] ^ ~CSStable2[index] ^ cse;
-        index = CSStable2[index] ^ CSStable3[index] ^ term;
-
-        temp1[i] = CSStable0[index] ^ CSStable2[index];
-    }
-    temp1[4U] ^= temp1[0U];
-
-    for (i = 5, term = 0; --i >= 0; term = temp1[i])
-    {
-        index = bits[10 + i] ^ temp1[i];
-        index = CSStable1[index] ^ ~CSStable2[index] ^ cse;
-
-        index = CSStable2[index] ^ CSStable3[index] ^ term;
-
-        temp2[i] = CSStable0[index] ^ CSStable2[index];
-    }
-    temp2[4U] ^= temp2[0U];
-
-    for (i = 5, term = 0; --i >= 0; term = temp2[i])
-    {
-        index = bits[5 + i] ^ temp2[i];
-        index = CSStable1[index] ^ ~CSStable2[index] ^ cse;
-
-        temp1[i] = CSStable2[index] ^ CSStable3[index] ^ term;
-    }
-    temp1[4U] ^= temp1[0U];
-
-    for (i = 5, term = 0; --i >= 0; term = temp1[i])
-    {
-        index = bits[i] ^ temp1[i];
-        index = CSStable1[index] ^ ~CSStable2[index] ^ cse;
-
-        output[i] = CSStable2[index] ^ CSStable3[index] ^ term;
-    }
-}
-
-static unsigned char CSSvarients[] = {
+static const std::array<unsigned char, 32U> CSSvarients{
     0xB7, 0x74, 0x85, 0xD0, 0xCC, 0xDB, 0xCA, 0x73,
     0x03, 0xFE, 0x31, 0x03, 0x52, 0xE0, 0xB7, 0x42,
     0x63, 0x16, 0xF2, 0x2A, 0x79, 0x52, 0xFF, 0x1B,
     0x7A, 0x11, 0xCA, 0x1A, 0x9B, 0x40, 0xAD, 0x01
 };
 
-static unsigned char CSSsecret[] = { 0x55, 0xD6, 0xC4, 0xC5, 0x28 };
+static const std::array<unsigned char, 5U> CSSsecret{ 0x55, 0xD6, 0xC4, 0xC5, 0x28 };
 
-static unsigned char CSStable0[] = {
+static const std::array<unsigned char, 256U> CSStable0{
     0xB7, 0xF4, 0x82, 0x57, 0xDA, 0x4D, 0xDB, 0xE2,
     0x2F, 0x52, 0x1A, 0xA8, 0x68, 0x5A, 0x8A, 0xFF,
     0xFB, 0x0E, 0x6D, 0x35, 0xF7, 0x5C, 0x76, 0x12,
@@ -241,7 +147,7 @@ static unsigned char CSStable0[] = {
     0xAD, 0x94, 0x77, 0x04, 0x9A, 0x39, 0xCF, 0x7C
 };
 
-static unsigned char CSStable1[] = {
+static const std::array<unsigned char, 256U> CSStable1{
     0x8C, 0x47, 0xB0, 0xE1, 0xEB, 0xFC, 0xEB, 0x56,
     0x10, 0xE5, 0x2C, 0x1A, 0x5D, 0xEF, 0xBE, 0x4F,
     0x08, 0x75, 0x97, 0x4B, 0x0E, 0x25, 0x8E, 0x6E,
@@ -276,7 +182,7 @@ static unsigned char CSStable1[] = {
     0xAA, 0x1B, 0x79, 0x8E, 0x97, 0xB4, 0xC3, 0xF4
 };
 
-static unsigned char CSStable2[] = {
+static const std::array<unsigned char, 256U> CSStable2{
     0xB7, 0x75, 0x81, 0xD5, 0xDC, 0xCA, 0xDE, 0x66,
     0x23, 0xDF, 0x15, 0x26, 0x62, 0xD1, 0x83, 0x77,
     0xE3, 0x97, 0x76, 0xAF, 0xE9, 0xC3, 0x6B, 0x8E,
@@ -311,7 +217,7 @@ static unsigned char CSStable2[] = {
     0x29, 0x91, 0xF0, 0x02, 0x18, 0x3A, 0x4E, 0x7C
 };
 
-static unsigned char CSStable3[] = {
+static const std::array<unsigned char, 288U> CSStable3{
     0x73, 0x51, 0x95, 0xE1, 0x12, 0xE4, 0xC0, 0x58,
     0xEE, 0xF2, 0x08, 0x1B, 0xA9, 0xFA, 0x98, 0x4C,
     0xA7, 0x33, 0xE2, 0x1B, 0xA7, 0x6D, 0xF5, 0x30,
@@ -349,3 +255,96 @@ static unsigned char CSStable3[] = {
     0x36, 0x77, 0x3C, 0x20, 0x62, 0x23, 0x68, 0x74,
     0xC3, 0x82, 0xC9, 0x15, 0x57, 0x16, 0x5D, 0x81
 };
+
+static void CSSengine(const int varient, const unsigned char* const input, unsigned char* const output)
+{
+    unsigned char cse{};
+    unsigned char term{};
+    unsigned char index{};
+    std::array<unsigned char, 5U> temp1{};
+    std::array<unsigned char, 5U> temp2{};
+    std::array<unsigned char, 30U> bits{};
+
+    /* Feed the CSSsecret into the input values such that
+     * we alter the seed to the LFSR's used above,  then
+     * generate the bits to play with.
+     */
+    for (int i{ 5 }; --i >= 0;)
+    {
+        temp1[static_cast<std::size_t>(i)] = input[5 + i] ^ CSSsecret[static_cast<std::size_t>(i)] ^ CSStable2[static_cast<std::size_t>(i)];
+    }
+
+    CSSgenbits(&bits[29U], static_cast<int>(sizeof bits), temp1.data());
+
+    /* This term is used throughout the following to
+     * select one of 32 different variations on the
+     * algorithm.
+     */
+    cse = CSSvarients[static_cast<std::size_t>(varient)] ^ CSStable2[static_cast<std::size_t>(varient)];
+
+    /* Now the actual blocks doing the encryption.  Each
+     * of these works on 40 bits at a time and are quite
+     * similar.
+     */
+    term = 0;
+    for (int i{ 5 }; --i >= 0; term = input[i])
+    {
+        index = bits[static_cast<std::size_t>(25 + i)] ^ input[i];
+        index = CSStable1[index] ^ ~CSStable2[index] ^ cse;
+
+        temp1[static_cast<std::size_t>(i)] = CSStable2[index] ^ CSStable3[index] ^ term;
+    }
+    temp1[4U] ^= temp1[0U];
+
+    term = 0;
+    for (int i{ 5 }; --i >= 0; term = temp1[static_cast<std::size_t>(i)])
+    {
+        index = bits[static_cast<std::size_t>(20 + i)] ^ temp1[static_cast<std::size_t>(i)];
+        index = CSStable1[index] ^ ~CSStable2[index] ^ cse;
+
+        temp2[static_cast<std::size_t>(i)] = CSStable2[index] ^ CSStable3[index] ^ term;
+    }
+    temp2[4U] ^= temp2[0U];
+
+    term = 0;
+    for (int i{ 5 }; --i >= 0; term = temp2[static_cast<std::size_t>(i)])
+    {
+        index = bits[static_cast<std::size_t>(15 + i)] ^ temp2[static_cast<std::size_t>(i)];
+        index = CSStable1[index] ^ ~CSStable2[index] ^ cse;
+        index = CSStable2[index] ^ CSStable3[index] ^ term;
+
+        temp1[static_cast<std::size_t>(i)] = CSStable0[index] ^ CSStable2[index];
+    }
+    temp1[4U] ^= temp1[0U];
+
+    term = 0;
+    for (int i{ 5 }; --i >= 0; term = temp1[static_cast<std::size_t>(i)])
+    {
+        index = bits[static_cast<std::size_t>(10 + i)] ^ temp1[static_cast<std::size_t>(i)];
+        index = CSStable1[index] ^ ~CSStable2[index] ^ cse;
+
+        index = CSStable2[index] ^ CSStable3[index] ^ term;
+
+        temp2[static_cast<std::size_t>(i)] = CSStable0[index] ^ CSStable2[index];
+    }
+    temp2[4U] ^= temp2[0U];
+
+    term = 0;
+    for (int i{ 5 }; --i >= 0; term = temp2[static_cast<std::size_t>(i)])
+    {
+        index = bits[static_cast<std::size_t>(5 + i)] ^ temp2[static_cast<std::size_t>(i)];
+        index = CSStable1[index] ^ ~CSStable2[index] ^ cse;
+
+        temp1[static_cast<std::size_t>(i)] = CSStable2[index] ^ CSStable3[index] ^ term;
+    }
+    temp1[4U] ^= temp1[0U];
+
+    term = 0;
+    for (int i{ 5 }; --i >= 0; term = temp1[static_cast<std::size_t>(i)])
+    {
+        index = bits[static_cast<std::size_t>(i)] ^ temp1[static_cast<std::size_t>(i)];
+        index = CSStable1[index] ^ ~CSStable2[index] ^ cse;
+
+        output[i] = CSStable2[index] ^ CSStable3[index] ^ term;
+    }
+}

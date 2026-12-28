@@ -1,6 +1,7 @@
 #pragma once
 
 #include "XyOptions.h"
+#include <array>
 
 class XyOptionsImpl : public IXyOptions
 {
@@ -32,7 +33,7 @@ public:
     };
 
 public:
-    explicit XyOptionsImpl(const Option* option_list);
+    explicit XyOptionsImpl(const Option* const option_list);
     virtual ~XyOptionsImpl() {}
 
     [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP XyGetBool(unsigned field, bool* value);
@@ -74,7 +75,7 @@ public:
     [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP XySetStrings(unsigned field, int id, LPWSTR value, int chars);
     [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP XySetBins(unsigned field, int id, LPVOID value, int size);
 
-    [[nodiscard]] inline bool TestOption(const unsigned field)
+    [[nodiscard]] constexpr bool TestOption(const unsigned field)
 
     {
         return ((field < MAX_OPTION_ID) && (m_option_type[field] != OPTION_TYPE_END_FLAG));
@@ -88,19 +89,19 @@ public:
 
 protected:
     virtual HRESULT DoGetField(unsigned field, void* value);
-    [[nodiscard]] virtual HRESULT DoSetField(unsigned field, void const* value);
+    [[nodiscard]] virtual HRESULT DoSetField(unsigned field, const void* value);
     [[nodiscard]] virtual HRESULT OnOptionChanged(unsigned field);
 
 protected:
-    int m_option_type[MAX_OPTION_ID + 1];
+    std::array<int, MAX_OPTION_ID + 1U> m_option_type{};
 
-    int m_xy_int_opt[MAX_OPTION_ID + 1];
-    bool m_xy_bool_opt[MAX_OPTION_ID + 1];
-    double m_xy_double_opt[MAX_OPTION_ID + 1];
-    ULONGLONG m_xy_ulonglong_opt[MAX_OPTION_ID + 1];
-    CSize m_xy_size_opt[MAX_OPTION_ID + 1];
-    CRect m_xy_rect_opt[MAX_OPTION_ID + 1];
-    CStringW m_xy_str_opt[MAX_OPTION_ID + 1];
+    std::array<int, MAX_OPTION_ID + 1U> m_xy_int_opt{};
+    std::array<bool, MAX_OPTION_ID + 1U> m_xy_bool_opt{};
+    std::array<double, MAX_OPTION_ID + 1U> m_xy_double_opt{};
+    std::array<ULONGLONG, MAX_OPTION_ID + 1U> m_xy_ulonglong_opt{};
+    std::array<CSize, MAX_OPTION_ID + 1U> m_xy_size_opt{};
+    std::array<CRect, MAX_OPTION_ID + 1U> m_xy_rect_opt{};
+    std::array<CStringW, MAX_OPTION_ID + 1U> m_xy_str_opt{};
 };
 
 #define DECLARE_IXYOPTIONS                                                                                                                                         \

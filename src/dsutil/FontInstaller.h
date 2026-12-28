@@ -12,14 +12,14 @@ class CFontInstaller
 
     CAtlList<HANDLE> m_fonts;
     CAtlList<CString> m_files;
-    [[nodiscard]] bool InstallFontMemory(const void* pData, UINT len);
-    [[nodiscard]] bool InstallFontFile(const void* pData, UINT len);
+    [[nodiscard]] bool InstallFontMemory(const void* const pData, const UINT len);
+    [[nodiscard]] bool InstallFontFile(const void* const pData, const UINT len);
 
 public:
     explicit CFontInstaller();
     virtual ~CFontInstaller();
 
     [[nodiscard]] bool InstallFont(const CAtlArray<BYTE>& data);
-    [[nodiscard]] bool InstallFont(const void* pData, UINT len);
+    [[nodiscard]] bool InstallFont(const void* const pData, const UINT len);
     void UninstallFonts();
 };

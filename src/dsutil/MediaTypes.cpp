@@ -150,6 +150,24 @@ VIH vihs[] = {
     VIH_NORMAL,                // size
                 &MEDIASUBTYPE_AYUV // subtype
                      },
+    // Y410
+    {
+     {
+     { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, 0, 0, 0, { BIH_SIZE, 0, 0, 1, 32, mmioFOURCC('Y', '4', '1', '0'), 0, 0, 0, 0, 0 } // bmiHeader
+     },
+     { 0, 0, 0 },    // mask[3]
+    VIH_NORMAL,                // size
+                &MEDIASUBTYPE_Y410 // subtype
+                     },
+    // Y416
+    {
+     {
+     { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, 0, 0, 0, { BIH_SIZE, 0, 0, 1, 64, mmioFOURCC('Y', '4', '1', '6'), 0, 0, 0, 0, 0 } // bmiHeader
+     },
+     { 0, 0, 0 },    // mask[3]
+    VIH_NORMAL,                // size
+                &MEDIASUBTYPE_Y416 // subtype
+                     },
     // 8888 normal
     {
      {
@@ -361,6 +379,24 @@ VIH2 vih2s[] = {
     VIH2_NORMAL,                // size
                 &MEDIASUBTYPE_AYUV // subtype
                      },
+    // Y410
+    {
+     {
+     { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, 0, 0, 0, 0, 0, 0, 0, { 0 }, 0, { BIH_SIZE, 0, 0, 1, 32, mmioFOURCC('Y', '4', '1', '0'), 0, 0, 0, 0, 0 } // bmiHeader
+     },
+     { 0, 0, 0 },    // mask[3]
+    VIH2_NORMAL,                // size
+                &MEDIASUBTYPE_Y410 // subtype
+                     },
+    // Y416
+    {
+     {
+     { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, 0, 0, 0, 0, 0, 0, 0, { 0 }, 0, { BIH_SIZE, 0, 0, 1, 64, mmioFOURCC('Y', '4', '1', '6'), 0, 0, 0, 0, 0 } // bmiHeader
+     },
+     { 0, 0, 0 },    // mask[3]
+    VIH2_NORMAL,                // size
+                &MEDIASUBTYPE_Y416 // subtype
+                     },
     // 8888 normal
     {
      {
@@ -492,10 +528,26 @@ int VIHSIZE{ countof(vihs) };
     {
         ret = _T("NV21");
     } // FIXME
+    else if (subtype == MEDIASUBTYPE_P210)
+    {
+        ret = _T("P210");
+    }
+    else if (subtype == MEDIASUBTYPE_P216)
+    {
+        ret = _T("P216");
+    }
+    else if (subtype == MEDIASUBTYPE_Y410)
+    {
+        ret = _T("Y410");
+    }
+    else if (subtype == MEDIASUBTYPE_Y416)
+    {
+        ret = _T("Y416");
+    }
     return (ret);
 }
 
-void CorrectMediaType(AM_MEDIA_TYPE* pmt)
+void CorrectMediaType(AM_MEDIA_TYPE* const pmt)
 {
     if (!pmt)
     {
@@ -506,7 +558,7 @@ void CorrectMediaType(AM_MEDIA_TYPE* pmt)
 
     if (mt.formattype == FORMAT_VideoInfo)
     {
-        VIDEOINFOHEADER* vih{ reinterpret_cast<VIDEOINFOHEADER*>(mt.pbFormat) };
+        VIDEOINFOHEADER* const vih{ reinterpret_cast<VIDEOINFOHEADER*>(mt.pbFormat) };
 
         for (int i{ 0 }; i < VIHSIZE; ++i)
         {
@@ -521,7 +573,7 @@ void CorrectMediaType(AM_MEDIA_TYPE* pmt)
     }
     else if (mt.formattype == FORMAT_VideoInfo2)
     {
-        VIDEOINFOHEADER2* vih2{ reinterpret_cast<VIDEOINFOHEADER2*>(mt.pbFormat) };
+        VIDEOINFOHEADER2* const vih2{ reinterpret_cast<VIDEOINFOHEADER2*>(mt.pbFormat) };
 
         for (int i{ 0 }; i < VIHSIZE; ++i)
         {

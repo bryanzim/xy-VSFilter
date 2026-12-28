@@ -17,7 +17,7 @@
 // http://www.gnu.org/copyleft/gpl.html
 
 #include "StdAfx.h"
-#include <math.h>
+#include <cmath>
 #include "DirectVobSubFilter.h"
 #include "..\..\..\dsutil\DSUtil.h"
 #include "..\..\..\dsutil\MediaTypes.h"
@@ -43,14 +43,14 @@ static void LogSubPicStartStop(const REFERENCE_TIME& rtStart, const REFERENCE_TI
 #endif
 }
 
-void BltLineRGB32(DWORD* d, BYTE* sub, const int w, const GUID& subtype)
+void BltLineRGB32(DWORD* const d, BYTE* sub, const int w, const GUID& subtype)
 
 {
     if ((subtype == MEDIASUBTYPE_YV12) || (subtype == MEDIASUBTYPE_I420) || (subtype == MEDIASUBTYPE_IYUV) || (subtype == MEDIASUBTYPE_NV12) || (subtype == MEDIASUBTYPE_NV21) || (subtype == MEDIASUBTYPE_YV16) || (subtype == MEDIASUBTYPE_YV24))
     {
         // TODO: Fix ME!
         BYTE* db{ reinterpret_cast<BYTE*>(d) };
-        BYTE* dbtend{ db + w };
+        BYTE* const dbtend{ db + w };
 
         for (; db < dbtend; ++sub, ++db)
         {
@@ -61,17 +61,34 @@ void BltLineRGB32(DWORD* d, BYTE* sub, const int w, const GUID& subtype)
     {
         // TODO: Fix ME!
         WORD* db{ reinterpret_cast<WORD*>(d) };
-        WORD* dbtend{ db + w };
+        WORD* const dbtend{ db + w };
 
         for (; db < dbtend; ++sub, ++db)
         {
             *db = (*db + (*sub << 8)) >> 1;
         }
     }
+    else if (subtype == MEDIASUBTYPE_Y410)
+    {
+        DWORD* pixel{ d };
+        for (int x{ 0 }; x < w; ++x, ++sub, ++pixel)
+        {
+            const DWORD y{ (((*pixel >> 10) & 1023U) + (static_cast<DWORD>(*sub) << 2)) / 2U };
+            *pixel = (*pixel & ~(1023U << 10)) | (y << 10);
+        }
+    }
+    else if (subtype == MEDIASUBTYPE_Y416)
+    {
+        WORD* pixel{ reinterpret_cast<WORD*>(d) };
+        for (int x{ 0 }; x < w; ++x, ++sub, pixel += 4)
+        {
+            pixel[1U] = static_cast<WORD>((pixel[1U] + (static_cast<WORD>(*sub) << 8)) / 2);
+        }
+    }
     else if (subtype == MEDIASUBTYPE_YUY2)
     {
         BYTE* ds{ reinterpret_cast<BYTE*>(d) };
-        BYTE* dstend{ ds + w * 2U };
+        BYTE* const dstend{ ds + w * 2U };
 
         for (; ds < dstend; ++sub, ds += 2)
         {
@@ -81,7 +98,7 @@ void BltLineRGB32(DWORD* d, BYTE* sub, const int w, const GUID& subtype)
     else if (subtype == MEDIASUBTYPE_AYUV)
     {
         BYTE* db{ reinterpret_cast<BYTE*>(d) };
-        BYTE* dbtend{ db + w * 4U };
+        BYTE* const dbtend{ db + w * 4U };
 
         for (; db < dbtend; ++sub, db += 4)
         {
@@ -91,12 +108,12 @@ void BltLineRGB32(DWORD* d, BYTE* sub, const int w, const GUID& subtype)
     else if (subtype == MEDIASUBTYPE_RGB555)
     {
         WORD* ds{ reinterpret_cast<WORD*>(d) };
-        WORD* dstend{ ds + w };
+        WORD* const dstend{ ds + w };
 
         for (; ds < dstend; ++sub, ++ds)
         {
-            DWORD tmp{ *ds };
-            WORD tmpsub{ *sub };
+            const DWORD tmp{ *ds };
+            const WORD tmpsub{ *sub };
             *ds = ((tmp >> 10) + tmpsub) >> 1 << 10;
             *ds |= (((tmp >> 5) & 0x001f) + tmpsub) >> 1 << 5;
             *ds |= ((tmp & 0x001f) + tmpsub) >> 1;
@@ -105,11 +122,11 @@ void BltLineRGB32(DWORD* d, BYTE* sub, const int w, const GUID& subtype)
     else if (subtype == MEDIASUBTYPE_RGB565)
     {
         WORD* ds{ reinterpret_cast<WORD*>(d) };
-        WORD* dstend{ ds + w };
+        WORD* const dstend{ ds + w };
 
         for (; ds < dstend; ++sub, ++ds)
         {
-            WORD tmp{ *ds };
+            const WORD tmp{ *ds };
             *ds = ((tmp >> 11) + (*sub >> 3)) >> 1 << 11;
             *ds |= (((tmp >> 5) & 0x003f) + (*sub >> 2)) >> 1 << 5;
             *ds |= ((tmp & 0x001f) + (*sub >> 3)) >> 1;
@@ -118,7 +135,7 @@ void BltLineRGB32(DWORD* d, BYTE* sub, const int w, const GUID& subtype)
     else if (subtype == MEDIASUBTYPE_RGB24)
     {
         BYTE* dt{ reinterpret_cast<BYTE*>(d) };
-        BYTE* dstend{ dt + w * 3U };
+        BYTE* const dstend{ dt + w * 3U };
 
         for (; dt < dstend; ++sub, dt += 3)
         {
@@ -130,7 +147,7 @@ void BltLineRGB32(DWORD* d, BYTE* sub, const int w, const GUID& subtype)
     else if ((subtype == MEDIASUBTYPE_RGB32) || (subtype == MEDIASUBTYPE_ARGB32))
     {
         BYTE* dt{ reinterpret_cast<BYTE*>(d) };
-        BYTE* dstend{ dt + w * 4U };
+        BYTE* const dstend{ dt + w * 4U };
 
         for (; dt < dstend; ++sub, dt += 4)
         {
@@ -144,23 +161,44 @@ void BltLineRGB32(DWORD* d, BYTE* sub, const int w, const GUID& subtype)
 [[nodiscard]] HRESULT Copy(BYTE* pSub, BYTE* pIn, CSize sub, CSize in, const int bpp, const GUID& subtype, const DWORD black)
 {
     int wIn{ in.cx }, hIn{ in.cy }, pitchIn{ wIn * bpp >> 3 };
-    int wSub{ sub.cx }, hSub{ sub.cy }, pitchSub{ wSub * bpp >> 3 };
-    bool fScale2x{ wIn * 2 <= wSub };
+    const int wSub{ sub.cx };
+    const int hSub{ sub.cy };
+    const int pitchSub{ wSub * bpp >> 3 };
+    const bool fScale2x{ wIn * 2 <= wSub };
 
     if (fScale2x)
     {
         wIn <<= 1, hIn <<= 1;
     }
 
-    int left{ ((wSub - wIn) >> 1) & ~1 };
-    int mid{ wIn };
-    int right{ left + ((wSub - wIn) & 1) };
+    const int left{ ((wSub - wIn) >> 1) & ~1 };
+    const int mid{ wIn };
+    const int right{ left + ((wSub - wIn) & 1) };
 
-    int dpLeft{ left * bpp >> 3 };
-    int dpMid{ mid * bpp >> 3 };
-    int dpRight{ right * bpp >> 3 };
+    const int dpLeft{ left * bpp >> 3 };
+    const int dpMid{ mid * bpp >> 3 };
+    const int dpRight{ right * bpp >> 3 };
 
     ASSERT(wSub >= wIn);
+
+    const auto fillBlack = [subtype, black](BYTE* const dst, const int nbytes) {
+        if (subtype == MEDIASUBTYPE_Y416)
+        {
+            WORD* pixel{ reinterpret_cast<WORD*>(dst) };
+            const int pixels{ nbytes / 8 };
+            for (int i{ 0 }; i < pixels; ++i, pixel += 4)
+            {
+                pixel[0U] = 0x8000;
+                pixel[1U] = 0x1000;
+                pixel[2U] = 0x8000;
+                pixel[3U] = 0xffff;
+            }
+        }
+        else
+        {
+            memsetd(dst, black, nbytes);
+        }
+    };
 
     {
         int i{ 0 }, j{ 0 };
@@ -169,7 +207,7 @@ void BltLineRGB32(DWORD* d, BYTE* sub, const int w, const GUID& subtype)
 
         for (; i < j; ++i, pSub += pitchSub)
         {
-            memsetd(pSub, black, dpLeft + dpMid + dpRight);
+            fillBlack(pSub, dpLeft + dpMid + dpRight);
         }
 
         j += hIn;
@@ -186,11 +224,11 @@ void BltLineRGB32(DWORD* d, BYTE* sub, const int w, const GUID& subtype)
         }
         else
         {
-            for (int k{ min(j, hSub) }; i < k; ++i, pIn += pitchIn, pSub += pitchSub)
+            for (const int k{ min(j, hSub) }; i < k; ++i, pIn += pitchIn, pSub += pitchSub)
             {
-                memsetd(pSub, black, dpLeft);
+                fillBlack(pSub, dpLeft);
                 std::memcpy(pSub + dpLeft, pIn, dpMid);
-                memsetd(pSub + dpLeft + dpMid, black, dpRight);
+                fillBlack(pSub + dpLeft + dpMid, dpRight);
             }
         }
 
@@ -198,7 +236,7 @@ void BltLineRGB32(DWORD* d, BYTE* sub, const int w, const GUID& subtype)
 
         for (; i < j; ++i, pSub += pitchSub)
         {
-            memsetd(pSub, black, dpLeft + dpMid + dpRight);
+            fillBlack(pSub, dpLeft + dpMid + dpRight);
         }
     }
 
@@ -319,8 +357,8 @@ void CDirectVobSubFilter::PrintMessages(BYTE* pOut)
         return;
     }
 
-    HANDLE hOldBitmap{ SelectObject(m_hdc, m_hbm) };
-    HANDLE hOldFont{ SelectObject(m_hdc, m_hfont) };
+    const HANDLE hOldBitmap{ SelectObject(m_hdc, m_hbm) };
+    const HANDLE hOldFont{ SelectObject(m_hdc, m_hfont) };
 
     SetTextColor(m_hdc, 0xffffff);
     SetBkMode(m_hdc, TRANSPARENT);
@@ -339,7 +377,7 @@ void CDirectVobSubFilter::PrintMessages(BYTE* pOut)
 
     BYTE* pIn{ reinterpret_cast<BYTE*>(bm.bmBits) };
 
-    int pitchIn{ bm.bmWidthBytes };
+    const int pitchIn{ bm.bmWidthBytes };
 
     int pitchOut{ bihOut.biWidth * bihOut.biBitCount >> 3 };
 
@@ -358,7 +396,8 @@ void CDirectVobSubFilter::PrintMessages(BYTE* pOut)
         pitchOut = -pitchOut;
     }
 
-    for (int w{ min(r.right + MARGIN, m_w) }, h = min(r.bottom, std::abs(m_h)); h--; pIn += pitchIn, pOut += pitchOut)
+    const int w{ min(r.right + MARGIN, m_w) };
+    for (int h{ min(r.bottom, std::abs(m_h)) }; h > 0; --h, pIn += pitchIn, pOut += pitchOut)
     {
         BltLineRGB32(reinterpret_cast<DWORD*>(pOut), pIn, w, subtype);
         std::memset(pIn + r.left, 0, r.Width());

@@ -25,6 +25,7 @@
 #include "VobSubFileRipper.h"
 #include "../decss/VobDec.h"
 #include "CCDecoder.h"
+#include <array>
 
 //
 // CVobSubFileRipper
@@ -48,7 +49,7 @@ STDMETHODIMP CVobSubFileRipper::NonDelegatingQueryInterface(REFIID riid, void** 
     return QI(IVSFRipper) __super::NonDelegatingQueryInterface(riid, ppv);
 }
 
-void CVobSubFileRipper::Log(log_t type, LPCTSTR lpszFormat, ...)
+void CVobSubFileRipper::Log(const log_t type, const LPCTSTR lpszFormat, ...)
 {
     CAutoLock cAutoLock(&m_csCallback);
     if (!m_pCallback)
@@ -56,11 +57,11 @@ void CVobSubFileRipper::Log(log_t type, LPCTSTR lpszFormat, ...)
         return;
     }
 
-    TCHAR buff[1024];
+    std::array<TCHAR, 1024U> buff{};
 
     va_list args;
     va_start(args, lpszFormat);
-    _vstprintf_s(buff, _countof(buff), lpszFormat, args);
+    _vstprintf_s(buff.data(), buff.size(), lpszFormat, args);
     va_end(args);
 
     CString msg;
@@ -78,12 +79,12 @@ void CVobSubFileRipper::Log(log_t type, LPCTSTR lpszFormat, ...)
         break;
     }
 
-    msg += buff;
+    msg += buff.data();
 
     m_pCallback->OnMessage(msg);
 }
 
-void CVobSubFileRipper::Progress(double progress)
+void CVobSubFileRipper::Progress(const double progress)
 {
     CAutoLock cAutoLock(&m_csCallback);
     if (!m_pCallback)
@@ -94,7 +95,7 @@ void CVobSubFileRipper::Progress(double progress)
     m_pCallback->OnProgress(progress);
 }
 
-void CVobSubFileRipper::Finished(bool bSucceeded)
+void CVobSubFileRipper::Finished(const bool bSucceeded)
 {
     CAutoLock cAutoLock(&m_csCallback);
     if (!m_pCallback)
@@ -105,7 +106,7 @@ void CVobSubFileRipper::Finished(bool bSucceeded)
     m_pCallback->OnFinished(bSucceeded);
 }
 
-bool CVobSubFileRipper::LoadIfo(CString fn)
+bool CVobSubFileRipper::LoadIfo(const CString fn)
 {
     CFileStatus status;
     if (!CFileGetStatus(fn, status) || !status.m_size)
@@ -123,10 +124,10 @@ bool CVobSubFileRipper::LoadIfo(CString fn)
 
     Log(LOG_INFO, _T("Opening ifo OK"));
 
-    char hdr[13];
-    f.Read(hdr, 12);
+    std::array<char, 13U> hdr{};
+    f.Read(hdr.data(), 12);
     hdr[12] = 0;
-    if (strcmp(hdr, "DVDVIDEO-VTS"))
+    if (std::strcmp(hdr.data(), "DVDVIDEO-VTS"))
     {
         Log(LOG_ERROR, _T("Not a Video Title Set IFO file!"));
         return false;
@@ -136,13 +137,13 @@ bool CVobSubFileRipper::LoadIfo(CString fn)
 
     f.Seek(0x254, CFile::begin);
 
-    WORD ids[32];
-    ZeroMemory(ids, sizeof(ids));
+    std::array<WORD, 32U> ids{};
+    ZeroMemory(ids.data(), sizeof(ids));
 
-    int len = 0;
+    int len{ 0 };
     ReadBEw(len);
 
-    for (ptrdiff_t i = 0; i < len; i++)
+    for (std::ptrdiff_t i{ 0 }; i < len; ++i)
     {
         f.Seek(2, CFile::current); // 01 00 ?
         ReadBEw(ids[i]);
@@ -158,16 +159,16 @@ bool CVobSubFileRipper::LoadIfo(CString fn)
     f.Seek(0x200, CFile::begin);
     f.Read(&m_rd.vidinfo, 2);
 
-    SIZE res[4][2] = {
-        { { 720, 480 }, { 720, 576 } },
-        { { 704, 480 }, { 704, 576 } },
-        { { 352, 480 }, { 352, 576 } },
-        { { 352, 240 }, { 352, 288 } }
-    };
+    const std::array<std::array<SIZE, 2U>, 4U> res{{
+        {{ { 720, 480 }, { 720, 576 } }},
+        {{ { 704, 480 }, { 704, 576 } }},
+        {{ { 352, 480 }, { 352, 576 } }},
+        {{ { 352, 240 }, { 352, 288 } }}
+    }};
 
     m_rd.vidsize = res[m_rd.vidinfo.source_res][m_rd.vidinfo.system & 1];
 
-    double rate = (m_rd.vidinfo.system == 0) ? 30.0 / 29.97 : 1.0;
+    const double rate{ (m_rd.vidinfo.system == 0) ? 30.0 / 29.97 : 1.0 };
 
     /* PGCs */
 
@@ -186,9 +187,9 @@ bool CVobSubFileRipper::LoadIfo(CString fn)
         m_rd.pgcs.RemoveAll();
         m_rd.pgcs.SetCount(nPGC);
 
-        for (size_t i = 0; i < nPGC; i++)
+        for (std::size_t i{ 0U }; i < nPGC; ++i)
         {
-            PGC& pgc = m_rd.pgcs[i];
+            PGC& pgc{ m_rd.pgcs[i] };
 
             f.Seek(pgcpos + 8 + i * 8 + 4, CFile::begin);
             ReadBEdw(offset);
@@ -201,23 +202,23 @@ bool CVobSubFileRipper::LoadIfo(CString fn)
 
             //
 
-            memcpy(pgc.ids, ids, sizeof(ids));
+            std::memcpy(pgc.ids, ids.data(), sizeof(ids));
 
             struct splanginfo
             {
                 BYTE res1, id1, id2, res2;
             };
-            splanginfo splinfo[32];
+            std::array<splanginfo, 32U> splinfo{};
 
             f.Seek(offset + 0x1c, CFile::begin);
-            f.Read(splinfo, 32 * 4);
+            f.Read(splinfo.data(), 32 * 4);
 
-            for (size_t j = 0; j < 32; j++)
+            for (std::size_t j{ 0U }; j < 32; ++j)
             {
                 if (splinfo[j].id1 || splinfo[i].id2)
                 {
 
-                    for (j = 0; j < 32; j++)
+                    for (j = 0; j < 32; ++j)
                     {
                         if (!(splinfo[j].res1 & 0x80))
                         {
@@ -236,7 +237,7 @@ bool CVobSubFileRipper::LoadIfo(CString fn)
 
             f.Seek(offset + 0xa4, CFile::begin);
 
-            for (size_t j = 0; j < 16; j++)
+            for (std::size_t j{ 0U }; j < 16; ++j)
             {
                 BYTE y, u, v, tmp;
 
@@ -247,9 +248,9 @@ bool CVobSubFileRipper::LoadIfo(CString fn)
 
                 y = (y - 16) * 255 / 219;
 
-                pgc.pal[j].rgbRed = (BYTE)min(max(1.0 * y + 1.4022 * (u - 128), 0), 255);
-                pgc.pal[j].rgbGreen = (BYTE)min(max(1.0 * y - 0.3456 * (u - 128) - 0.7145 * (v - 128), 0), 255);
-                pgc.pal[j].rgbBlue = (BYTE)min(max(1.0 * y + 1.7710 * (v - 128), 0), 255);
+                pgc.pal[j].rgbRed = static_cast<BYTE>(min(max(1.0 * y + 1.4022 * (u - 128), 0), 255));
+                pgc.pal[j].rgbGreen = static_cast<BYTE>(min(max(1.0 * y - 0.3456 * (u - 128) - 0.7145 * (v - 128), 0), 255));
+                pgc.pal[j].rgbBlue = static_cast<BYTE>(min(max(1.0 * y + 1.7710 * (v - 128), 0), 255));
             }
 
             //
@@ -277,7 +278,7 @@ bool CVobSubFileRipper::LoadIfo(CString fn)
             //
 
             f.Seek(offset + vobcelloff, CFile::begin);
-            for (size_t j = 0; j < nCells; j++)
+            for (std::size_t j{ 0U }; j < nCells; ++j)
             {
                 ReadBEw(pgc.angles[0][j].vob);
                 ReadBEw(pgc.angles[0][j].cell);
@@ -285,14 +286,14 @@ bool CVobSubFileRipper::LoadIfo(CString fn)
 
             //
 
-            DWORD tOffset = 0, tTotal = 0;
+            DWORD tOffset{ 0U }, tTotal{ 0U };
 
-            int iAngle = 0;
+            int iAngle{ 0 };
 
             pgc.nAngles = 0;
 
             f.Seek(offset + celladdroff, CFile::begin);
-            for (size_t j = 0; j < nCells; j++)
+            for (std::size_t j{ 0U }; j < nCells; ++j)
             {
                 BYTE b;
                 ReadBEb(b);
@@ -305,10 +306,10 @@ bool CVobSubFileRipper::LoadIfo(CString fn)
                     iAngle = 1;
                     break; // first angle block
                 case 2:
-                    iAngle++;
+                    ++iAngle;
                     break; // middle angle block
                 case 3:
-                    iAngle++;
+                    ++iAngle;
                     break; // last angle block (no more should follow)
                 }
                 pgc.angles[0][j].iAngle = iAngle;
@@ -332,12 +333,12 @@ bool CVobSubFileRipper::LoadIfo(CString fn)
                     break;
                 }
 
-                int t = pgc.angles[0][j].tTime;
-                int hh = ((t >> 28) & 0xf) * 10 + ((t >> 24) & 0xf);
-                int mm = ((t >> 20) & 0xf) * 10 + ((t >> 16) & 0xf);
-                int ss = ((t >> 12) & 0xf) * 10 + ((t >> 8) & 0xf);
-                int ms = (int)(1000.0 * (((t >> 4) & 0x3) * 10 + ((t >> 0) & 0xf)) / fps);
-                pgc.angles[0][j].tTime = (DWORD)((((hh * 60 + mm) * 60 + ss) * 1000 + ms) * rate);
+                const int t{ static_cast<int>(pgc.angles[0][j].tTime) };
+                const int hh{ ((t >> 28) & 0xf) * 10 + ((t >> 24) & 0xf) };
+                const int mm{ ((t >> 20) & 0xf) * 10 + ((t >> 16) & 0xf) };
+                const int ss{ ((t >> 12) & 0xf) * 10 + ((t >> 8) & 0xf) };
+                const int ms{ static_cast<int>((1000.0 * (((t >> 4) & 0x3) * 10 + ((t >> 0) & 0xf)) / fps)) };
+                pgc.angles[0][j].tTime = static_cast<DWORD>(((((hh * 60 + mm) * 60 + ss) * 1000 + ms) * rate));
 
                 // time discontinuity
                 if (b & 0x02)
@@ -352,13 +353,13 @@ bool CVobSubFileRipper::LoadIfo(CString fn)
                 tTotal += pgc.angles[0][j].tTime;
             }
 
-            for (iAngle = 1; iAngle <= 9; iAngle++)
+            for (iAngle = 1; iAngle <= 9; ++iAngle)
             {
                 tOffset = tTotal = 0;
 
-                for (size_t j = 0, k = 0; j < nCells; j++)
+                for (std::size_t j{ 0U }, k{ 0U }; j < nCells; ++j)
                 {
-                    if (pgc.angles[0][j].iAngle != 0 && pgc.angles[0][j].iAngle != iAngle)
+                    if ((pgc.angles[0][j].iAngle != 0) && (pgc.angles[0][j].iAngle != iAngle))
                     {
                         continue;
                     }
@@ -375,7 +376,7 @@ bool CVobSubFileRipper::LoadIfo(CString fn)
 
                     tTotal += pgc.angles[iAngle][k].tTime;
 
-                    k++;
+                    ++k;
                 }
             }
         }
@@ -386,7 +387,7 @@ bool CVobSubFileRipper::LoadIfo(CString fn)
     return true;
 }
 
-bool CVobSubFileRipper::LoadVob(CString fn)
+bool CVobSubFileRipper::LoadVob(const CString fn)
 {
     Log(LOG_INFO, _T("Searching vobs..."));
 
@@ -399,11 +400,11 @@ bool CVobSubFileRipper::LoadVob(CString fn)
 
     if (vobs.GetCount() <= 0)
     {
-        Log(LOG_ERROR, _T("Nothing found! (%s*.vob)"), fn);
+        Log(LOG_ERROR, _T("Nothing found! (%s*.vob)"), fn.GetString());
         return false;
     }
 
-    POSITION pos = vobs.GetHeadPosition();
+    POSITION pos{ vobs.GetHeadPosition() };
     while (pos)
     {
         Log(LOG_INFO, _T("Found ") + vobs.GetNext(pos));
@@ -413,9 +414,9 @@ bool CVobSubFileRipper::LoadVob(CString fn)
     {
         Log(LOG_INFO, _T("DVD detected..."));
 
-        BYTE key[5];
+        std::array<BYTE, 5U> key{};
 
-        if (m_vob.HasDiscKey(key))
+        if (m_vob.HasDiscKey(key.data()))
         {
             Log(LOG_INFO, _T("Disc key: %02x%02x%02x%02x%02x"), key[0], key[1], key[2], key[3], key[4]);
         }
@@ -424,7 +425,7 @@ bool CVobSubFileRipper::LoadVob(CString fn)
             Log(LOG_WARNING, _T("Couldn't get the disc key"));
         }
 
-        if (m_vob.HasTitleKey(key))
+        if (m_vob.HasTitleKey(key.data()))
         {
             Log(LOG_INFO, _T("Title key: %02x%02x%02x%02x%02x"), key[0], key[1], key[2], key[3], key[4]);
         }
@@ -433,10 +434,10 @@ bool CVobSubFileRipper::LoadVob(CString fn)
             Log(LOG_WARNING, _T("Couldn't get the title key"));
         }
 
-        BYTE buff[2048];
+        std::array<BYTE, 2048U> buff{};
 
         m_vob.Seek(0);
-        if (!m_vob.Read(buff))
+        if (!m_vob.Read(buff.data()))
         {
             Log(LOG_ERROR, _T("Can't read vob, please unlock it with a software player!"));
             return false;
@@ -453,7 +454,7 @@ DWORD CVobSubFileRipper::ThreadProc()
 
     for (;;)
     {
-        DWORD cmd = GetRequest();
+        const DWORD cmd{ GetRequest() };
 
         m_bThreadActive = true;
 
@@ -467,15 +468,15 @@ DWORD CVobSubFileRipper::ThreadProc()
             Reply(S_OK);
             {
                 m_bIndexing = true;
-                bool bSucceeded = Create();
+                const bool bSucceeded{ Create() };
                 m_bIndexing = false;
                 Finished(bSucceeded);
             }
             break;
 
         default:
-            Reply((DWORD)E_FAIL);
-            return -1;
+            Reply(static_cast<DWORD>(E_FAIL));
+            return static_cast<DWORD>(-1);
         }
 
         m_bBreakThread = false;
@@ -485,30 +486,30 @@ DWORD CVobSubFileRipper::ThreadProc()
     return 1;
 }
 
-static int SubPosSortProc(const void* e1, const void* e2)
+static int SubPosSortProc(const void* const e1, const void* const e2)
 {
-    return ((int)(((CVobSubFile::SubPos*)e1)->start - ((CVobSubFile::SubPos*)e2)->start));
+    return (static_cast<int>(((reinterpret_cast<const CVobSubFile::SubPos*>(e1))->start - (reinterpret_cast<const CVobSubFile::SubPos*>(e2))->start)));
 }
 
 bool CVobSubFileRipper::Create()
 {
     CAutoLock cAutoLock(&m_csAccessLock);
 
-    if (m_rd.iSelPGC < 0 || (size_t)m_rd.iSelPGC >= m_rd.pgcs.GetCount())
+    if ((m_rd.iSelPGC < 0) || (static_cast<std::size_t>(m_rd.iSelPGC) >= m_rd.pgcs.GetCount()))
     {
         Log(LOG_ERROR, _T("Invalid program chain number (%d)!"), m_rd.iSelPGC);
         return false;
     }
 
-    PGC& pgc = m_rd.pgcs[m_rd.iSelPGC];
+    PGC& pgc{ m_rd.pgcs[m_rd.iSelPGC] };
 
-    if (pgc.iSelAngle < 0 || pgc.iSelAngle > 9 || pgc.angles[pgc.iSelAngle].IsEmpty())
+    if ((pgc.iSelAngle < 0) || (pgc.iSelAngle > 9) || pgc.angles[pgc.iSelAngle].IsEmpty())
     {
         Log(LOG_ERROR, _T("Invalid angle number (%d)!"), pgc.iSelAngle);
         return false;
     }
 
-    CAtlArray<vc_t>& angle = pgc.angles[pgc.iSelAngle];
+    CAtlArray<vc_t>& angle{ pgc.angles[pgc.iSelAngle] };
 
     if (m_rd.selids.IsEmpty() && !m_rd.bClosedCaption)
     {
@@ -530,22 +531,22 @@ bool CVobSubFileRipper::Create()
     m_title = m_outfn;
     m_size = m_rd.vidsize;
     TrimExtension(m_title);
-    memcpy(m_orgpal, pgc.pal, sizeof(m_orgpal));
+    std::memcpy(m_orgpal.data(), pgc.pal, sizeof(m_orgpal));
     m_sub.SetLength(0);
 
     CCDecoder ccdec(m_title + _T(".cc.srt"), m_title + _T(".cc.raw"));
 
     CVobDec vd;
 
-    __int64 PTS = 0, tOffset = 0, tPrevOffset = 0, tTotal = 0, tStart = 0;
-    int vob = 0, cell = 0;
-    bool bDiscontinuity = false, bDiscontinuityFixApplied = false, bNavpackFound = false;
+    __int64 PTS{ 0 }, tOffset{ 0 }, tPrevOffset{ 0 }, tTotal{ 0 }, tStart{ 0 };
+    int vob{ 0 }, cell{ 0 };
+    bool bDiscontinuity{ false }, bDiscontinuityFixApplied{ false }, bNavpackFound{ false };
 
-    int PTSframeoffset = 0, minPTSframeoffset = 0;
+    int PTSframeoffset{ 0 }, minPTSframeoffset{ 0 };
 
     if (m_rd.bResetTime)
     {
-        for (size_t i = 0; i < angle.GetCount() && (UINT)((angle[i].vob << 16) | angle[i].cell) != m_rd.selvcs[0]; i++)
+        for (std::size_t i{ 0U }; (i < angle.GetCount()) && (static_cast<UINT>(((angle[i].vob << 16) | angle[i].cell)) != m_rd.selvcs[0]); ++i)
         {
             tStart += angle[i].tTime;
         }
@@ -556,7 +557,7 @@ bool CVobSubFileRipper::Create()
 
     CAtlMap<DWORD, int> selvcmap;
     selvcmap.RemoveAll();
-    for (size_t i = 0; i < m_rd.selvcs.GetCount(); i++)
+    for (std::size_t i{ 0U }; i < m_rd.selvcs.GetCount(); ++i)
     {
         selvcmap[m_rd.selvcs[i]] = 90000;
     }
@@ -567,15 +568,15 @@ bool CVobSubFileRipper::Create()
     {
         Log(LOG_INFO, _T("Indexing mode: DVD"));
 
-        for (size_t i = 0; i < angle.GetCount(); i++)
+        for (std::size_t i{ 0U }; i < angle.GetCount(); ++i)
         {
-            DWORD vc = (angle[i].vob << 16) | angle[i].cell;
+            const DWORD vc{ static_cast<DWORD>((angle[i].vob << 16) | angle[i].cell) };
             if (!selvcmap.Lookup(vc))
             {
                 continue;
             }
 
-            vcchunk c = { 2048i64 * angle[i].start, 2048i64 * angle[i].end + 2048, vc };
+            const vcchunk c{ 2048i64 * angle[i].start, 2048i64 * angle[i].end + 2048, vc };
             chunks.Add(c);
 
             Log(LOG_INFO, _T("Adding: 0x%x - 0x%x (lba) for vob %d cell %d"),
@@ -586,9 +587,9 @@ bool CVobSubFileRipper::Create()
     {
         Log(LOG_INFO, _T("Indexing mode: File"));
 
-        for (size_t i = 0; i < loadedchunks.GetCount(); i++)
+        for (std::size_t i{ 0U }; i < loadedchunks.GetCount(); ++i)
         {
-            DWORD vcid = loadedchunks[i].vc;
+            const DWORD vcid{ loadedchunks[i].vc };
             if (!selvcmap.Lookup(vcid))
             {
                 continue;
@@ -604,32 +605,32 @@ bool CVobSubFileRipper::Create()
         Log(LOG_INFO, _T("Indexing mode: File"));
 
         chunks.RemoveAll();
-        vcchunk c = { 0, 2048i64 * m_vob.GetLength(), 0 };
+        const vcchunk c{ 0, 2048i64 * m_vob.GetLength(), 0 };
         chunks.Add(c);
     }
 
-    __int64 sizedone = 0, sizetotal = 0;
-    for (size_t i = 0; i < chunks.GetCount(); i++)
+    __int64 sizedone{ 0 }, sizetotal{ 0 };
+    for (std::size_t i{ 0U }; i < chunks.GetCount(); ++i)
     {
         sizetotal += chunks[i].end - chunks[i].start;
     }
 
-    for (size_t i = 0; !m_bBreakThread && i < chunks.GetCount(); i++)
+    for (std::size_t i{ 0U }; !m_bBreakThread && (i < chunks.GetCount()); ++i)
     {
-        __int64 curpos = chunks[i].start, endpos = chunks[i].end;
+        __int64 curpos{ chunks[i].start }, endpos{ chunks[i].end };
 
-        vcchunk curchunk = { curpos, curpos, chunks[i].vc };
+        vcchunk curchunk{ curpos, curpos, chunks[i].vc };
 
-        for (m_vob.Seek((int)(curpos / 2048)); !m_bBreakThread && curpos < endpos; curpos += 2048, sizedone += 2048)
+        for (m_vob.Seek(static_cast<int>((curpos / 2048))); !m_bBreakThread && (curpos < endpos); curpos += 2048, sizedone += 2048)
         {
             if (!(curpos & 0x7ffff))
             {
                 Progress(1.0 * sizedone / sizetotal);
             }
 
-            static BYTE buff[2048];
+            static std::array<BYTE, 2048U> buff{};
 
-            if (!m_vob.Read(buff))
+            if (!m_vob.Read(buff.data()))
             {
                 Log(LOG_ERROR, _T("Cannot read, either locked dvd or truncated/missing files!"));
                 return false;
@@ -643,18 +644,18 @@ bool CVobSubFileRipper::Create()
                 {
                     Log(LOG_INFO, _T("Encrypted sector found, searching key..."));
 
-                    __int64 savepos = curpos;
+                    const __int64 savepos{ curpos };
 
                     m_vob.Seek(0);
-                    for (__int64 pos = 0; !m_bBreakThread && pos < endpos; pos += 2048)
+                    for (__int64 pos{ 0 }; !m_bBreakThread && (pos < endpos); pos += 2048)
                     {
-                        if (!m_vob.Read(buff))
+                        if (!m_vob.Read(buff.data()))
                         {
                             Log(LOG_ERROR, _T("Cannot read, either locked dvd or truncated/missing files!"));
                             return false;
                         }
 
-                        if (vd.FindKey(buff))
+                        if (vd.FindKey(buff.data()))
                         {
                             break;
                         }
@@ -673,16 +674,16 @@ bool CVobSubFileRipper::Create()
 
                     Log(LOG_INFO, _T("Key found, continuing extraction..."));
 
-                    m_vob.Seek((int)((curpos = savepos) / 2048));
-                    m_vob.Read(buff);
+                    m_vob.Seek(static_cast<int>(((curpos = savepos) / 2048)));
+                    m_vob.Read(buff.data());
                 }
 
-                vd.Decrypt(buff);
+                vd.Decrypt(buff.data());
             }
 
-            if (*((DWORD*)&buff[0]) != 0xba010000)
+            if (*(reinterpret_cast<DWORD*>(&buff[0])) != 0xba010000)
             {
-                Log(LOG_WARNING, _T("Bad sector header at block %08d!"), (int)(curpos / 2048));
+                Log(LOG_WARNING, _T("Bad sector header at block %08d!"), static_cast<int>((curpos / 2048)));
 
                 if (AfxMessageBox(_T("Bad packet header found, do you want to continue?"), MB_YESNO) == IDNO)
                 {
@@ -699,24 +700,24 @@ bool CVobSubFileRipper::Create()
                   | __int64(buff[0x07]) << 5
                   | (__int64(buff[0x08] & 0xf8) >> 3) << 0;*/
 
-            bool hasPTS = false;
+            bool hasPTS{ false };
 
-            if ((*(DWORD*)&buff[0x0e] == 0xe0010000 || *(DWORD*)&buff[0x0e] == 0xbd010000) && buff[0x15] & 0x80)
+            if (((*reinterpret_cast<DWORD*>(&buff[0x0e]) == 0xe0010000) || (*reinterpret_cast<DWORD*>(&buff[0x0e]) == 0xbd010000)) && (buff[0x15] & 0x80))
             {
-                PTS = (__int64)(buff[0x17] & 0x0e) << 29     // 32-30 (+marker)
-                      | ((__int64)(buff[0x18]) << 22)        // 29-22
-                      | ((__int64)(buff[0x19] & 0xfe) << 14) // 21-15 (+marker)
-                      | ((__int64)(buff[0x1a]) << 7)         // 14-07
-                      | ((__int64)(buff[0x1b]) >> 1);        // 06-00 (+marker)
+                PTS = static_cast<__int64>((buff[0x17] & 0x0e)) << 29     // 32-30 (+marker)
+                      | (static_cast<__int64>((buff[0x18])) << 22)        // 29-22
+                      | (static_cast<__int64>((buff[0x19] & 0xfe)) << 14) // 21-15 (+marker)
+                      | (static_cast<__int64>((buff[0x1a])) << 7)         // 14-07
+                      | (static_cast<__int64>((buff[0x1b])) >> 1);        // 06-00 (+marker)
 
                 hasPTS = true;
             }
 
-            if (*((DWORD*)&buff[0x0e]) == 0xbb010000)
+            if (*(reinterpret_cast<DWORD*>(&buff[0x0e])) == 0xbb010000)
             {
                 bNavpackFound = true;
 
-                if (vob == buff[0x420] && cell == buff[0x422])
+                if ((vob == buff[0x420]) && (cell == buff[0x422]))
                 {
                     continue;
                 }
@@ -726,20 +727,20 @@ bool CVobSubFileRipper::Create()
 
                 tOffset = tTotal = 0;
 
-                for (size_t j = 0; j < angle.GetCount(); j++)
+                for (std::size_t j{ 0U }; j < angle.GetCount(); ++j)
                 {
-                    if (angle[j].vob == vob && angle[j].cell == cell)
+                    if ((angle[j].vob == vob) && (angle[j].cell == cell))
                     {
                         tPrevOffset = tOffset;
-                        tOffset = (__int64)angle[j].tOffset;
-                        tTotal = (__int64)angle[j].tTotal;
+                        tOffset = static_cast<__int64>(angle[j].tOffset);
+                        tTotal = static_cast<__int64>(angle[j].tTotal);
                         bDiscontinuity = angle[j].bDiscontinuity;
                         bDiscontinuityFixApplied = false;
                         break;
                     }
                 }
 
-                if (curchunk.vc != (DWORD)((vob << 16) | cell))
+                if (curchunk.vc != static_cast<DWORD>(((vob << 16) | cell)))
                 {
                     if (curchunk.vc != 0)
                     {
@@ -750,19 +751,21 @@ bool CVobSubFileRipper::Create()
                 }
 
                 CString str, str2;
-                str.Format(_T("v%02d c%02d lba%08d"), vob, cell, (int)(curpos / 2048));
-                UINT vcid = (vob << 16) | cell;
+                str.Format(_T("v%02d c%02d lba%08d"), vob, cell, static_cast<int>((curpos / 2048)));
+                const UINT vcid{ static_cast<UINT>((vob << 16) | cell) };
                 if (!selvcmap.Lookup(vcid, minPTSframeoffset))
                 {
                     str2 = _T(", skipping");
                 }
                 else
+                {
                     str2.Format(_T(", total=%I64dms, off=%I64dms, corr=%I64dms, discont.:%d"),
-                                tTotal, tOffset, -tStart, (int)bDiscontinuity);
+                                tTotal, tOffset, -tStart, static_cast<int>(bDiscontinuity));
+                }
                 Log(LOG_INFO, str + str2);
             }
 
-            DWORD vcid = (vob << 16) | cell;
+            const DWORD vcid{ static_cast<DWORD>((vob << 16) | cell) };
             if (!selvcmap.Lookup(vcid, minPTSframeoffset))
             {
                 continue;
@@ -770,8 +773,8 @@ bool CVobSubFileRipper::Create()
 
             if (hasPTS && bDiscontinuity && !bDiscontinuityFixApplied)
             {
-                __int64 tDiff = tOffset - tPrevOffset;
-                if (tDiff > 0 && tDiff < (PTS / 90 + 1000))
+                const __int64 tDiff{ tOffset - tPrevOffset };
+                if ((tDiff > 0) && (tDiff < (PTS / 90 + 1000)))
                 {
                     CString str;
                     str.Format(_T("False discontinuity detected, correcting time by %I64dms"), -tDiff);
@@ -782,13 +785,13 @@ bool CVobSubFileRipper::Create()
                 bDiscontinuityFixApplied = true;
             }
 
-            if (*(DWORD*)&buff[0x0e] == 0xe0010000)
+            if (*reinterpret_cast<DWORD*>(&buff[0x0e]) == 0xe0010000)
             {
                 if (bDiscontinuity)
                 {
                     if (PTS < minPTSframeoffset)
                     {
-                        selvcmap[vcid] = PTSframeoffset = (int)PTS;
+                        selvcmap[vcid] = PTSframeoffset = static_cast<int>(PTS);
                     }
 
                     bDiscontinuity = false;
@@ -796,33 +799,34 @@ bool CVobSubFileRipper::Create()
 
                 if (m_rd.bClosedCaption)
                 {
-                    ccdec.ExtractCC(buff, 2048, tOffset + ((PTS - PTSframeoffset) / 90) - tStart);
+                    ccdec.ExtractCC(buff.data(), 2048, tOffset + ((PTS - PTSframeoffset) / 90) - tStart);
                 }
             }
-            else if (*(DWORD*)&buff[0x0e] == 0xbd010000)
+            else if (*reinterpret_cast<DWORD*>(&buff[0x0e]) == 0xbd010000)
             {
-                BYTE id = buff[0x17 + buff[0x16]], iLang = id & 0x1f;
+                const BYTE id{ buff[0x17 + buff[0x16]] };
+                const BYTE iLang{ static_cast<BYTE>(id & 0x1f) };
 
-                if ((id & 0xe0) == 0x20 && m_rd.selids.Lookup(iLang))
+                if (((id & 0xe0) == 0x20) && m_rd.selids.Lookup(iLang))
                 {
                     if (hasPTS)
                     {
                         SubPos sb;
                         sb.filepos = m_sub.GetPosition();
                         sb.start = tOffset + ((PTS - PTSframeoffset) / 90) - tStart;
-                        sb.vobid = (char)vob;
-                        sb.cellid = (char)cell;
+                        sb.vobid = static_cast<char>(vob);
+                        sb.cellid = static_cast<char>(cell);
                         sb.celltimestamp = tTotal;
                         sb.fValid = true;
                         m_langs[iLang].subpos.Add(sb);
                     }
 
-                    m_sub.Write(buff, 2048);
+                    m_sub.Write(buff.data(), 2048);
                 }
             }
         }
 
-        if (curchunk.vc != (DWORD)((vob << 16) | cell))
+        if (curchunk.vc != static_cast<DWORD>(((vob << 16) | cell)))
         {
             if (curchunk.vc != 0)
             {
@@ -854,30 +858,30 @@ bool CVobSubFileRipper::Create()
     Log(LOG_INFO, _T("Indexing finished"));
     Progress(1);
 
-    for (size_t i = 0; i < m_langs.size(); i++)
+    for (std::size_t i{ 0U }; i < m_langs.size(); ++i)
     {
-        if (m_iLang == -1 && !m_langs[i].subpos.IsEmpty())
+        if ((m_iLang == static_cast<std::size_t>(-1)) && !m_langs[i].subpos.IsEmpty())
         {
             m_iLang = i;
         }
         m_langs[i].id = pgc.ids[i];
         m_langs[i].name = m_langs[i].alt = FindLangFromId(m_langs[i].id);
 
-        CAtlArray<SubPos>& sp = m_langs[i].subpos;
-        qsort(sp.GetData(), sp.GetCount(), sizeof(SubPos), SubPosSortProc);
+        CAtlArray<SubPos>& sp{ m_langs[i].subpos };
+        std::qsort(sp.GetData(), sp.GetCount(), sizeof(SubPos), SubPosSortProc);
 
         if (m_rd.fForcedOnly)
         {
             Log(LOG_INFO, _T("Searching for forced subs..."));
             Progress(0);
 
-            for (size_t j = 0, len = sp.GetCount(); j < len; j++)
+            for (std::size_t j{ 0U }, len{ sp.GetCount() }; j < len; ++j)
             {
                 Progress(1.0 * j / len);
 
                 sp[j].fValid = false;
-                size_t packetSize = 0, dataSize = 0;
-                if (BYTE* buff = GetPacket(j, packetSize, dataSize, i))
+                std::size_t packetSize{ 0U }, dataSize{ 0U };
+                if (BYTE* const buff{ GetPacket(j, packetSize, dataSize, i) })
                 {
                     sp[j].fValid = m_img.GetPacketInfo(buff, packetSize, dataSize) && m_img.fForced;
                     delete[] buff;
@@ -890,7 +894,7 @@ bool CVobSubFileRipper::Create()
 
     Log(LOG_INFO, _T("Saving files..."));
 
-    if (m_iLang != -1)
+    if (m_iLang != static_cast<std::size_t>(-1))
     {
         if (!Save(m_title))
         {
@@ -914,18 +918,18 @@ bool CVobSubFileRipper::Create()
     return true;
 }
 
-static const DWORD s_version = 1;
+static const DWORD s_version{ 1U };
 
 bool CVobSubFileRipper::LoadChunks(CAtlArray<vcchunk>& chunks)
 {
     CFile f;
 
-    CString fn = m_infn;
+    CString fn{ m_infn };
     TrimExtension(fn);
     fn += _T(".chunks");
 
-    DWORD chksum = 0, chunklen, version;
-    __int64 voblen = 0;
+    DWORD chksum{ 0U }, chunklen, version;
+    __int64 voblen{ 0 };
 
     if (!f.Open(fn, CFile::modeRead | CFile::typeBinary | CFile::shareDenyNone))
     {
@@ -938,7 +942,7 @@ bool CVobSubFileRipper::LoadChunks(CAtlArray<vcchunk>& chunks)
         f.Read(&voblen, sizeof(voblen));
         f.Read(&chunklen, sizeof(chunklen));
         chunks.SetCount(chunklen);
-        f.Read(chunks.GetData(), UINT(sizeof(vcchunk) * chunks.GetCount()));
+        f.Read(chunks.GetData(), static_cast<UINT>(sizeof(vcchunk) * chunks.GetCount()));
     }
     f.Close();
 
@@ -952,7 +956,7 @@ bool CVobSubFileRipper::LoadChunks(CAtlArray<vcchunk>& chunks)
     {
         return false;
     }
-    DWORD dw, chksum2 = 0;
+    DWORD dw, chksum2{ 0U };
     while (f.Read(&dw, sizeof(dw)) == sizeof(dw))
     {
         chksum2 += dw;
@@ -972,12 +976,12 @@ bool CVobSubFileRipper::SaveChunks(CAtlArray<vcchunk>& chunks)
 {
     CFile f;
 
-    CString fn = m_infn;
+    CString fn{ m_infn };
     TrimExtension(fn);
     fn += _T(".chunks");
 
-    DWORD chksum = 0, chunklen = (DWORD)chunks.GetCount();
-    __int64 voblen = m_vob.GetLength();
+    DWORD chksum{ 0U }, chunklen{ static_cast<DWORD>(chunks.GetCount()) };
+    __int64 voblen{ m_vob.GetLength() };
 
     if (!f.Open(m_infn, CFile::modeRead | CFile::typeBinary | CFile::shareDenyNone))
     {
@@ -1025,7 +1029,7 @@ STDMETHODIMP CVobSubFileRipper::LoadParamFile(CString fn)
         return E_FAIL;
     }
 
-    TCHAR langid[256];
+    std::array<TCHAR, 256U> langid{};
 
     enum
     {
@@ -1036,12 +1040,12 @@ STDMETHODIMP CVobSubFileRipper::LoadParamFile(CString fn)
         P_LANGS,
         P_OPTIONS
     };
-    int phase = P_INPUT;
+    int phase{ P_INPUT };
 
     CString line;
     while (f.ReadString(line))
     {
-        if (line.Trim().IsEmpty() || line[0] == '#')
+        if (line.Trim().IsEmpty() || (line[0] == '#'))
         {
             continue;
         }
@@ -1065,7 +1069,7 @@ STDMETHODIMP CVobSubFileRipper::LoadParamFile(CString fn)
         else if (phase == P_PGC)
         {
             m_rd.iSelPGC = _tcstol(line, nullptr, 10) - 1;
-            if (m_rd.iSelPGC < 0 || (size_t)m_rd.iSelPGC >= m_rd.pgcs.GetCount())
+            if ((m_rd.iSelPGC < 0) || (static_cast<std::size_t>(m_rd.iSelPGC) >= m_rd.pgcs.GetCount()))
             {
                 break;
             }
@@ -1073,32 +1077,32 @@ STDMETHODIMP CVobSubFileRipper::LoadParamFile(CString fn)
         }
         else if (phase == 3)
         {
-            PGC& pgc = m_rd.pgcs[m_rd.iSelPGC];
+            PGC& pgc{ m_rd.pgcs[m_rd.iSelPGC] };
 
             pgc.iSelAngle = _tcstol(line, nullptr, 10);
-            if (pgc.iSelAngle < 0 || pgc.iSelAngle > max(1, pgc.nAngles) || pgc.iSelAngle > 9)
+            if ((pgc.iSelAngle < 0) || (pgc.iSelAngle > max(1, pgc.nAngles)) || (pgc.iSelAngle > 9))
             {
                 break;
             }
 
-            CAtlArray<vc_t>& angle = pgc.angles[pgc.iSelAngle];
+            CAtlArray<vc_t>& angle{ pgc.angles[pgc.iSelAngle] };
 
             if (line.Find('v') >= 0)
             {
-                int vob = 0, cell = 0;
+                int vob{ 0 }, cell{ 0 };
 
                 line += ' ';
 
-                TCHAR* s = (LPTSTR)(LPCTSTR)line;
-                TCHAR* e = s + line.GetLength();
+                TCHAR* s{ const_cast<LPTSTR>(static_cast<LPCTSTR>(line)) };
+                TCHAR* const e{ s + line.GetLength() };
                 while (s < e)
                 {
-                    if (*s == 'v' || s == e - 1)
+                    if ((*s == 'v') || (s == e - 1))
                     {
-                        s++;
-                        if (vob != 0 && cell == 0)
+                        ++s;
+                        if ((vob != 0) && (cell == 0))
                         {
-                            for (size_t i = 0; i < angle.GetCount(); i++)
+                            for (std::size_t i{ 0U }; i < angle.GetCount(); ++i)
                             {
                                 if (angle[i].vob == vob)
                                 {
@@ -1110,14 +1114,14 @@ STDMETHODIMP CVobSubFileRipper::LoadParamFile(CString fn)
                         vob = _tcstol(s, &s, 10);
                         cell = 0;
                     }
-                    else if (*s == 'c' && vob > 0)
+                    else if ((*s == 'c') && (vob > 0))
                     {
-                        s++;
+                        ++s;
                         cell = _tcstol(s, &s, 10);
 
-                        for (size_t i = 0; i < angle.GetCount(); i++)
+                        for (std::size_t i{ 0U }; i < angle.GetCount(); ++i)
                         {
-                            if (angle[i].vob == vob && angle[i].cell == cell)
+                            if ((angle[i].vob == vob) && (angle[i].cell == cell))
                             {
                                 m_rd.selvcs.Add((vob << 16) | cell);
                                 break;
@@ -1126,13 +1130,13 @@ STDMETHODIMP CVobSubFileRipper::LoadParamFile(CString fn)
                     }
                     else
                     {
-                        s++;
+                        ++s;
                     }
                 }
             }
             else
             {
-                for (size_t i = 0; i < angle.GetCount(); i++)
+                for (std::size_t i{ 0U }; i < angle.GetCount(); ++i)
                 {
                     m_rd.selvcs.Add((angle[i].vob << 16) | angle[i].cell);
                 }
@@ -1144,7 +1148,7 @@ STDMETHODIMP CVobSubFileRipper::LoadParamFile(CString fn)
         {
             if (!line.CompareNoCase(_T("ALL")))
             {
-                for (BYTE i = 0; i < 32; i++)
+                for (BYTE i{ 0U }; i < 32; ++i)
                 {
                     m_rd.selids[i] = true;
                 }
@@ -1157,9 +1161,9 @@ STDMETHODIMP CVobSubFileRipper::LoadParamFile(CString fn)
 
                 while (!line.IsEmpty())
                 {
-                    int n = line.Find(_T(" "));
+                    int n{ line.Find(_T(" ")) };
 
-                    CString lang = line.Left(n);
+                    const CString lang{ line.Left(n) };
 
                     line = line.Mid(n);
                     line.TrimLeft();
@@ -1174,17 +1178,17 @@ STDMETHODIMP CVobSubFileRipper::LoadParamFile(CString fn)
                             break;
                         }
 
-                        m_rd.selids[(BYTE)langnum] = true;
+                        m_rd.selids[static_cast<BYTE>(langnum)] = true;
                     }
                     else if (_istalpha(lang[0]))
                     {
-                        n = _stscanf_s(lang, _T("%s"), langid, (unsigned int)_countof(langid));
+                        n = _stscanf_s(lang, _T("%s"), langid.data(), static_cast<unsigned int>(langid.size()));
                         if (n != 1)
                         {
                             break;
                         }
 
-                        int id = (langid[0] << 8) + langid[1];
+                        const int id{ (langid[0] << 8) + langid[1] };
 
                         if (id == TwoCc('c', 'c'))
                         {
@@ -1193,7 +1197,7 @@ STDMETHODIMP CVobSubFileRipper::LoadParamFile(CString fn)
                         else
                         {
                             ASSERT(id <= BYTE_MAX);
-                            m_rd.selids[(BYTE)id] = true;
+                            m_rd.selids[static_cast<BYTE>(id)] = true;
                         }
                     }
                     else
@@ -1208,23 +1212,23 @@ STDMETHODIMP CVobSubFileRipper::LoadParamFile(CString fn)
                 }
             }
         }
-        else if (phase == 5 && !line.CompareNoCase(_T("CLOSE")))
+        else if ((phase == 5) && !line.CompareNoCase(_T("CLOSE")))
         {
             m_rd.bClose = true;
         }
-        else if (phase == 5 && !line.CompareNoCase(_T("BEEP")))
+        else if ((phase == 5) && !line.CompareNoCase(_T("BEEP")))
         {
             m_rd.bBeep = true;
         }
-        else if (phase == 5 && !line.CompareNoCase(_T("RESETTIME")))
+        else if ((phase == 5) && !line.CompareNoCase(_T("RESETTIME")))
         {
             m_rd.bResetTime = true;
         }
-        else if (phase == 5 && !line.CompareNoCase(_T("FORCEDONLY")))
+        else if ((phase == 5) && !line.CompareNoCase(_T("FORCEDONLY")))
         {
             m_rd.fForcedOnly = true;
         }
-        else if (phase == 5 && !line.CompareNoCase(_T("CLOSEIGNOREERRORS")))
+        else if ((phase == 5) && !line.CompareNoCase(_T("CLOSEIGNOREERRORS")))
         {
             m_rd.bCloseIgnoreError = true;
         }
@@ -1288,7 +1292,7 @@ STDMETHODIMP CVobSubFileRipper::IsIndexing()
     return m_bIndexing ? S_OK : S_FALSE;
 }
 
-STDMETHODIMP CVobSubFileRipper::Abort(bool bSavePartial)
+STDMETHODIMP CVobSubFileRipper::Abort(const bool bSavePartial)
 {
     m_bBreakThread = true;
     return S_OK;
@@ -1317,21 +1321,21 @@ void VSFRipperData::Copy(VSFRipperData& rd)
 
     vidsize = rd.vidsize;
     vidinfo = rd.vidinfo;
-    if (size_t len = rd.pgcs.GetCount())
+    if (std::size_t len{ rd.pgcs.GetCount() })
     {
         pgcs.SetCount(len);
-        for (size_t i = 0; i < len; i++)
+        for (std::size_t i{ 0U }; i < len; ++i)
         {
-            PGC& src = rd.pgcs[i];
-            PGC& dst = pgcs[i];
+            PGC& src{ rd.pgcs[i] };
+            PGC& dst{ pgcs[i] };
             dst.nAngles = src.nAngles;
-            for (size_t j = 0; j < _countof(dst.angles); j++)
+            for (std::size_t j{ 0U }; j < _countof(dst.angles); ++j)
             {
                 dst.angles[j].Copy(src.angles[j]);
             }
             dst.iSelAngle = src.iSelAngle;
-            memcpy(dst.pal, src.pal, sizeof(src.pal));
-            memcpy(dst.ids, src.ids, sizeof(src.ids));
+            std::memcpy(dst.pal, src.pal, sizeof(src.pal));
+            std::memcpy(dst.ids, src.ids, sizeof(src.ids));
         }
     }
     iSelPGC = rd.iSelPGC;
@@ -1343,7 +1347,7 @@ void VSFRipperData::Copy(VSFRipperData& rd)
     bAuto = rd.bAuto;
     bCloseIgnoreError = rd.bCloseIgnoreError;
     selvcs.Copy(rd.selvcs);
-    POSITION pos = rd.selids.GetStartPosition();
+    POSITION pos{ rd.selids.GetStartPosition() };
     while (pos)
     {
         BYTE key;

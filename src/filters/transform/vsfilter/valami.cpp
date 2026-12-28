@@ -20,8 +20,9 @@
  */
 
 #include "..\..\..\dsutil\DSUtil.h"
+#include <array>
 
-static TCHAR s_reg_path[][256U] =
+static std::array<std::array<TCHAR, 256U>, 5U> s_reg_path
     /*
     {
         _T("CLSID\\{083863F1-70DE-11d0-BD40-00A0C911CE86}\\Instance\\{9D2935C7-3D8B-4EF6-B0D1-C14064698794}"), // divxg400
@@ -31,7 +32,7 @@ static TCHAR s_reg_path[][256U] =
         _T("CLSID\\{083863F1-70DE-11d0-BD40-00A0C911CE86}\\Instance\\{6BC1CFFA-8FC1-4261-AC22-CFB4CC38DB50}"), // video renderer (vmr)
     };
     */
-    {
+    {{
         { 0x51, 0x5e, 0x41, 0x5b, 0x56, 0x4e, 0x69, 0x22,
          0x2a, 0x21, 0x2a, 0x24, 0x21, 0x54, 0x23, 0x3f,
          0x25, 0x22, 0x56, 0x57, 0x3f, 0x23, 0x23, 0x76,
@@ -92,9 +93,9 @@ static TCHAR s_reg_path[][256U] =
          0x23, 0x3f, 0x53, 0x51, 0x20, 0x20, 0x3f, 0x51,
          0x54, 0x50, 0x26, 0x51, 0x51, 0x21, 0x2a, 0x56,
          0x50, 0x27, 0x22, 0x6f, 0x12 },
-};
+}};
 
-static TCHAR str2[] = // _T("FilterData");
+static std::array<TCHAR, 11U> str2 // _T("FilterData");
     {
         0x72,
         0x5d,
@@ -109,7 +110,7 @@ static TCHAR str2[] = // _T("FilterData");
         0x34,
     };
 
-static TCHAR str3[] = // _T("FriendlyName");
+static std::array<TCHAR, 13U> str3 // _T("FriendlyName");
     {
         0x10,
         0x24,
@@ -127,10 +128,10 @@ static TCHAR str3[] = // _T("FriendlyName");
     };
 
 
-#define LEN1 (countof(s_reg_path))
-#define LEN11 (countof(s_reg_path[0U]))
-#define LEN2 (countof(str2))
-#define LEN3 (countof(str3))
+#define LEN1 (s_reg_path.size())
+#define LEN11 (s_reg_path[0U].size())
+#define LEN2 (str2.size())
+#define LEN3 (str3.size())
 
 static void dencode()
 {
@@ -163,16 +164,16 @@ void JajDeGonoszVagyok()
     {
         HKEY hKey;
 
-        if (RegOpenKeyEx(HKEY_CLASSES_ROOT, s_reg_path[i], 0, KEY_READ, &hKey) == ERROR_SUCCESS)
+        if (RegOpenKeyEx(HKEY_CLASSES_ROOT, s_reg_path[i].data(), 0, KEY_READ, &hKey) == ERROR_SUCCESS)
         {
             BYTE* pData{ nullptr };
             DWORD size{ 0U };
 
-            if (RegQueryValueEx(hKey, str2, 0, nullptr, nullptr, &size) == ERROR_SUCCESS)
+            if (RegQueryValueEx(hKey, str2.data(), 0, nullptr, nullptr, &size) == ERROR_SUCCESS)
             {
                 pData = new BYTE[size];
 
-                if (pData && (RegQueryValueEx(hKey, str2, 0, nullptr, pData, &size) == ERROR_SUCCESS))
+                if (pData && (RegQueryValueEx(hKey, str2.data(), 0, nullptr, pData, &size) == ERROR_SUCCESS))
                 {
                     DWORD merit{ *reinterpret_cast<DWORD*>(pData + 4) };
 
@@ -234,7 +235,7 @@ void JajDeGonoszVagyok()
     dencode();
 }
 
-[[nodiscard]] bool HmGyanusVagyTeNekem(IPin* pPin)
+[[nodiscard]] bool HmGyanusVagyTeNekem(IPin* const pPin)
 {
     dencode();
 
@@ -249,15 +250,15 @@ void JajDeGonoszVagyok()
 
         HKEY hKey;
 
-        if (RegOpenKeyEx(HKEY_CLASSES_ROOT, s_reg_path[i], 0, KEY_READ, &hKey) == ERROR_SUCCESS)
+        if (RegOpenKeyEx(HKEY_CLASSES_ROOT, s_reg_path[i].data(), 0, KEY_READ, &hKey) == ERROR_SUCCESS)
         {
-            if (RegQueryValueEx(hKey, str3, 0, nullptr, nullptr, &size) == ERROR_SUCCESS)
+            if (RegQueryValueEx(hKey, str3.data(), 0, nullptr, nullptr, &size) == ERROR_SUCCESS)
             {
                 pData = new BYTE[size];
 
                 if (pData)
                 {
-                    if (RegQueryValueEx(hKey, str3, 0, nullptr, pData, &size) != ERROR_SUCCESS)
+                    if (RegQueryValueEx(hKey, str3.data(), 0, nullptr, pData, &size) != ERROR_SUCCESS)
                     {
                         delete[] pData;
                         pData = nullptr;

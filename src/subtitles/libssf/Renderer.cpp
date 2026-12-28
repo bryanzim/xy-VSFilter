@@ -24,23 +24,24 @@
 #include "stdafx.h"
 #include "Renderer.h"
 #include "Arabic.h"
+#include <array>
 
 namespace ssf
 {
     template <class T>
     void ReverseList(T& l)
     {
-        POSITION pos = l.GetHeadPosition();
+        POSITION pos{ l.GetHeadPosition() };
         while (pos)
         {
-            POSITION cur = pos;
+            const POSITION cur{ pos };
             l.GetNext(pos);
             l.AddHead(l.GetAt(cur));
             l.RemoveAt(cur);
         }
     }
 
-    static CPoint GetAlignPoint(const Placement& placement, const Size& scale, const CRect& frame, const CSize& size)
+    [[nodiscard]] static CPoint GetAlignPoint(const Placement& placement, const Size& scale, const CRect& frame, const CSize& size)
     {
         CPoint p;
 
@@ -57,9 +58,9 @@ namespace ssf
         return p;
     }
 
-    static CPoint GetAlignPoint(const Placement& placement, const Size& scale, const CRect& frame)
+    [[nodiscard]] static CPoint GetAlignPoint(const Placement& placement, const Size& scale, const CRect& frame)
     {
-        CSize size(0, 0);
+        const CSize size(0, 0);
         return GetAlignPoint(placement, scale, frame, size);
     }
 
@@ -81,7 +82,7 @@ namespace ssf
     void Renderer::NextSegment(const CAutoPtrList<Subtitle>& subs)
     {
         StringMapW<bool> names;
-        POSITION pos = subs.GetHeadPosition();
+        POSITION pos{ subs.GetHeadPosition() };
         while (pos)
         {
             names[subs.GetNext(pos)->m_name] = true;
@@ -90,8 +91,8 @@ namespace ssf
         pos = m_sra.GetStartPosition();
         while (pos)
         {
-            POSITION cur = pos;
-            const CStringW& name = m_sra.GetNextKey(pos);
+            const POSITION cur{ pos };
+            const CStringW& name{ m_sra.GetNextKey(pos) };
             if (!names.Lookup(name))
             {
                 m_sra.RemoveAtPos(cur);
@@ -99,7 +100,7 @@ namespace ssf
         }
     }
 
-    RenderedSubtitle* Renderer::Lookup(const Subtitle* s, const CSize& vs, const CRect& vr)
+    RenderedSubtitle* Renderer::Lookup(const Subtitle* const s, const CSize& vs, const CRect& vr)
     {
         m_sra.UpdateTarget(vs, vr);
 
@@ -108,14 +109,14 @@ namespace ssf
             return nullptr;
         }
 
-        CRect spdrc = s->m_frame.reference == _T("video") ? vr : CRect(CPoint(0, 0), vs);
+        const CRect spdrc{ s->m_frame.reference == _T("video") ? vr : CRect(CPoint(0, 0), vs) };
 
         if (spdrc.IsRectEmpty())
         {
             return nullptr;
         }
 
-        RenderedSubtitle* rs = nullptr;
+        RenderedSubtitle* rs{ nullptr };
 
         if (m_rsc.Lookup(s->m_name, rs))
         {
@@ -127,7 +128,7 @@ namespace ssf
             m_rsc.Invalidate(s->m_name);
         }
 
-        const Style& style = s->m_text.GetHead().style;
+        const Style& style{ s->m_text.GetHead().style };
 
         Size scale;
 
@@ -184,18 +185,18 @@ namespace ssf
         scale.cx *= 64;
         scale.cy *= 64;
 
-        bool vertical = (s->m_direction.primary == _T("down")) || (s->m_direction.primary == _T("up"));
+        const bool vertical{ (s->m_direction.primary == _T("down")) || (s->m_direction.primary == _T("up")) };
 
         // create glyph paths
 
-        WCHAR c_prev = 0, c_next;
+        WCHAR c_prev{ 0 }, c_next;
 
         CAutoPtrList<Glyph> glyphs;
 
-        POSITION pos = s->m_text.GetHeadPosition();
+        POSITION pos{ s->m_text.GetHeadPosition() };
         while (pos)
         {
-            const Text& t = s->m_text.GetNext(pos);
+            const Text& t{ s->m_text.GetNext(pos) };
 
             LOGFONT lf;
             std::memset(&lf, 0, sizeof(lf));
@@ -224,11 +225,11 @@ namespace ssf
                 }
             }
 
-            HFONT hOldFont = SelectFont(m_hDC, *font);
+            const HFONT hOldFont{ SelectFont(m_hDC, *font) };
 
-            const TEXTMETRIC& tm = font->GetTextMetric();
+            const TEXTMETRIC& tm{ font->GetTextMetric() };
 
-            for (LPCWSTR c = t.str; *c; ++c)
+            for (LPCWSTR c{ t.str }; *c; ++c)
             {
                 CAutoPtr<Glyph> g(new Glyph());
 
@@ -276,7 +277,7 @@ namespace ssf
                 }
                 else
                 {
-                    GlyphPath* path = m_gpc.Create(m_hDC, font, g->c);
+                    GlyphPath* const path{ m_gpc.Create(m_hDC, font, g->c) };
                     if (!path)
                     {
                         ASSERT(0);
@@ -299,12 +300,12 @@ namespace ssf
         pos = glyphs.GetHeadPosition();
         while (pos)
         {
-            CAutoPtr<Glyph> g = glyphs.GetNext(pos);
+            CAutoPtr<Glyph> g{ glyphs.GetNext(pos) };
             if (!row)
             {
                 row.Attach(new Row());
             }
-            WCHAR c = g->c;
+            const WCHAR c{ g->c };
             row->AddTail(g);
             if ((c == Text::LSEP) || !pos)
             {
@@ -316,26 +317,26 @@ namespace ssf
 
         if (s->m_direction.primary == _T("right")) // || s->m_direction.primary == _T("left")
         {
-            for (POSITION rpos = rows.GetHeadPosition(); rpos; rows.GetNext(rpos))
+            for (POSITION rpos{ rows.GetHeadPosition() }; rpos; rows.GetNext(rpos))
             {
-                Row* r = rows.GetAt(rpos);
+                Row* r{ rows.GetAt(rpos) };
 
-                POSITION gpos = r->GetHeadPosition();
+                POSITION gpos{ r->GetHeadPosition() };
                 while (gpos)
                 {
-                    Glyph* g1 = r->GetNext(gpos);
+                    Glyph* const g1{ r->GetNext(gpos) };
                     if (!gpos)
                     {
                         break;
                     }
 
-                    Glyph* g2 = r->GetAt(gpos);
+                    Glyph* const g2{ r->GetAt(gpos) };
                     if ((g1->font != g2->font) || !g1->style.font.kerning || !g2->style.font.kerning)
                     {
                         continue;
                     }
 
-                    if (int size = g1->font->GetKernAmount(g1->c, g2->c))
+                    if (const int size{ g1->font->GetKernAmount(g1->c, g2->c) })
                     {
                         g2->path.MovePoints(CPoint(size, 0));
                         g2->width += size;
@@ -351,19 +352,19 @@ namespace ssf
             int maxwidth{ std::abs(static_cast<int>(vertical ? frame.Height() : frame.Width())) };
             int minwidth{ 0 };
 
-            for (POSITION rpos = rows.GetHeadPosition(); rpos; rows.GetNext(rpos))
+            for (POSITION rpos{ rows.GetHeadPosition() }; rpos; rows.GetNext(rpos))
             {
-                Row* r = rows.GetAt(rpos);
+                Row* r{ rows.GetAt(rpos) };
 
-                POSITION brpos = nullptr;
+                POSITION brpos{ nullptr };
 
                 if (s->m_wrap == _T("even"))
                 {
                     int fullwidth{ 0 };
 
-                    for (POSITION gpos = r->GetHeadPosition(); gpos; r->GetNext(gpos))
+                    for (POSITION gpos{ r->GetHeadPosition() }; gpos; r->GetNext(gpos))
                     {
-                        const Glyph* g = r->GetAt(gpos);
+                        const Glyph* const g{ r->GetAt(gpos) };
 
                         fullwidth += g->width + g->spacing;
                     }
@@ -379,16 +380,16 @@ namespace ssf
 
                 int width{ 0 };
 
-                for (POSITION gpos = r->GetHeadPosition(); gpos; r->GetNext(gpos))
+                for (POSITION gpos{ r->GetHeadPosition() }; gpos; r->GetNext(gpos))
                 {
-                    const Glyph* g = r->GetAt(gpos);
+                    const Glyph* g{ r->GetAt(gpos) };
 
                     width += g->width + g->spacing;
 
                     if (brpos && (std::abs(width) > maxwidth) && (g->c != Text::SP))
                     {
                         row.Attach(new Row());
-                        POSITION next = brpos;
+                        POSITION next{ brpos };
                         r->GetNext(next);
                         do
                         {
@@ -416,9 +417,9 @@ namespace ssf
 
         // trim rows
 
-        for (POSITION rowPos = rows.GetHeadPosition(); rowPos; rows.GetNext(rowPos))
+        for (POSITION rowPos{ rows.GetHeadPosition() }; rowPos; rows.GetNext(rowPos))
         {
-            Row* r = rows.GetAt(rowPos);
+            Row* r{ rows.GetAt(rowPos) };
 
             while (!r->IsEmpty() && (r->GetHead()->c == Text::SP))
             {
@@ -437,22 +438,22 @@ namespace ssf
         int fill_id{ 0 };
         int fill_width{ 0 };
 
-        for (POSITION rowPos = rows.GetHeadPosition(); rowPos; rows.GetNext(rowPos))
+        for (POSITION rowPos{ rows.GetHeadPosition() }; rowPos; rows.GetNext(rowPos))
         {
-            Row* r = rows.GetAt(rowPos);
+            Row* r{ rows.GetAt(rowPos) };
 
-            POSITION gpos = r->GetHeadPosition();
+            POSITION gpos{ r->GetHeadPosition() };
             while (gpos)
             {
-                Glyph* g = r->GetNext(gpos);
+                Glyph* const g{ r->GetNext(gpos) };
 
                 if (!glypsh2fill.IsEmpty() && fill_id && ((g->style.fill.id != fill_id) || (!rowPos && !gpos)))
                 {
-                    int w{ static_cast<int>(g->style.fill.width * fill_width + 0.5) };
+                    const int w{ static_cast<int>(g->style.fill.width * fill_width + 0.5) };
 
                     while (!glypsh2fill.IsEmpty())
                     {
-                        Glyph* fillGlyph = glypsh2fill.RemoveTail();
+                        Glyph* const fillGlyph{ glypsh2fill.RemoveTail() };
                         fill_width -= fillGlyph->width;
                         fillGlyph->fill = w - fill_width;
                     }
@@ -483,9 +484,9 @@ namespace ssf
             ReverseList(rows);
         }
 
-        for (POSITION rowPos = rows.GetHeadPosition(); rowPos; rows.GetNext(rowPos))
+        for (POSITION rowPos{ rows.GetHeadPosition() }; rowPos; rows.GetNext(rowPos))
         {
-            Row* r = rows.GetAt(rowPos);
+            Row* r{ rows.GetAt(rowPos) };
 
             if ((s->m_direction.primary == _T("left")) || (s->m_direction.primary == _T("up")))
             {
@@ -496,9 +497,9 @@ namespace ssf
 
             r->width = 0;
 
-            for (POSITION gpos = r->GetHeadPosition(); gpos; r->GetNext(gpos))
+            for (POSITION gpos{ r->GetHeadPosition() }; gpos; r->GetNext(gpos))
             {
-                const Glyph* g = r->GetAt(gpos);
+                const Glyph* const g{ r->GetAt(gpos) };
 
                 w += g->width;
                 if (gpos)
@@ -517,9 +518,9 @@ namespace ssf
                 r->border = static_cast<int>(max(r->border, g->GetBackgroundSize()));
             }
 
-            for (POSITION gpos = r->GetHeadPosition(); gpos; r->GetNext(gpos))
+            for (POSITION gpos{ r->GetHeadPosition() }; gpos; r->GetNext(gpos))
             {
-                Glyph* g = r->GetAt(gpos);
+                Glyph* const g{ r->GetAt(gpos) };
                 g->row_ascent = r->ascent;
                 g->row_descent = r->descent;
             }
@@ -547,8 +548,8 @@ namespace ssf
 
         if (!s->m_animated)
         {
-            int tlb{ !rows.IsEmpty() ? rows.GetHead()->border : 0 };
-            int brb{ !rows.IsEmpty() ? rows.GetTail()->border : 0 };
+            const int tlb{ !rows.IsEmpty() ? rows.GetHead()->border : 0 };
+            const int brb{ !rows.IsEmpty() ? rows.GetTail()->border : 0 };
 
             CRect r(p, size);
             m_sra.GetRect(r, s, style.placement.align, tlb, brb);
@@ -556,13 +557,13 @@ namespace ssf
             p = r.TopLeft();
         }
 
-        CRect subrect(p, size);
+        const CRect subrect(p, size);
 
         // continue positioning
 
-        for (POSITION rowPos = rows.GetHeadPosition(); rowPos; rows.GetNext(rowPos))
+        for (POSITION rowPos{ rows.GetHeadPosition() }; rowPos; rows.GetNext(rowPos))
         {
-            Row* r = rows.GetAt(rowPos);
+            Row* r{ rows.GetAt(rowPos) };
 
             CSize rsize;
             rsize.cx = rsize.cy = r->width;
@@ -571,9 +572,9 @@ namespace ssf
             {
                 p.y = GetAlignPoint(style.placement, scale, frame, rsize).y;
 
-                for (POSITION gpos = r->GetHeadPosition(); gpos; r->GetNext(gpos))
+                for (POSITION gpos{ r->GetHeadPosition() }; gpos; r->GetNext(gpos))
                 {
-                    CAutoPtr<Glyph> g = r->GetAt(gpos);
+                    CAutoPtr<Glyph> g{ r->GetAt(gpos) };
                     g->tl.x = p.x + static_cast<int>(g->style.placement.offset.x * scale.cx + 0.5) + r->ascent - g->ascent;
                     g->tl.y = p.y + static_cast<int>(g->style.placement.offset.y * scale.cy + 0.5);
                     p.y += g->width + g->spacing;
@@ -586,9 +587,9 @@ namespace ssf
             {
                 p.x = GetAlignPoint(style.placement, scale, frame, rsize).x;
 
-                for (POSITION gpos = r->GetHeadPosition(); gpos; r->GetNext(gpos))
+                for (POSITION gpos{ r->GetHeadPosition() }; gpos; r->GetNext(gpos))
                 {
-                    CAutoPtr<Glyph> g = r->GetAt(gpos);
+                    CAutoPtr<Glyph> g{ r->GetAt(gpos) };
                     g->tl.x = p.x + static_cast<int>(g->style.placement.offset.x * scale.cx + 0.5);
                     g->tl.y = p.y + static_cast<int>(g->style.placement.offset.y * scale.cy + 0.5) + r->ascent - g->ascent;
                     p.x += g->width + g->spacing;
@@ -604,7 +605,7 @@ namespace ssf
         pos = rs->m_glyphs.GetHeadPosition();
         while (pos)
         {
-            Glyph* g = rs->m_glyphs.GetNext(pos);
+            Glyph* g{ rs->m_glyphs.GetNext(pos) };
             g->CreateBkg();
             g->CreateSplineCoeffs(spdrc);
             g->Transform(org, subrect);
@@ -612,19 +613,19 @@ namespace ssf
 
         // merge glyphs (TODO: merge 'fill' too)
 
-        Glyph* g0 = nullptr;
+        Glyph* g0{ nullptr };
 
         pos = rs->m_glyphs.GetHeadPosition();
         while (pos)
         {
-            POSITION cur = pos;
+            const POSITION cur{ pos };
 
-            Glyph* g = rs->m_glyphs.GetNext(pos);
+            Glyph* const g{ rs->m_glyphs.GetNext(pos) };
 
             CRect r{ g->bbox + g->tl };
 
-            int backgroundSize{ static_cast<int>(g->GetBackgroundSize() + 0.5) };
-            int depth{ static_cast<int>(g->GetShadowDepth() + 0.5) };
+            const int backgroundSize{ static_cast<int>(g->GetBackgroundSize() + 0.5) };
+            const int depth{ static_cast<int>(g->GetShadowDepth() + 0.5) };
 
             r.InflateRect(backgroundSize, backgroundSize);
             r.InflateRect(depth, depth);
@@ -640,7 +641,7 @@ namespace ssf
             }
             else if (g0 && g0->style.IsSimilar(g->style)) // append
             {
-                CPoint o{ g->tl - g0->tl };
+                const CPoint o{ g->tl - g0->tl };
 
                 g->path.MovePoints(o);
 
@@ -688,22 +689,22 @@ namespace ssf
 
         // shadow
 
-        POSITION pos = m_glyphs.GetHeadPosition();
+        POSITION pos{ m_glyphs.GetHeadPosition() };
         while (pos)
         {
-            Glyph* g = m_glyphs.GetNext(pos);
+            Glyph* const g{ m_glyphs.GetNext(pos) };
 
             if (g->style.shadow.depth <= 0)
             {
                 continue;
             }
 
-            DWORD c{ g->style.shadow.color };
-            DWORD sw[6U]{ c, 0xFFFFFFFFu };
+            const DWORD c{ g->style.shadow.color };
+            std::array<DWORD, 6U> sw{ c, 0xFFFFFFFFu };
 
-            bool outline = (g->style.background.type == L"outline") && (g->style.background.size > 0);
+            const bool outline{ (g->style.background.type == L"outline") && (g->style.background.size > 0) };
 
-            bbox |= g->ras_shadow.Draw(spd, m_clip, g->tls.x, g->tls.y, sw, outline ? 1 : 0);
+            bbox |= g->ras_shadow.Draw(spd, m_clip, g->tls.x, g->tls.y, sw.data(), outline ? 1 : 0);
         }
 
         // background
@@ -711,18 +712,18 @@ namespace ssf
         pos = m_glyphs.GetHeadPosition();
         while (pos)
         {
-            Glyph* g = m_glyphs.GetNext(pos);
+            Glyph* const g{ m_glyphs.GetNext(pos) };
 
-            DWORD c{ g->style.background.color };
-            DWORD sw[6U]{ c, 0xFFFFFFFFu };
+            const DWORD c{ g->style.background.color };
+            std::array<DWORD, 6U> sw{ c, 0xFFFFFFFFu };
 
             if ((g->style.background.type == L"outline") && (g->style.background.size > 0))
             {
-                bbox |= g->ras.Draw(spd, m_clip, g->tl.x, g->tl.y, sw, g->style.font.color.a < 255 ? 2 : 1);
+                bbox |= g->ras.Draw(spd, m_clip, g->tl.x, g->tl.y, sw.data(), g->style.font.color.a < 255 ? 2 : 1);
             }
             else if (((g->style.background.type == L"enlarge") && (g->style.background.size > 0)) || ((g->style.background.type == L"box") && (g->style.background.size >= 0)))
             {
-                bbox |= g->ras_bkg.Draw(spd, m_clip, g->tl.x, g->tl.y, sw, 0);
+                bbox |= g->ras_bkg.Draw(spd, m_clip, g->tl.x, g->tl.y, sw.data(), 0);
             }
         }
 
@@ -731,12 +732,12 @@ namespace ssf
         pos = m_glyphs.GetHeadPosition();
         while (pos)
         {
-            Glyph* g = m_glyphs.GetNext(pos);
+            Glyph* const g{ m_glyphs.GetNext(pos) };
 
-            DWORD c{ g->style.font.color };
-            DWORD sw[6U]{ c, 0xFFFFFFFFu }; // TODO: fill
+            const DWORD c{ g->style.font.color };
+            std::array<DWORD, 6U> sw{ c, 0xFFFFFFFFu }; // TODO: fill
 
-            bbox |= g->ras.Draw(spd, m_clip, g->tl.x, g->tl.y, sw, 0);
+            bbox |= g->ras.Draw(spd, m_clip, g->tl.x, g->tl.y, sw.data(), 0);
         }
 
         return bbox;
@@ -754,12 +755,12 @@ namespace ssf
         vr = r;
     }
 
-    void SubRectAllocator::GetRect(CRect& rect, const Subtitle* s, const Align& align, int tlb, int brb)
+    void SubRectAllocator::GetRect(CRect& rect, const Subtitle* s, const Align& align, const int tlb, const int brb)
     {
         SubRect sr(rect, s->m_layer);
         sr.rect.InflateRect(tlb, tlb, brb, brb);
 
-        StringMapW<SubRect>::CPair* pPair = Lookup(s->m_name);
+        StringMapW<SubRect>::CPair* pPair{ Lookup(s->m_name) };
 
         if (pPair && (pPair->m_value.rect != sr.rect))
         {
@@ -769,7 +770,7 @@ namespace ssf
 
         if (!pPair)
         {
-            bool vertical = (s->m_direction.primary == _T("down")) || (s->m_direction.primary == _T("up"));
+            const bool vertical{ (s->m_direction.primary == _T("down")) || (s->m_direction.primary == _T("up")) };
 
             bool fOK{ false };
 
@@ -777,10 +778,10 @@ namespace ssf
             {
                 fOK = true;
 
-                POSITION pos = GetStartPosition();
+                POSITION pos{ GetStartPosition() };
                 while (pos)
                 {
-                    const SubRect& sr2 = GetNextValue(pos);
+                    const SubRect& sr2{ GetNextValue(pos) };
 
                     if ((sr.layer == sr2.layer) && !(sr.rect & sr2.rect).IsRectEmpty())
                     {
@@ -825,7 +826,7 @@ namespace ssf
 
     //
 
-    FontWrapper* FontCache::Create(HDC hDC, const LOGFONT& lf)
+    FontWrapper* FontCache::Create(const HDC hDC, const LOGFONT& lf)
     {
         CStringW key;
 
@@ -833,7 +834,7 @@ namespace ssf
                    CStringW(lf.lfFaceName).GetString(), lf.lfHeight, lf.lfWeight,
                    ((lf.lfItalic & 1) << 2) | ((lf.lfUnderline & 1) << 1) | ((lf.lfStrikeOut & 1) << 0));
 
-        FontWrapper* pFW = nullptr;
+        FontWrapper* pFW{ nullptr };
 
         if (m_key2obj.Lookup(key, pFW))
         {
@@ -857,11 +858,11 @@ namespace ssf
 
     //
 
-    GlyphPath* GlyphPathCache::Create(HDC hDC, const FontWrapper* f, WCHAR c)
+    GlyphPath* GlyphPathCache::Create(const HDC hDC, const FontWrapper* const f, const WCHAR c)
     {
-        CStringW key{ CStringW(static_cast<LPCWSTR>(*f)) + c };
+        const CStringW key{ CStringW(static_cast<LPCWSTR>(*f)) + c };
 
-        GlyphPath* path = nullptr;
+        GlyphPath* path{ nullptr };
 
         if (m_key2obj.Lookup(key, path))
         {
@@ -880,7 +881,7 @@ namespace ssf
 
         path = new GlyphPath();
 
-        int count{ GetPath(hDC, nullptr, nullptr, 0) };
+        const int count{ GetPath(hDC, nullptr, nullptr, 0) };
 
         if (count > 0)
         {

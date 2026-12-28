@@ -11,14 +11,14 @@ class CRect2 : public CRect
 public:
     inline static int Compare(LPCRECT lpRect1, LPCRECT lpRect2)
     {
-        int dLeft{ lpRect1->left - lpRect2->left };
+        const int dLeft{ lpRect1->left - lpRect2->left };
         if (dLeft != 0)
         {
             return dLeft;
         }
         else
         {
-            int dTop{ lpRect1->top - lpRect2->top };
+            const int dTop{ lpRect1->top - lpRect2->top };
             return dTop;
         }
     }
@@ -27,7 +27,7 @@ public:
         CRect r;
         return ::IntersectRect(r, lpRect1, lpRect2) == TRUE;
     }
-    [[nodiscard]] inline static int Area(const LPCRECT lpRect)
+    [[nodiscard]] constexpr static int Area(const LPCRECT lpRect)
 
     {
         return (lpRect->right - lpRect->left) * (lpRect->bottom - lpRect->top);

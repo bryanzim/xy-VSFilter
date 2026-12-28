@@ -259,9 +259,9 @@ typedef struct
 
 #pragma pack(pop)
 
-tp_udf_file udf_find_file(const HANDLE hDrive, const WORD partition, const char* name);
+tp_udf_file udf_find_file(const HANDLE hDrive, const WORD partition, const char* const name);
 tp_udf_file udf_get_root(const HANDLE hDrive, const WORD partition_number);
 tp_udf_file udf_get_next(const HANDLE hDrive, tp_udf_file f); // advances f
 tp_udf_file udf_get_sub(const HANDLE hDrive, tp_udf_file f);  // creates new f
-bool udf_get_lba(const HANDLE hDrive, const tp_udf_file f, DWORD* start_lba, DWORD* end_lba);
+bool udf_get_lba(const HANDLE hDrive, const tp_udf_file f, DWORD* const start_lba, DWORD* const end_lba);
 void udf_free(tp_udf_file f);

@@ -8,6 +8,7 @@
 #include "RTS.h"
 #include "mru_cache.h"
 #include "flyweight_base_types.h"
+#include <array>
 
 template <class CahcheKey>
 class XyCacheKeyTraits : public CElementTraits<CahcheKey>
@@ -38,7 +39,7 @@ public:
     bool operator==(const TextInfoCacheKey& key) const;
 
     ULONG UpdateHashValue();
-    [[nodiscard]] inline ULONG GetHashValue() const
+    [[nodiscard]] constexpr ULONG GetHashValue() const
 
     {
         return m_hash_value;
@@ -50,7 +51,7 @@ class PathDataCacheKey
 public:
     explicit PathDataCacheKey(const CWord& word) : m_style(word.m_style)
     {
-        const CPolygon* tmp{ dynamic_cast<const CPolygon*>(&word) };
+        const CPolygon* const tmp{ dynamic_cast<const CPolygon*>(&word) };
         if (tmp)
         {
             m_scalex = tmp->m_scalex;
@@ -61,7 +62,7 @@ public:
             m_scalex = 0;
             m_scaley = 0;
         }
-        const CText* text{ dynamic_cast<const CText*>(&word) };
+        const CText* const text{ dynamic_cast<const CText*>(&word) };
         m_text_renderer_mode = (text != nullptr) ? text->m_text_renderer_mode : TEXT_RENDERER_LEGACY_GDI;
         m_str_id = word.m_str.GetId();
     }
@@ -80,7 +81,7 @@ public:
     [[nodiscard]] static bool CompareSTSStyle(const STSStyle& lhs, const STSStyle& rhs);
 
     ULONG UpdateHashValue();
-    [[nodiscard]] inline ULONG GetHashValue() const
+    [[nodiscard]] constexpr ULONG GetHashValue() const
 
     {
         return m_hash_value;
@@ -107,7 +108,7 @@ public:
     [[nodiscard]] bool operator==(const ScanLineData2CacheKey& key) const;
 
     ULONG UpdateHashValue();
-    [[nodiscard]] inline ULONG GetHashValue() const
+    [[nodiscard]] constexpr ULONG GetHashValue() const
 
     {
         return m_hash_value;
@@ -128,7 +129,7 @@ public:
     [[nodiscard]] bool operator==(const OverlayNoBlurKey& key) const;
 
     ULONG UpdateHashValue();
-    [[nodiscard]] inline ULONG GetHashValue() const
+    [[nodiscard]] constexpr ULONG GetHashValue() const
 
     {
         return m_hash_value;
@@ -148,7 +149,7 @@ public:
     [[nodiscard]] bool operator==(const OverlayKey& key) const;
 
     ULONG UpdateHashValue();
-    [[nodiscard]] inline ULONG GetHashValue() const
+    [[nodiscard]] constexpr ULONG GetHashValue() const
 
     {
         return m_hash_value;
@@ -165,7 +166,7 @@ public:
     [[nodiscard]] bool operator==(const ScanLineDataCacheKey& key) const;
 
     ULONG UpdateHashValue();
-    [[nodiscard]] inline ULONG GetHashValue() const
+    [[nodiscard]] constexpr ULONG GetHashValue() const
 
     {
         return m_hash_value;
@@ -179,12 +180,12 @@ public:
 class OverlayNoOffsetKey : public ScanLineDataCacheKey
 {
 public:
-    OverlayNoOffsetKey(const SharedPtrConstPathData& path_data, int xsub, int ysub, int border_x, int border_y)
+    OverlayNoOffsetKey(const SharedPtrConstPathData& path_data, const int xsub, const int ysub, const int border_x, const int border_y)
         : ScanLineDataCacheKey(path_data), m_border(border_x + (border_y << 16)), m_rasterize_sub(xsub + (ysub << 16)) {}
     [[nodiscard]] bool operator==(const OverlayNoOffsetKey& key) const;
 
     ULONG UpdateHashValue();
-    [[nodiscard]] inline ULONG GetHashValue() const
+    [[nodiscard]] constexpr ULONG GetHashValue() const
 
     {
         return m_hash_value;
@@ -204,7 +205,7 @@ public:
     [[nodiscard]] bool operator==(const ClipperAlphaMaskCacheKey& key) const;
 
     ULONG UpdateHashValue();
-    [[nodiscard]] inline ULONG GetHashValue() const
+    [[nodiscard]] constexpr ULONG GetHashValue() const
 
     {
         return m_hash_value;
@@ -224,7 +225,7 @@ public:
     [[nodiscard]] bool operator==(const DrawItemHashKey& hash_key) const;
 
     ULONG UpdateHashValue();
-    [[nodiscard]] inline ULONG GetHashValue() const
+    [[nodiscard]] constexpr ULONG GetHashValue() const
 
     {
         return m_hash_value;
@@ -240,7 +241,7 @@ private:
     CRect m_clip_rect;
     int m_xsub;
     int m_ysub;
-    DWORD m_switchpts[6U];
+    std::array<DWORD, 6U> m_switchpts{};
     bool m_fBody;
     bool m_fBorder;
 };
@@ -251,7 +252,7 @@ public:
     bool operator==(const GroupedDrawItemsHashKey& key) const;
 
     ULONG UpdateHashValue();
-    [[nodiscard]] inline ULONG GetHashValue() const
+    [[nodiscard]] constexpr ULONG GetHashValue() const
 
     {
         return m_hash_value;

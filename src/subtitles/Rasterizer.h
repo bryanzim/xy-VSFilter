@@ -52,10 +52,10 @@ public:
     [[nodiscard]] bool operator==(const PathData& rhs) const;
 
     void _TrashPath();
-    [[nodiscard]] bool BeginPath(HDC hdc);
-    [[nodiscard]] bool EndPath(HDC hdc);
-    [[nodiscard]] bool PartialBeginPath(HDC hdc, bool bClearPath);
-    [[nodiscard]] bool PartialEndPath(HDC hdc, long dx, long dy);
+    [[nodiscard]] bool BeginPath(const HDC hdc);
+    [[nodiscard]] bool EndPath(const HDC hdc);
+    [[nodiscard]] bool PartialBeginPath(const HDC hdc, const bool bClearPath);
+    [[nodiscard]] bool PartialEndPath(const HDC hdc, const long dx, const long dy);
 
     void AlignLeftTop(CPoint* left_top, CSize* size);
 
@@ -100,13 +100,13 @@ private:
     using byte = unsigned char;
 
 private:
-    void _ReallocEdgeBuffer(unsigned edges);
-    void _EvaluateBezier(const PathData& path_data, int ptbase, bool fBSpline);
-    void _EvaluateLine(const PathData& path_data, int pt1idx, int pt2idx);
-    void _EvaluateLine(int x0, int y0, int x1, int y1);
+    void _ReallocEdgeBuffer(const unsigned edges);
+    void _EvaluateBezier(const PathData& path_data, const int ptbase, const bool fBSpline);
+    void _EvaluateLine(const PathData& path_data, const int pt1idx, const int pt2idx);
+    void _EvaluateLine(const int x0, const int y0, const int x1, const int y1);
     // The following function is templated and forcingly inlined for performance sake
     template <int flag>
-    __forceinline void _EvaluateLine(int x0, int y0, int x1, int y1);
+    __forceinline void _EvaluateLine(const int x0, const int y0, const int x1, const int y1);
 
 public:
     explicit ScanLineData();
@@ -175,9 +175,9 @@ public:
         mfWideOutlineEmpty = false;
     }
 
-    void FillAlphaMash(byte* outputAlphaMask, bool fBody, bool fBorder,
-                       int x, int y, int w, int h,
-                       const byte* pAlphaMask, int pitch, DWORD color_alpha);
+    void FillAlphaMash(byte* const outputAlphaMask, const bool fBody, const bool fBorder,
+                       const int x, const int y, const int w, const int h,
+                       const byte* const pAlphaMask, const int pitch, const DWORD color_alpha);
 
     [[nodiscard]] Overlay* GetSubpixelVariance(unsigned int xshift, unsigned int yshift);
 
@@ -227,43 +227,43 @@ public:
     static const float GAUSSIAN_BLUR_THREHOLD;
 
 public:
-    static bool Rasterize(const ScanLineData2& scan_line_data2, int xsub, int ysub, SharedPtrOverlay overlay);
+    static bool Rasterize(const ScanLineData2& scan_line_data2, int xsub, int ysub, const SharedPtrOverlay overlay);
 
-    [[nodiscard]] static bool IsItReallyBlur(float be_strength, double gaussian_blur_strength);
-    [[nodiscard]] static bool OldFixedPointBlur(const Overlay& input_overlay, float be_strength, double gaussian_blur_strength,
-                                                double target_scale_x, double target_scale_y, SharedPtrOverlay output_overlay);
+    [[nodiscard]] static bool IsItReallyBlur(const float be_strength, const double gaussian_blur_strength);
+    [[nodiscard]] static bool OldFixedPointBlur(const Overlay& input_overlay, const float be_strength, const double gaussian_blur_strength,
+                                                const double target_scale_x, const double target_scale_y, SharedPtrOverlay output_overlay);
 
-    [[nodiscard]] static bool Blur(const Overlay& input_overlay, float be_strength, double gaussian_blur_strength,
-                                   double target_scale_x, double target_scale_y, SharedPtrOverlay output_overlay);
+    [[nodiscard]] static bool Blur(const Overlay& input_overlay, const float be_strength, const double gaussian_blur_strength,
+                                   const double target_scale_x, const double target_scale_y, SharedPtrOverlay output_overlay);
 
-    [[nodiscard]] static bool BeBlur(const Overlay& input_overlay, float be_strength, float target_scale_x, float target_scale_y,
-                                     SharedPtrOverlay output_overlay);
+    [[nodiscard]] static bool BeBlur(const Overlay& input_overlay, const float be_strength, const float target_scale_x, const float target_scale_y,
+                                     const SharedPtrOverlay output_overlay);
 
-    [[nodiscard]] static bool GaussianBlur(const Overlay& input_overlay, double gaussian_blur_strength,
-                                           double target_scale_x, double target_scale_y,
-                                           SharedPtrOverlay output_overlay);
+    [[nodiscard]] static bool GaussianBlur(const Overlay& input_overlay, const double gaussian_blur_strength,
+                                           const double target_scale_x, const double target_scale_y,
+                                           const SharedPtrOverlay output_overlay);
 
     [[nodiscard]] static SharedPtrByte CompositeAlphaMask(const SharedPtrOverlay& overlay, const CRect& clipRect,
-                                                          const GrayImage2* alpha_mask,
-                                                          int xsub, int ysub, const DWORD* switchpts, bool fBody, bool fBorder,
+                                                          const GrayImage2* const alpha_mask,
+                                                          const int xsub, const int ysub, const DWORD* const switchpts, const bool fBody, const bool fBorder,
                                                           CRect* outputDirtyRect);
 
-    static void Draw(XyBitmap* bitmap,
-                     SharedPtrOverlay overlay,
+    static void Draw(XyBitmap* const bitmap,
+                     const SharedPtrOverlay overlay,
                      const CRect& clipRect,
-                     byte* s_base,
-                     int xsub, int ysub,
-                     const DWORD* switchpts, bool fBody, bool fBorder);
+                     byte* const s_base,
+                     const int xsub, const int ysub,
+                     const DWORD* const switchpts, const bool fBody, const bool fBorder);
 
-    static void FillSolidRect(SubPicDesc& spd, int x, int y, int nWidth, int nHeight, DWORD lColor);
+    static void FillSolidRect(SubPicDesc& spd, const int x, const int y, const int nWidth, const int nHeight, const DWORD lColor);
 
-    static void AdditionDraw(XyBitmap* bitmap,
+    static void AdditionDraw(XyBitmap* const bitmap,
                              SharedPtrOverlay overlay,
                              CRect& clipRect,
-                             byte* s_base,
-                             int xsub,
-                             int ysub,
-                             const DWORD* switchpts,
-                             bool fBody,
-                             bool fBorder);
+                             byte* const s_base,
+                             const int xsub,
+                             const int ysub,
+                             const DWORD* const switchpts,
+                             const bool fBody,
+                             const bool fBorder);
 };

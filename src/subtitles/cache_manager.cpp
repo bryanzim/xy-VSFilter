@@ -24,15 +24,15 @@ enum
 
 #ifdef DEBUG
 
-int g_func_calls_num[EQUALITY_TEST_FUNC_NUM] = { 0 };
+std::array<int, EQUALITY_TEST_FUNC_NUM> g_func_calls_num{};
 
 inline void AddFuncCalls(const int func)
 
 {
-    g_func_calls_num[func]++;
+    ++g_func_calls_num[func];
 }
 #else
-inline void AddFuncCalls([[maybe_unused]] int func)
+inline void AddFuncCalls([[maybe_unused]] const int func)
 {
 }
 #endif
@@ -336,7 +336,7 @@ ULONG PathDataTraits::Hash(const PathData& key)
 DrawItemHashKey::DrawItemHashKey(const DrawItem& draw_item)
     : m_overlay_key(draw_item.overlay_paint_machine->GetHashKey()), m_clipper_key(draw_item.clipper->GetHashKey()), m_clip_rect(draw_item.clip_rect), m_xsub(draw_item.xsub), m_ysub(draw_item.ysub), m_fBody(draw_item.fBody), m_fBorder(draw_item.fBorder)
 {
-    for (std::size_t i{ 0U }; i < countof(m_switchpts); ++i)
+    for (std::size_t i{ 0U }; i < m_switchpts.size(); ++i)
     {
         m_switchpts[i] = draw_item.switchpts[i];
     }
@@ -350,7 +350,7 @@ DrawItemHashKey::DrawItemHashKey(const DrawItem& draw_item)
                               (m_ysub == key.m_ysub) &&
                               (m_fBody == key.m_fBody) &&
                               (m_fBorder == key.m_fBorder) &&
-                              !std::memcmp(m_switchpts, key.m_switchpts, sizeof(m_switchpts)) &&
+                              !std::memcmp(m_switchpts.data(), key.m_switchpts.data(), sizeof(m_switchpts)) &&
                               (*m_overlay_key == *key.m_overlay_key) &&
                               (m_clipper_key == key.m_clipper_key));
 }

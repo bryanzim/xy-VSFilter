@@ -31,6 +31,8 @@
 #include <boost/smart_ptr.hpp>
 #include "mru_cache.h"
 #include "xy_int_map.h"
+#include <array>
+#include <vector>
 
 // how hard positioned is the ass cmd
 enum AssCmdPosLevel
@@ -73,7 +75,7 @@ interface IXySubRenderFrame;
 class CWord
 {
     [[nodiscard]] bool NeedTransform();
-    void Transform(PathData* path_data, const CPointCoor2& org);
+    void Transform(PathData* const path_data, const CPointCoor2& org);
     //  void Transform_C    (PathData* path_data, const CPointCoor2 &org );
     //  void Transform_SSE2 (PathData* path_data, const CPointCoor2 &org );
     [[nodiscard]] bool CreateOpaqueBox();
@@ -81,11 +83,11 @@ class CWord
 protected:
     virtual bool CreatePath(PathData* path_data) = 0;
 
-    [[nodiscard]] bool DoPaint(const CPointCoor2& p, const CPointCoor2& trans_org, SharedPtrOverlay* overlay, const OverlayKey& key);
+    [[nodiscard]] bool DoPaint(const CPointCoor2& p, const CPointCoor2& trans_org, SharedPtrOverlay* const overlay, const OverlayKey& key);
 
 public:
     // str[0] = 0 -> m_fLineBreak = true (in this case we only need and use the height of m_font from the whole class)
-    CWord(const FwSTSStyle& style, const CStringW& str, int ktype, int kstart, int kend, double target_scale_x = 1.0, double target_scale_y = 1.0, bool round_to_whole_pixel_after_scale_to_target = false);
+    CWord(const FwSTSStyle& style, const CStringW& str, const int ktype, const int kstart, const int kend, const double target_scale_x = 1.0, const double target_scale_y = 1.0, const bool round_to_whole_pixel_after_scale_to_target = false);
     CWord(const CWord&);
     virtual ~CWord();
 
@@ -95,10 +97,10 @@ public:
     [[nodiscard]] bool operator==(const CWord& rhs) const;
 
     static void PaintFromOverlay(const CPointCoor2& p, const CPointCoor2& trans_org2, OverlayKey& subpixel_variance_key, SharedPtrOverlay& overlay);
-    void PaintFromNoneBluredOverlay(SharedPtrOverlay raterize_result, const OverlayKey& overlay_key, SharedPtrOverlay* overlay);
-    [[nodiscard]] bool PaintFromScanLineData2(const CPointCoor2& psub, const ScanLineData2& scan_line_data2, const OverlayKey& key, SharedPtrOverlay* overlay);
-    [[nodiscard]] bool PaintFromPathData(const CPointCoor2& psub, const CPointCoor2& trans_org, const PathData& path_data, const OverlayKey& key, SharedPtrOverlay* overlay);
-    [[nodiscard]] bool PaintFromRawData(const CPointCoor2& psub, const CPointCoor2& trans_org, const OverlayKey& key, SharedPtrOverlay* overlay);
+    void PaintFromNoneBluredOverlay(const SharedPtrOverlay raterize_result, const OverlayKey& overlay_key, SharedPtrOverlay* overlay);
+    [[nodiscard]] bool PaintFromScanLineData2(const CPointCoor2& psub, const ScanLineData2& scan_line_data2, const OverlayKey& key, SharedPtrOverlay* const overlay);
+    [[nodiscard]] bool PaintFromPathData(const CPointCoor2& psub, const CPointCoor2& trans_org, const PathData& path_data, const OverlayKey& key, SharedPtrOverlay* const overlay);
+    [[nodiscard]] bool PaintFromRawData(const CPointCoor2& psub, const CPointCoor2& trans_org, const OverlayKey& key, SharedPtrOverlay* const overlay);
 
 protected:
     XyFwStringW m_str;
@@ -133,11 +135,11 @@ public:
 protected:
     virtual bool CreatePath(PathData* path_data);
 
-    static void GetTextInfo(TextInfo* output, const FwSTSStyle& style, const CStringW& str,
-                            TextRendererMode text_renderer_mode);
+    static void GetTextInfo(TextInfo* const output, const FwSTSStyle& style, const CStringW& str,
+                            const TextRendererMode text_renderer_mode);
 
 public:
-    CText(const FwSTSStyle& style, const CStringW& str, int ktype, int kstart, int kend, double target_scale_x = 1.0, double target_scale_y = 1.0, TextRendererMode text_renderer_mode = TEXT_RENDERER_LEGACY_GDI);
+    CText(const FwSTSStyle& style, const CStringW& str, const int ktype, const int kstart, const int kend, const double target_scale_x = 1.0, const double target_scale_y = 1.0, const TextRendererMode text_renderer_mode = TEXT_RENDERER_LEGACY_GDI);
     CText(const CText& src);
 
     virtual SharedPtrCWord Copy();
@@ -164,7 +166,7 @@ protected:
     [[nodiscard]] virtual bool CreatePath(PathData* path_data);
 
 public:
-    CPolygon(const FwSTSStyle& style, const CStringW& str, int ktype, int kstart, int kend, double scalex, double scaley, int baseline, double target_scale_x = 1.0, double target_scale_y = 1.0, bool round_to_whole_pixel_after_scale_to_target = false);
+    CPolygon(const FwSTSStyle& style, const CStringW& str, const int ktype, const int kstart, const int kend, const double scalex, const double scaley, const int baseline, const double target_scale_x = 1.0, const double target_scale_y = 1.0, const bool round_to_whole_pixel_after_scale_to_target = false);
     // can't use a const reference because we need to use CAtlArray::Copy which expects a non-const reference
     CPolygon(CPolygon&);
     virtual ~CPolygon();
@@ -193,18 +195,18 @@ class Effect
 public:
     explicit Effect()
     {
-        std::memset(param, 0, sizeof(param));
-        std::memset(t, 0, sizeof(t));
+        std::memset(param.data(), 0, sizeof(param));
+        std::memset(t.data(), 0, sizeof(t));
     }
     [[nodiscard]] bool operator==(const Effect& rhs) const
     {
-        return (type == rhs.type) && !std::memcmp(param, rhs.param, sizeof(param)) && !std::memcmp(t, rhs.t, sizeof(t));
+        return (type == rhs.type) && !std::memcmp(param.data(), rhs.param.data(), sizeof(param)) && !std::memcmp(t.data(), rhs.t.data(), sizeof(t));
     }
 
 public:
     enum eftype type;
-    int param[8U];
-    int t[4U];
+    std::array<int, 8U> param{};
+    std::array<int, 4U> t{};
 };
 
 class CClipper
@@ -225,8 +227,8 @@ private:
     [[nodiscard]] GrayImage2* Paint();
 
 public:
-    CClipper(CStringW str, CSizeCoor2 size, double scalex, double scaley, bool inverse, double target_scale_x = 1.0, double target_scale_y = 1.0);
-    void SetEffect(const Effect& effect, int effectType);
+    CClipper(const CStringW str, const CSizeCoor2 size, const double scalex, const double scaley, const bool inverse, const double target_scale_x = 1.0, const double target_scale_y = 1.0);
+    void SetEffect(const Effect& effect, const int effectType);
     virtual ~CClipper();
 
     [[nodiscard]] static SharedPtrGrayImage2 GetAlphaMask(const SharedPtrCClipper& clipper);
@@ -246,10 +248,10 @@ public:
     void Compact();
 
     [[nodiscard]] int GetWordCount();
-    void AddWord2Tail(SharedPtrCWord words);
+    void AddWord2Tail(const SharedPtrCWord words);
     [[nodiscard]] bool IsEmpty();
 
-    [[nodiscard]] CRectCoor2 PaintAll(CompositeDrawItemList* output, const CRectCoor2& clipRect,
+    [[nodiscard]] CRectCoor2 PaintAll(CompositeDrawItemList* const output, const CRectCoor2& clipRect,
                                       const CPointCoor2& margin,
                                       const SharedPtrCClipperPaintMachine& clipper,
                                       CPoint p, const CPoint& org, const int time, const int alpha);
@@ -268,7 +270,7 @@ public:
     bool m_fAnimated;
     bool m_fAnimated2; // If this Subtitle has animate effect
     int m_relativeTo;
-    Effect* m_effects[EF_NUMBEROFEFFECTS];
+    std::array<Effect*, EF_NUMBEROFEFFECTS> m_effects{};
     CAtlList<SharedPtrCWord> m_words;
     SharedPtrCClipper m_pClipper;
     CRect m_rect, m_clip;
@@ -286,7 +288,7 @@ public:
 
     void MakeLines(CSize size, CRect marginRect);
 
-    POSITION GetHeadLinePosition();
+    [[nodiscard]] POSITION GetHeadLinePosition();
     [[nodiscard]] CLine* GetNextLine(POSITION& pos);
 };
 
@@ -294,7 +296,7 @@ struct CSubtitle2
 {
     explicit CSubtitle2() : s(nullptr) {}
 
-    CSubtitle2(CSubtitle* s_, const CRectCoor2& clipRect_, const CPoint& org_, const CPoint& org2_, const CPoint& p_, int alpha_, int time_)
+    CSubtitle2(CSubtitle* const s_, const CRectCoor2& clipRect_, const CPoint& org_, const CPoint& org2_, const CPoint& p_, const int alpha_, const int time_)
         : s(s_), clipRect(clipRect_), org(org_), org2(org2_), p(p_), alpha(alpha_), time(time_)
     {
     }
@@ -323,8 +325,8 @@ class CScreenLayoutAllocator
 public:
     virtual void Empty();
 
-    void AdvanceToSegment(int segment, const CAtlArray<int>& sa);
-    [[nodiscard]] CRect AllocRect(CSubtitle* s, int segment, int entry, int layer, int collisions);
+    void AdvanceToSegment(const int segment, const CAtlArray<int>& sa);
+    [[nodiscard]] CRect AllocRect(CSubtitle* const s, const int segment, const int entry, const int layer, const int collisions);
 };
 
 class __declspec(uuid("537DCACA-2812-4a4f-B2C6-1A34C17ADEB0")) CRenderedTextSubtitle : public CSubPicProviderImpl, public ISubStream, public ISubPicProviderEx2, public CSimpleTextSubtitle
@@ -405,7 +407,7 @@ public:
     };
 
 public:
-    static std::size_t SetMaxCacheSize(std::size_t max_cache_size);
+    static std::size_t SetMaxCacheSize(const std::size_t max_cache_size);
 
 private:
     XyIntMap<CSubtitle*> m_subtitleCache;
@@ -434,19 +436,19 @@ private:
 
     static void InitCmdMap();
 
-    void ParseEffect(CSubtitle* sub, const CString& str);
-    void ParseString(CSubtitle* sub, CStringW str, const FwSTSStyle& style);
-    void ParsePolygon(CSubtitle* sub, const CStringW& str, const FwSTSStyle& style);
+    void ParseEffect(CSubtitle* const sub, const CString& str);
+    void ParseString(CSubtitle* const sub, CStringW str, const FwSTSStyle& style);
+    void ParsePolygon(CSubtitle* const sub, const CStringW& str, const FwSTSStyle& style);
 
-    [[nodiscard]] static bool ParseSSATag(AssTagList* assTags, const CStringW& str);
-    [[nodiscard]] bool ParseSSATag(CSubtitle* sub, const AssTagList& assTags, STSStyle& style, const STSStyle& org, bool fAnimate = false);
-    [[nodiscard]] bool ParseSSATag(CSubtitle* sub, const CStringW& str, STSStyle& style, const STSStyle& org, bool fAnimate = false);
+    [[nodiscard]] static bool ParseSSATag(AssTagList* const assTags, const CStringW& str);
+    [[nodiscard]] bool ParseSSATag(CSubtitle* const sub, const AssTagList& assTags, STSStyle& style, const STSStyle& org, const bool fAnimate = false);
+    [[nodiscard]] bool ParseSSATag(CSubtitle* const sub, const CStringW& str, STSStyle& style, const STSStyle& org, const bool fAnimate = false);
 
-    [[nodiscard]] bool ParseHtmlTag(CSubtitle* sub, CStringW str, STSStyle& style, STSStyle& org);
+    [[nodiscard]] bool ParseHtmlTag(CSubtitle* const sub, CStringW str, STSStyle& style, const STSStyle& org, std::vector<STSStyle>& fontStack);
 
-    [[nodiscard]] double CalcAnimation(double dst, double src, bool fAnimate);
+    [[nodiscard]] double CalcAnimation(double dst, const double src, const bool fAnimate);
 
-    [[nodiscard]] CSubtitle* GetSubtitle(int entry);
+    [[nodiscard]] CSubtitle* GetSubtitle(const int entry);
 
     void ClearUnCachedSubtitle(CSubtitle2List& sub2List);
     void ShrinkCache();
@@ -458,7 +460,7 @@ protected:
     virtual void OnChanged();
 
 public:
-    explicit CRenderedTextSubtitle(CCritSec* pLock);
+    explicit CRenderedTextSubtitle(CCritSec* const pLock);
     virtual ~CRenderedTextSubtitle();
 
     virtual void Copy(CSimpleTextSubtitle& sts);
@@ -476,7 +478,7 @@ private:
 
 public:
     void Deinit();
-    void SetTextRendererMode(TextRendererMode mode);
+    void SetTextRendererMode(const TextRendererMode mode);
 
     [[nodiscard]] DECLARE_IUNKNOWN
         DECLSPEC_NOTHROW STDMETHODIMP
@@ -499,7 +501,7 @@ public:
     [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP_(bool) IsAnimated(POSITION pos);
     [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP Render(SubPicDesc& spd, REFERENCE_TIME rt, double fps, RECTCoor2& bbox);
     [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP RenderEx(SubPicDesc& spd, REFERENCE_TIME rt, double fps, CAtlList<CRectCoor2>& rectList);
-    [[nodiscard]] HRESULT ParseScript(REFERENCE_TIME rt, double fps, CSubtitle2List* outputSub2List);
+    [[nodiscard]] HRESULT ParseScript(const REFERENCE_TIME rt, const double fps, CSubtitle2List* const outputSub2List);
     static void DoRender(const SIZECoor2& output_size,
                          const POINTCoor2& video_org, const RECTCoor2& margin_rect,
                          const CSubtitle2List& sub2List,
@@ -507,7 +509,7 @@ public:
     static void RenderOneSubtitle(const SIZECoor2& output_size,
                                   const POINTCoor2& video_org, const RECTCoor2& margin_rect,
                                   const CSubtitle2& sub2,
-                                  CompositeDrawItemList* compDrawItemList /*output*/);
+                                  CompositeDrawItemList* const compDrawItemList /*output*/);
     [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP_(bool) IsColorTypeSupported(int type);
     [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP_(bool) IsMovable();
     [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP_(bool) IsSimple();

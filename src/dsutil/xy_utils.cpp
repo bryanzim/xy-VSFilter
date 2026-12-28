@@ -3,7 +3,7 @@
 #include <vector>
 #include <algorithm>
 
-void MergeRects(const CAtlList<CRect>& input, CAtlList<CRect>* output)
+void MergeRects(const CAtlList<CRect>& input, CAtlList<CRect>* const output)
 {
     if ((output == nullptr) || (input.GetCount() == 0))
     {
@@ -39,7 +39,7 @@ void MergeRects(const CAtlList<CRect>& input, CAtlList<CRect>* output)
         }
     };
 
-    int input_count{ static_cast<int>(input.GetCount()) };
+    const int input_count{ static_cast<int>(input.GetCount()) };
     std::vector<int> vertical_breakpoints(2 * input_count);
     std::vector<BreakPoint> horizon_breakpoints(input_count + 1);
 
@@ -99,7 +99,7 @@ void MergeRects(const CAtlList<CRect>& input, CAtlList<CRect>* output)
         {
             if (tempSegments[start].seg_end < rect.left)
             {
-                CRect out_rect{ tempSegments[start].seg_start, tempSegments[start].top, tempSegments[start].seg_end, tempSegments[start].bottom };
+                const CRect out_rect{ tempSegments[start].seg_start, tempSegments[start].top, tempSegments[start].seg_end, tempSegments[start].bottom };
                 tempSegments[start].rects->AddTail(out_rect);
                 tempSegments[start].seg_start = rect.left;
                 tempSegments[start].seg_end = rect.right;
@@ -112,11 +112,11 @@ void MergeRects(const CAtlList<CRect>& input, CAtlList<CRect>* output)
     }
     for (int i{ count - 1 }; i > 0; --i)
     {
-        CAtlList<CRect>& cur_line = *tempSegments[i].rects;
+        CAtlList<CRect>& cur_line{ *tempSegments[i].rects };
         CRect cur_rect{ cur_line.RemoveTail() };
         if (tempSegments[i].top == tempSegments[i - 1].bottom)
         {
-            CAtlList<CRect>& upper_line = *tempSegments[i - 1].rects;
+            CAtlList<CRect>& upper_line{ *tempSegments[i - 1].rects };
 
             POSITION upperPos{ upper_line.GetTailPosition() };
             while (upperPos)
@@ -150,7 +150,7 @@ void MergeRects(const CAtlList<CRect>& input, CAtlList<CRect>* output)
     }
     if (count > 0)
     {
-        CAtlList<CRect>& cur_line = *tempSegments[0U].rects;
+        CAtlList<CRect>& cur_line{ *tempSegments[0U].rects };
         CRect cur_rect{ cur_line.RemoveTail() };
         while (!cur_line.IsEmpty())
         {

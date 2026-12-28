@@ -6,6 +6,7 @@
 #include <atlcoll.h>
 #include <boost/shared_ptr.hpp>
 #include "xy_bitmap.h"
+#include <array>
 
 class OverlayPaintMachine;
 using SharedPtrOverlayPaintMachine = ::boost::shared_ptr<OverlayPaintMachine>;
@@ -24,7 +25,7 @@ public:
     SharedPtrCClipperPaintMachine clipper;
     int xsub;
     int ysub;
-    DWORD switchpts[6U];
+    std::array<DWORD, 6U> switchpts{};
     bool fBody;
     bool fBorder;
 
@@ -34,16 +35,16 @@ public:
 
 public:
     CRectCoor2 GetDirtyRect();
-    [[nodiscard]] static CRectCoor2 Draw(XyBitmap* bitmap, DrawItem& draw_item, const CRectCoor2& clip_rect);
-    [[nodiscard]] static CRectCoor2 AlphaBltDraw(XyBitmap* bitmap, DrawItem& draw_item, const CRectCoor2& clip_rect);
-    [[nodiscard]] static CRectCoor2 AdditionDraw(XyBitmap* bitmap, DrawItem& draw_item, const CRectCoor2& clip_rect);
+    [[nodiscard]] static CRectCoor2 Draw(XyBitmap* const bitmap, DrawItem& draw_item, const CRectCoor2& clip_rect);
+    [[nodiscard]] static CRectCoor2 AlphaBltDraw(XyBitmap* const bitmap, DrawItem& draw_item, const CRectCoor2& clip_rect);
+    [[nodiscard]] static CRectCoor2 AdditionDraw(XyBitmap* const bitmap, DrawItem& draw_item, const CRectCoor2& clip_rect);
     [[nodiscard]] const SharedPtrDrawItemHashKey& GetHashKey();
 
     [[nodiscard]] static DrawItem* CreateDrawItem(const SharedPtrOverlayPaintMachine& overlay_paint_machine,
                                                   const CRect& clipRect,
                                                   const SharedPtrCClipperPaintMachine& clipper,
-                                                  int xsub, int ysub,
-                                                  const DWORD* switchpts, bool fBody, bool fBorder);
+                                                  const int xsub, const int ysub,
+                                                  const DWORD* const switchpts, const bool fBody, const bool fBorder);
 };
 
 using SharedPtrDrawItem = ::boost::shared_ptr<DrawItem>;
@@ -79,7 +80,7 @@ public:
 public:
     void Draw(SharedPtrXyBitmap* bitmap, int* bitmap_identity_num);
 
-    void CreateHashKey(GroupedDrawItemsHashKey* key);
+    void CreateHashKey(GroupedDrawItemsHashKey* const key);
 };
 
 #endif // __DRAW_ITEM_21D18040_C396_4CA5_BFCE_5616A63F2C56_H__

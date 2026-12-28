@@ -27,7 +27,7 @@
 #include "TextFile.h"
 #include "Utf8.h"
 
-CTextFile::CTextFile(enc e)
+CTextFile::CTextFile(const enc e)
     : m_encoding(e), m_defaultencoding(e), m_offset(0), m_bufferPos(0), m_bufferCount(0)
 {
 }
@@ -94,18 +94,18 @@ CTextFile::CTextFile(enc e)
 
     if (e == UTF8)
     {
-        BYTE b[3U] = { 0xef, 0xbb, 0xbf };
-        Write(b, sizeof(b));
+        const std::array<BYTE, 3U> b{ 0xef, 0xbb, 0xbf };
+        Write(b.data(), static_cast<UINT>(b.size()));
     }
     else if (e == LE16)
     {
-        BYTE b[2U] = { 0xff, 0xfe };
-        Write(b, sizeof(b));
+        const std::array<BYTE, 2U> b{ 0xff, 0xfe };
+        Write(b.data(), static_cast<UINT>(b.size()));
     }
     else if (e == BE16)
     {
-        BYTE b[2U] = { 0xfe, 0xff };
-        Write(b, sizeof(b));
+        const std::array<BYTE, 2U> b{ 0xfe, 0xff };
+        Write(b.data(), static_cast<UINT>(b.size()));
     }
 
     m_encoding = e;
@@ -155,7 +155,7 @@ void CTextFile::SetEncoding(const enc e)
 [[nodiscard]] ULONGLONG CTextFile::Seek(LONGLONG lOff, const UINT nFrom)
 {
     ULONGLONG pos{ GetPosition() };
-    ULONGLONG len{ GetLength() };
+    const ULONGLONG len{ GetLength() };
 
     switch (nFrom)
     {
@@ -189,7 +189,7 @@ void CTextFile::WriteString(const LPCWSTR lpsz /*CStringW str*/)
     else if (m_encoding == UTF8)
     {
         str.Replace(L"\n", L"\r\n");
-        CW2AEX<1024> utf8(str, CP_UTF8);
+        const CW2AEX<1024> utf8(str, CP_UTF8);
         Write(utf8, std::strlen(utf8));
     }
     else if (m_encoding == LE16)
@@ -211,13 +211,13 @@ void CTextFile::WriteString(const LPCWSTR lpsz /*CStringW str*/)
 [[nodiscard]] bool CTextFile::ReadLine()
 {
     m_convertedBuffer.clear();
-    ULONGLONG startPos{ GetPosition() };
+    const ULONGLONG startPos{ GetPosition() };
 
     while (true)
     {
         if (m_bufferPos >= m_bufferCount)
         {
-            m_bufferCount = Read(m_readbuffer, sizeof(m_readbuffer));
+            m_bufferCount = Read(m_readbuffer.data(), static_cast<UINT>(m_readbuffer.size()));
             if (!m_bufferCount)
             {
                 return true;
@@ -249,35 +249,29 @@ void CTextFile::WriteString(const LPCWSTR lpsz /*CStringW str*/)
 
         if (c == CHARERR_NEED_MORE)
         {
-            std::size_t count{ m_bufferCount - m_bufferPos };
-            std::memmove(m_readbuffer, m_readbuffer + m_bufferPos, count);
-            m_bufferCount = count + Read(m_readbuffer + count, sizeof(m_readbuffer) - count);
+            const std::size_t count{ m_bufferCount - m_bufferPos };
+            std::memmove(m_readbuffer.data(), m_readbuffer.data() + m_bufferPos, count);
+            m_bufferCount = count + Read(m_readbuffer.data() + count, static_cast<UINT>(m_readbuffer.size() - count));
             m_bufferPos = 0;
-            if (m_bufferCount == count)
+            if (m_bufferCount != count)
             {
-                return true;
+                continue;
             }
+            // A truncated sequence at EOF is invalid, not an empty line.
+            m_bufferPos = count;
+            c = CHARERR_REOPEN;
+        }
+
+        if ((c == CHARERR_REOPEN) && !m_offset && (m_encoding == UTF8))
+        {
+            // Only unmarked UTF-8 is a guess. Reread this line as legacy bytes.
+            m_encoding = DEFAULT_ENCODING;
+            m_convertedBuffer.clear();
+            static_cast<void>(Seek(startPos, begin));
             continue;
         }
 
-        if (c == CHARERR_REOPEN)
-        {
-            if (m_offset)
-            {
-                // File had a BOM, so don't try to reopen as DEFAULT_ENCODING
-                c = '?';
-            }
-            else
-            {
-                // Switch to DEFAULT_ENCODING and read the line again
-                m_encoding = DEFAULT_ENCODING;
-                m_convertedBuffer.clear();
-                static_cast<void>(Seek(startPos, begin));
-                continue;
-            }
-        }
-
-        XY_LOG_ERROR("This character code '" << c << "'is out of UTF-16 accessible range");
+        XY_LOG_ERROR("Invalid character at byte " << GetPosition());
         m_convertedBuffer.push_back(L'?');
     }
 }
@@ -286,7 +280,7 @@ void CTextFile::WriteString(const LPCWSTR lpsz /*CStringW str*/)
 {
     if (m_encoding == UTF8)
     {
-        unsigned char c{ m_readbuffer[m_bufferPos++] };
+        const unsigned char c{ m_readbuffer[m_bufferPos++] };
         if (Utf8::isSingleByte(c))
         {
             return c;
@@ -296,14 +290,18 @@ void CTextFile::WriteString(const LPCWSTR lpsz /*CStringW str*/)
             return CHARERR_REOPEN;
         }
 
-        int nContinuationBytes{ Utf8::continuationBytes(c) };
+        const int nContinuationBytes{ Utf8::continuationBytes(c) };
         if (m_bufferCount - m_bufferPos < static_cast<std::size_t>(nContinuationBytes))
         {
             --m_bufferPos;
             return CHARERR_NEED_MORE;
         }
 
-        unsigned char* rdbuf{ m_readbuffer + m_bufferPos - 1U };
+        unsigned char* const rdbuf{ m_readbuffer.data() + m_bufferPos - 1U };
+        if (!Utf8::isValid(rdbuf, nContinuationBytes + 1))
+        {
+            return CHARERR_REOPEN;
+        }
         m_bufferPos += nContinuationBytes;
 
         switch (nContinuationBytes)
@@ -328,8 +326,8 @@ void CTextFile::WriteString(const LPCWSTR lpsz /*CStringW str*/)
         {
             return CHARERR_NEED_MORE;
         }
-        unsigned char c1{ m_readbuffer[m_bufferPos++] };
-        unsigned char c2{ m_readbuffer[m_bufferPos++] };
+        const unsigned char c1{ m_readbuffer[m_bufferPos++] };
+        const unsigned char c2{ m_readbuffer[m_bufferPos++] };
         return (c2 << 8) + c1;
     }
 
@@ -339,8 +337,8 @@ void CTextFile::WriteString(const LPCWSTR lpsz /*CStringW str*/)
         {
             return CHARERR_NEED_MORE;
         }
-        unsigned char c1{ m_readbuffer[m_bufferPos++] };
-        unsigned char c2{ m_readbuffer[m_bufferPos++] };
+        const unsigned char c1{ m_readbuffer[m_bufferPos++] };
+        const unsigned char c2{ m_readbuffer[m_bufferPos++] };
         return (c1 << 8) + c2;
     }
 
@@ -349,20 +347,20 @@ void CTextFile::WriteString(const LPCWSTR lpsz /*CStringW str*/)
 
 [[nodiscard]] BOOL CTextFile::ReadString(CStringW& str)
 {
-    bool fEOF{ ReadLine() };
+    const bool fEOF{ ReadLine() };
 
     str.Empty();
     if (!m_convertedBuffer.empty())
     {
         str.Append(&m_convertedBuffer[0U], m_convertedBuffer.size());
     }
-    return !fEOF;
+    return !fEOF || !m_convertedBuffer.empty();
 }
 
 //
 // CWebTextFile
 //
-CWebTextFile::CWebTextFile(CTextFile::enc e, LONGLONG llMaxSize)
+CWebTextFile::CWebTextFile(const CTextFile::enc e, const LONGLONG llMaxSize)
     : CTextFile(e), m_llMaxSize(llMaxSize)
 {
 }
@@ -380,17 +378,17 @@ CWebTextFile::CWebTextFile(CTextFile::enc e, LONGLONG llMaxSize)
     {
         CInternetSession is;
 
-        CAutoPtr<CStdioFile> f(is.OpenURL(fn, 1, INTERNET_FLAG_TRANSFER_BINARY | INTERNET_FLAG_EXISTING_CONNECT));
+        const CAutoPtr<CStdioFile> f(is.OpenURL(fn, 1, INTERNET_FLAG_TRANSFER_BINARY | INTERNET_FLAG_EXISTING_CONNECT));
         if (!f)
         {
             return (false);
         }
 
-        TCHAR path[MAX_PATH];
-        GetTempPath(MAX_PATH, path);
+        std::array<TCHAR, MAX_PATH> path{};
+        GetTempPath(MAX_PATH, path.data());
 
-        fn = path + fn.Mid(fn.ReverseFind('/') + 1);
-        int i{ fn.Find(_T("?")) };
+        fn = CString(path.data()) + fn.Mid(fn.ReverseFind('/') + 1);
+        const int i{ fn.Find(_T("?")) };
         if (i > 0)
         {
             fn = fn.Left(i);
@@ -402,15 +400,15 @@ CWebTextFile::CWebTextFile(CTextFile::enc e, LONGLONG llMaxSize)
             return (false);
         }
 
-        BYTE buff[1024U];
+        std::array<BYTE, 1024U> buff{};
         int len, total{ 0 };
-        while (((len = f->Read(buff, 1024)) == 1024) && ((m_llMaxSize < 0) || ((total += 1024) < m_llMaxSize)))
+        while (((len = f->Read(buff.data(), 1024)) == 1024) && ((m_llMaxSize < 0) || ((total += 1024) < m_llMaxSize)))
         {
-            temp.Write(buff, len);
+            temp.Write(buff.data(), len);
         }
         if (len > 0)
         {
-            temp.Write(buff, len);
+            temp.Write(buff.data(), len);
         }
 
         m_tempfn = fn;

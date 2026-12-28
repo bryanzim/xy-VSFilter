@@ -21,11 +21,16 @@
 
 #pragma once
 
+#include <array>
+
 class CDeCSSInputPin : public CTransformInputPin, public IKsPropertySet
 {
     int m_varient;
-    BYTE m_Challenge[10U], m_KeyCheck[5U], m_Key[10U];
-    BYTE m_DiscKey[6U], m_TitleKey[6U];
+    std::array<BYTE, 10U> m_Challenge{};
+    std::array<BYTE, 5U> m_KeyCheck{};
+    std::array<BYTE, 10U> m_Key{};
+    std::array<BYTE, 6U> m_DiscKey{};
+    std::array<BYTE, 6U> m_TitleKey{};
 
 protected:
     // return S_FALSE here if you don't want the base class
@@ -33,7 +38,7 @@ protected:
     virtual HRESULT Transform(IMediaSample* pSample) { return S_OK; }
 
 public:
-    CDeCSSInputPin(TCHAR* pObjectName, CTransformFilter* pFilter, HRESULT* phr, LPWSTR pName);
+    CDeCSSInputPin(TCHAR* const pObjectName, CTransformFilter* const pFilter, HRESULT* const phr, const LPWSTR pName);
 
     DECLARE_IUNKNOWN
     DECLSPEC_NOTHROW STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv);

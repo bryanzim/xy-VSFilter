@@ -68,7 +68,7 @@ CString Implode(CAtlList<CString>& sl, TCHAR sep)
 }
 */
 
-DWORD CharSetToCodePage(DWORD dwCharSet)
+DWORD CharSetToCodePage(const DWORD dwCharSet)
 {
     if (dwCharSet == CP_UTF8)
     {
@@ -85,10 +85,10 @@ DWORD CharSetToCodePage(DWORD dwCharSet)
 
 [[nodiscard]] CStringA ConvertMBCS(CStringA str, const DWORD SrcCharSet, const DWORD DstCharSet)
 {
-    WCHAR* utf16{ new WCHAR[str.GetLength() + 1] };
+    WCHAR* const utf16{ new WCHAR[str.GetLength() + 1] };
     std::memset(utf16, 0, (str.GetLength() + 1) * sizeof(WCHAR));
 
-    CHAR* mbcs{ new CHAR[str.GetLength() * 6 + 1] };
+    CHAR* const mbcs{ new CHAR[str.GetLength() * 6 + 1] };
     std::memset(mbcs, 0, str.GetLength() * 6 + 1);
 
     int len{ MultiByteToWideChar(
@@ -116,7 +116,7 @@ DWORD CharSetToCodePage(DWORD dwCharSet)
 
     for (int i{ 0 }; i < str.GetLength(); ++i)
     {
-        CHAR c{ str[i] };
+        const CHAR c{ str[i] };
         if (fRaw && (c == '+'))
         {
             urlstr += "%2B";
@@ -144,14 +144,14 @@ DWORD CharSetToCodePage(DWORD dwCharSet)
 {
     str.Replace("&amp;", "&");
 
-    CHAR* s{ str.GetBuffer(str.GetLength()) };
-    CHAR* e{ s + str.GetLength() };
+    CHAR* const s{ str.GetBuffer(str.GetLength()) };
+    CHAR* const e{ s + str.GetLength() };
     CHAR* s1{ s };
     CHAR* s2{ s };
     while (s1 < e)
     {
-        CHAR s11 = (s1 < e - 1) ? (__isascii(s1[1U]) && std::isupper(s1[1U]) ? std::tolower(s1[1U]) : s1[1U]) : 0;
-        CHAR s12 = (s1 < e - 2) ? (__isascii(s1[2U]) && std::isupper(s1[2U]) ? std::tolower(s1[2U]) : s1[2U]) : 0;
+        const CHAR s11{ static_cast<CHAR>((s1 < e - 1) ? (__isascii(s1[1U]) && std::isupper(s1[1U]) ? std::tolower(s1[1U]) : s1[1U]) : 0) };
+        const CHAR s12{ static_cast<CHAR>((s1 < e - 2) ? (__isascii(s1[2U]) && std::isupper(s1[2U]) ? std::tolower(s1[2U]) : s1[2U]) : 0) };
 
         if ((*s1 == '%') && (s1 < e - 2) && (((s1[1U] >= '0') && (s1[1U] <= '9')) || ((s11 >= 'a') && (s11 <= 'f'))) && (((s1[2U] >= '0') && (s1[2U] <= '9')) || ((s12 >= 'a') && (s12 <= 'f'))))
         {
@@ -204,18 +204,18 @@ DWORD CharSetToCodePage(DWORD dwCharSet)
     {
         i = tag.GetLength();
     }
-    CString type{ tag.Left(i).MakeLower() };
+    const CString type{ tag.Left(i).MakeLower() };
     tag = tag.Mid(i).Trim();
 
     while ((i = tag.Find('=')) > 0)
     {
-        CString attrib{ tag.Left(i).Trim().MakeLower() };
+        const CString attrib{ tag.Left(i).Trim().MakeLower() };
         tag = tag.Mid(i + 1);
         for (i = 0; (i < tag.GetLength()) && _istspace(tag[i]); ++i)
         {
             ;
         }
-        tag = i < tag.GetLength() ? tag.Mid(i) : _T("");
+        tag = (i < tag.GetLength()) ? tag.Mid(i) : CString(_T(""));
         if (!tag.IsEmpty() && (tag[0U] == '\"'))
         {
             tag = tag.Mid(1);
@@ -229,12 +229,12 @@ DWORD CharSetToCodePage(DWORD dwCharSet)
         {
             i = tag.GetLength();
         }
-        CString param{ tag.Left(i).Trim() };
+        const CString param{ tag.Left(i).Trim() };
         if (!param.IsEmpty())
         {
             attribs[attrib] = param;
         }
-        tag = i + 1 < tag.GetLength() ? tag.Mid(i + 1) : _T("");
+        tag = (i + 1 < tag.GetLength()) ? tag.Mid(i + 1) : CString(_T(""));
     }
 
     return (type);
@@ -265,9 +265,9 @@ DWORD CharSetToCodePage(DWORD dwCharSet)
     POSITION pos{ sl.GetHeadPosition() };
     while (pos)
     {
-        POSITION tmp{ pos };
-        CString& str{ sl.GetNext(pos) };
-        int len{ str.GetLength() };
+        const POSITION tmp{ pos };
+        const CString& str{ sl.GetNext(pos) };
+        const int len{ str.GetLength() };
         if ((len < minlen) || (len > maxlen))
         {
             sl.RemoveAt(tmp);

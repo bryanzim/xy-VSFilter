@@ -25,23 +25,23 @@
 
 namespace ssf
 {
-    Split::Split(LPCWSTR sep, CStringW str, std::size_t limit, SplitType type)
+    Split::Split(const LPCWSTR sep, const CStringW str, const std::size_t limit, const SplitType type)
     {
         DoSplit(sep, str, limit, type);
     }
 
-    Split::Split(WCHAR sep, CStringW str, std::size_t limit, SplitType type)
+    Split::Split(const WCHAR sep, const CStringW str, const std::size_t limit, const SplitType type)
     {
         DoSplit(CStringW(sep), str, limit, type);
     }
 
-    void Split::DoSplit(LPCWSTR sep, CStringW str, std::size_t limit, SplitType type)
+    void Split::DoSplit(const LPCWSTR sep, const CStringW str, const std::size_t limit, const SplitType type)
     {
         RemoveAll();
 
         if (std::size_t seplen{ std::wcslen(sep) })
         {
-            for (int i = 0, j = 0, len = str.GetLength();
+            for (int i{ 0 }, j{ 0 }, len{ str.GetLength() };
                  (i <= len) && ((limit == 0U) || (GetCount() < limit));
                  i = j + static_cast<int>(seplen))
             {
@@ -51,7 +51,7 @@ namespace ssf
                     j = len;
                 }
 
-                CStringW s{ i < j ? str.Mid(i, j - i) : L"" };
+                CStringW s{ (i < j) ? str.Mid(i, j - i) : CStringW(L"") };
 
                 switch (type)
                 {
@@ -76,7 +76,7 @@ namespace ssf
         }
     }
 
-    int Split::GetAtInt(std::size_t i)
+    int Split::GetAtInt(const std::size_t i)
     {
         if (i >= GetCount())
         {
@@ -85,7 +85,7 @@ namespace ssf
         return _wtoi(GetAt(i));
     }
 
-    float Split::GetAtFloat(std::size_t i)
+    float Split::GetAtFloat(const std::size_t i)
     {
         if (i >= GetCount())
         {

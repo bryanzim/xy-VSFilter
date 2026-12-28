@@ -9,7 +9,7 @@
 #define TRACE_RENDERER_REQUEST_TIMING(msg)
 #endif
 
-XySubRenderProviderWrapper::XySubRenderProviderWrapper(ISubPicProviderEx* provider, HRESULT* phr /*=NULL*/)
+XySubRenderProviderWrapper::XySubRenderProviderWrapper(ISubPicProviderEx* const provider, HRESULT* phr /*=NULL*/)
     : CUnknown(NAME("XySubRenderProviderWrapper"), nullptr, phr), m_consumer(nullptr), m_provider(provider), m_use_dst_alpha(false)
 {
     HRESULT hr{ NOERROR };
@@ -58,7 +58,7 @@ XySubRenderProviderWrapper::XySubRenderProviderWrapper(ISubPicProviderEx* provid
         return hr;
     }
 
-    CRect output_rect, subtitle_target_rect;
+    const CRect output_rect;
     CSize original_video_size;
     bool use_dst_alpha{ false };
     ASSERT(m_consumer);
@@ -88,13 +88,13 @@ XySubRenderProviderWrapper::XySubRenderProviderWrapper(ISubPicProviderEx* provid
         }
     }
 
-    POSITION pos{ m_provider->GetStartPosition(now, fps) };
+    const POSITION pos{ m_provider->GetStartPosition(now, fps) };
     if (!pos)
     {
         return S_FALSE;
     }
-    REFERENCE_TIME start{ m_provider->GetStart(pos, fps) };
-    REFERENCE_TIME stop{ m_provider->GetStop(pos, fps) }; // fixme: have to get start stop twice
+    const REFERENCE_TIME start{ m_provider->GetStart(pos, fps) };
+    const REFERENCE_TIME stop{ m_provider->GetStop(pos, fps) }; // fixme: have to get start stop twice
     if (!((start <= now) && (now < stop)))
     {
         return S_FALSE;
@@ -137,21 +137,21 @@ XySubRenderProviderWrapper::XySubRenderProviderWrapper(ISubPicProviderEx* provid
         return hr;
     }
 
-    CMemSubPic* mem_subpic{ dynamic_cast<CMemSubPic*>(static_cast<ISubPicEx*>(m_pSubPic)) };
+    CMemSubPic* const mem_subpic{ dynamic_cast<CMemSubPic*>(static_cast<ISubPicEx*>(m_pSubPic)) };
     ASSERT(mem_subpic);
     SubPicDesc spd;
     if (SUCCEEDED(m_pSubPic->Lock(spd)))
     {
         CAtlList<CRect> rectList;
-        DWORD color{ 0xFF000000U };
+        const DWORD color{ 0xFF000000U };
         if (SUCCEEDED(m_pSubPic->ClearDirtyRect(color)))
         {
             hr = m_provider->RenderEx(spd, now, fps, rectList);
 
             if (!m_provider->IsAnimated(pos))
             {
-                REFERENCE_TIME start{ m_provider->GetStart(pos, fps) };
-                REFERENCE_TIME stop{ m_provider->GetStop(pos, fps) };
+                const REFERENCE_TIME start{ m_provider->GetStart(pos, fps) };
+                const REFERENCE_TIME stop{ m_provider->GetStop(pos, fps) };
                 XY_LOG_TRACE(XY_LOG_VAR_2_STR(start) << XY_LOG_VAR_2_STR(stop));
                 m_pSubPic->SetStart(start);
                 m_pSubPic->SetStop(stop);
@@ -198,7 +198,7 @@ XySubRenderProviderWrapper::XySubRenderProviderWrapper(ISubPicProviderEx* provid
     m_provider->Unlock();
     if (hr == S_OK)
     {
-        CRect video_rect(CPoint(0, 0), m_original_video_size);
+        const CRect video_rect(CPoint(0, 0), m_original_video_size);
         m_xy_sub_render_frame = DEBUG_NEW XySubRenderFrameWrapper(mem_subpic, video_rect, video_rect, now, &hr);
     }
     else
@@ -244,7 +244,7 @@ XySubRenderProviderWrapper::XySubRenderProviderWrapper(ISubPicProviderEx* provid
 //
 // XySubRenderProviderWrapper2
 //
-XySubRenderProviderWrapper2::XySubRenderProviderWrapper2(ISubPicProviderEx2* provider, HRESULT* phr /*=NULL*/)
+XySubRenderProviderWrapper2::XySubRenderProviderWrapper2(ISubPicProviderEx2* const provider, HRESULT* phr /*=NULL*/)
     : CUnknown(NAME("XySubRenderProviderWrapper2"), nullptr, phr), m_consumer(nullptr), m_provider(provider), m_start(0), m_stop(0), m_use_dst_alpha(0), m_render_to_original_video_size(0), m_fps(0), m_max_bitmap_count2(0)
 {
     HRESULT hr{ NOERROR };
@@ -346,7 +346,7 @@ XySubRenderProviderWrapper2::XySubRenderProviderWrapper2(ISubPicProviderEx2* pro
     }
     if (should_invalidate_allocator)
     {
-        CSize max_size{ m_subtitle_target_rect.right, m_subtitle_target_rect.bottom };
+        const CSize max_size{ m_subtitle_target_rect.right, m_subtitle_target_rect.bottom };
 
         m_allocator = DEBUG_NEW CPooledSubPicAllocator(MSP_RGB32, max_size, 2);
         ASSERT(m_allocator);
@@ -355,14 +355,14 @@ XySubRenderProviderWrapper2::XySubRenderProviderWrapper2(ISubPicProviderEx2* pro
         m_allocator->SetCurVidRect(CRect(CPoint(0, 0), max_size));
     }
 
-    POSITION pos{ m_provider->GetStartPosition(now, fps) };
+    const POSITION pos{ m_provider->GetStartPosition(now, fps) };
     if (!pos)
     {
         XY_LOG_TRACE("No subtitles at " << XY_LOG_VAR_2_STR(now));
         return S_FALSE;
     }
-    REFERENCE_TIME start{ m_provider->GetStart(pos, fps) };
-    REFERENCE_TIME stop{ m_provider->GetStop(pos, fps) }; // fixme: have to get start stop twice
+    const REFERENCE_TIME start{ m_provider->GetStart(pos, fps) };
+    const REFERENCE_TIME stop{ m_provider->GetStop(pos, fps) }; // fixme: have to get start stop twice
     if (!((start <= now) && (now < stop)))
     {
         XY_LOG_TRACE("No subtitles at " << XY_LOG_VAR_2_STR(now));
@@ -413,7 +413,7 @@ XySubRenderProviderWrapper2::XySubRenderProviderWrapper2(ISubPicProviderEx2* pro
         return hr;
     }
 
-    int spd_type{ m_use_dst_alpha ? MSP_RGBA : MSP_RGBA_F };
+    const int spd_type{ m_use_dst_alpha ? MSP_RGBA : MSP_RGBA_F };
     hr = m_provider->RenderEx(&m_xy_sub_render_frame, spd_type,
                               m_output_rect, m_subtitle_target_rect,
                               m_original_video_size, now, m_fps);
@@ -480,7 +480,7 @@ XySubRenderProviderWrapper2::XySubRenderProviderWrapper2(ISubPicProviderEx2* pro
             XY_LOG_ERROR("Failed to lock spd. " << XY_LOG_VAR_2_STR(hr));
             return hr;
         }
-        DWORD color{ 0x00000000U };
+        const DWORD color{ 0x00000000U };
         hr = m_subpic->ClearDirtyRect(color);
         if (FAILED(hr))
         {
@@ -513,7 +513,7 @@ XySubRenderProviderWrapper2::XySubRenderProviderWrapper2(ISubPicProviderEx2* pro
         }
         hr = m_subpic->GetDirtyRect(&dirty_rect);
         ASSERT(SUCCEEDED(hr));
-        CMemSubPic* mem_subpic{ dynamic_cast<CMemSubPic*>(static_cast<ISubPicEx*>(m_subpic)) };
+        CMemSubPic* const mem_subpic{ dynamic_cast<CMemSubPic*>(static_cast<ISubPicEx*>(m_subpic)) };
         ASSERT(mem_subpic);
 
         m_xy_sub_render_frame = DEBUG_NEW XySubRenderFrameWrapper(mem_subpic, m_output_rect, m_subtitle_target_rect, s_combined_bitmap_id++, &hr);

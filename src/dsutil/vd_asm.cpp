@@ -28,7 +28,7 @@
 #pragma warning(disable : 4799) // no emms... blahblahblah
 
 #ifndef _WIN64
-void __declspec(naked) yuvtoyuy2row_MMX(BYTE* dst, BYTE* srcy, BYTE* srcu, BYTE* srcv, DWORD width)
+void __declspec(naked) yuvtoyuy2row_MMX(BYTE* const dst, BYTE* const srcy, BYTE* const srcu, BYTE* const srcv, const DWORD width)
 {
     __asm {
 		push	ebp
@@ -76,7 +76,7 @@ yuvtoyuy2row_loop:
 
 static const __int64 yuvtoyuy2row_avg_mask{ 0x7f7f7f7f7f7f7f7fi64 };
 
-void __declspec(naked) yuvtoyuy2row_avg_MMX(BYTE* dst, BYTE* srcy, BYTE* srcu, BYTE* srcv, const DWORD width, const DWORD pitchuv)
+void __declspec(naked) yuvtoyuy2row_avg_MMX(BYTE* const dst, BYTE* const srcy, BYTE* const srcu, BYTE* const srcv, const DWORD width, const DWORD pitchuv)
 {
     __asm {
 		push	ebp
@@ -277,9 +277,9 @@ one:
     ;
 }
 
-void __declspec(naked) yv12_yuy2_sse2(const BYTE* Y, const BYTE* U, const BYTE* V,
+void __declspec(naked) yv12_yuy2_sse2(const BYTE* const Y, const BYTE* const U, const BYTE* const V,
                                       const int halfstride, const unsigned halfwidth, const unsigned height,
-                                      BYTE* YUY2, const int d_stride)
+                                      BYTE* const YUY2, const int d_stride)
 {
     __asm {
 		push	ebx
@@ -341,9 +341,9 @@ done:
     ;
 }
 
-void __declspec(naked) yv12_yuy2_sse2_interlaced(const BYTE* Y, const BYTE* U, const BYTE* V,
+void __declspec(naked) yv12_yuy2_sse2_interlaced(const BYTE* const Y, const BYTE* const U, const BYTE* const V,
                                                  const int halfstride, const unsigned halfwidth, const unsigned height,
-                                                 BYTE* YUY2, const int d_stride)
+                                                 BYTE* const YUY2, const int d_stride)
 {
     __asm {
 		push	ebx

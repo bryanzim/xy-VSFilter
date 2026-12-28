@@ -23,7 +23,7 @@
 //
 
 #include "StdAfx.h"
-#include <math.h>
+#include <cmath>
 #include <afxdlgs.h>
 #include "StyleEditorDialog.h"
 
@@ -49,7 +49,7 @@ CStyleEditorPPage::CStyleEditorPPage()
 {
 }
 
-CStyleEditorPPage::CStyleEditorPPage(CString title, const STSStyle* pstss)
+CStyleEditorPPage::CStyleEditorPPage(const CString title, const STSStyle* const pstss)
     : CPropertyPage(CStyleEditorPPage::IDD), m_title(title), m_stss(*pstss), m_iCharset(0), m_spacing(0), m_angle(0), m_scalex(0), m_scaley(0), m_borderstyle(0), m_borderwidth(0), m_shadowdepth(0), m_screenalignment(0), m_margin(0, 0, 0, 0), m_linkalphasliders(FALSE)
 {
     m_pPSP->pszTitle = m_title;
@@ -61,7 +61,7 @@ CStyleEditorPPage::~CStyleEditorPPage()
 {
 }
 
-void CStyleEditorPPage::init(CString title, const STSStyle* pstss)
+void CStyleEditorPPage::init(const CString title, const STSStyle* const pstss)
 {
     m_title = title;
     m_stss = *pstss;
@@ -311,7 +311,7 @@ void CStyleEditorPPage::OnHScroll(const UINT nSBCode, const UINT nPos, CScrollBa
 {
     if (m_linkalphasliders && pScrollBar)
     {
-        int pos{ (reinterpret_cast<CSliderCtrl*>(pScrollBar))->GetPos() };
+        const int pos{ (reinterpret_cast<CSliderCtrl*>(pScrollBar))->GetPos() };
         for (int i{ 0 }; i < 4; ++i)
         {
             m_alphasliders[i].SetPos(pos);

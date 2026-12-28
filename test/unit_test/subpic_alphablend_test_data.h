@@ -79,7 +79,7 @@ public:
         return os.str();
     }
     template <typename T>
-    [[nodiscard]] std::ostream& GetBufString(std::ostream& os, T* buf) const
+    [[nodiscard]] std::ostream& GetBufString(std::ostream& os, T* const buf) const
     {
         os << std::hex;
         for (int i{ 0 }; i < pitch; ++i)
@@ -113,14 +113,14 @@ protected:
     {
     }
 
-    [[nodiscard]] const AlphaSrcDstTestData& GetZeroData(int pitch)
+    [[nodiscard]] const AlphaSrcDstTestData& GetZeroData(const int pitch)
 
     {
         data1.pitch = pitch;
         data1.FillZero();
         return data1;
     }
-    [[nodiscard]] const AlphaSrcDstTestData& GetRandomData(int pitch)
+    [[nodiscard]] const AlphaSrcDstTestData& GetRandomData(const int pitch)
     {
         data1.pitch = pitch;
         data1.FillRandomByte();
@@ -128,7 +128,7 @@ protected:
     }
 
     // src <= 255-alpha
-    [[nodiscard]] const AlphaSrcDstTestData& GetRandomAuv12Data(int pitch)
+    [[nodiscard]] const AlphaSrcDstTestData& GetRandomAuv12Data(const int pitch)
     {
         data1.pitch = pitch;
         data1.FillRandomByte();
@@ -141,14 +141,14 @@ protected:
     }
 
     // src <= 255-avg(alpha[0]+alpha[1]+alpha[0+pitch]+alpha[1+pitch])
-    [[nodiscard]] const AlphaSrcDstTestData& GetRandomAnvxxData(int pitch)
+    [[nodiscard]] const AlphaSrcDstTestData& GetRandomAnvxxData(const int pitch)
     {
         data1.pitch = pitch;
         data1.FillRandomByte();
 
         for (int i{ 0 }; i < AlphaSrcDstTestData::BUF_SIZE; i += 2)
         {
-            unsigned int ia{ (
+            const unsigned int ia{ (
                                  (data1.alpha[i] + data1.alpha[i + pitch] + 1) / 2 +
                                  (data1.alpha[i + 1] + data1.alpha[i + 1 + pitch] + 1) / 2 + 1) /
                              2 };
@@ -159,7 +159,7 @@ protected:
     }
 
     // src <= 255-avg(alpha[-1], alpha[0], alpha[1], alpha[-1+pitch], alpha[0+pitch], alpha[1+pitch])
-    [[nodiscard]] const AlphaSrcDstTestData& GetRandomAnvxxData2(int pitch)
+    [[nodiscard]] const AlphaSrcDstTestData& GetRandomAnvxxData2(const int pitch)
     {
         data1.pitch = pitch;
         data1.FillRandomByte();
@@ -239,7 +239,7 @@ public:
     }
 
     template <typename T>
-    [[nodiscard]] std::stringstream& GetBufString(std::stringstream& os, T* buf)
+    [[nodiscard]] std::stringstream& GetBufString(std::stringstream& os, T* const buf)
     {
         os << std::hex;
         for (int i{ 0 }; i < w; ++i)

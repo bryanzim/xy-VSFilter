@@ -50,9 +50,9 @@ namespace ssf
         explicit Stream();
         virtual ~Stream();
 
-        static bool IsWhiteSpace(int c, LPCWSTR morechars = nullptr);
+        [[nodiscard]] static bool IsWhiteSpace(const int c, const LPCWSTR morechars = nullptr);
 
-        void ThrowError(LPCTSTR fmt, ...);
+        void ThrowError(const LPCTSTR fmt, ...);
     };
 
     class InputStream : public Stream
@@ -71,7 +71,7 @@ namespace ssf
 
         int PeekChar(), GetChar();
 
-        int SkipWhiteSpace(LPCWSTR morechars = nullptr);
+        int SkipWhiteSpace(const LPCWSTR morechars = nullptr);
     };
 
     class FileInputStream : public InputStream
@@ -82,7 +82,7 @@ namespace ssf
         int NextByte();
 
     public:
-        explicit FileInputStream(const TCHAR* fn);
+        explicit FileInputStream(const TCHAR* const fn);
         ~FileInputStream();
     };
 
@@ -96,7 +96,7 @@ namespace ssf
         int NextByte();
 
     public:
-        MemoryInputStream(BYTE* pBytes, int len, bool fCopy, bool fFree);
+        MemoryInputStream(BYTE* const pBytes, const int len, const bool fCopy, const bool fFree);
         ~MemoryInputStream();
     };
 
@@ -109,7 +109,7 @@ namespace ssf
         int NextByte();
 
     public:
-        explicit WCharInputStream(CStringW str);
+        explicit WCharInputStream(const CStringW str);
     };
 
     class OutputStream : public Stream
@@ -117,14 +117,14 @@ namespace ssf
         bool m_bof;
 
     protected:
-        virtual void NextByte(int b) = 0;
+        virtual void NextByte(const int b) = 0;
 
     public:
-        explicit OutputStream(encoding_t e);
+        explicit OutputStream(const encoding_t e);
         virtual ~OutputStream();
 
-        void PutChar(WCHAR c);
-        void PutString(LPCWSTR fmt, ...);
+        void PutChar(const WCHAR c);
+        void PutString(const LPCWSTR fmt, ...);
     };
 
     class WCharOutputStream : public OutputStream
@@ -132,12 +132,12 @@ namespace ssf
         CStringW m_str;
 
     protected:
-        void NextByte(int b);
+        void NextByte(const int b);
 
     public:
         explicit WCharOutputStream();
 
-        const CStringW& GetString() { return m_str; }
+        [[nodiscard]] constexpr const CStringW& GetString() const { return m_str; }
     };
 
     class DebugOutputStream : public OutputStream
@@ -145,7 +145,7 @@ namespace ssf
         CStringW m_str;
 
     protected:
-        void NextByte(int b);
+        void NextByte(const int b);
 
     public:
         explicit DebugOutputStream();

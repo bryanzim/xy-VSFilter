@@ -3,20 +3,20 @@
 
 #include <gtest/gtest.h>
 #include <wtypes.h>
-#include <math.h>
+#include <cmath>
 #include <xmmintrin.h>
 #include "xy_malloc.h"
 
-void xy_filter_one_line_c(float* dst, int width, const float* filter, int filter_width);
-void xy_filter_sse(float* dst, int width, int height, int stride, const float* filter, int filter_width);
-void xy_filter_one_line_sse(float* dst, const int width, const float* filter, const int filter_width)
+void xy_filter_one_line_c(float* const dst, const int width, const float* const filter, const int filter_width);
+void xy_filter_sse(float* const dst, const int width, const int height, const int stride, const float* const filter, const int filter_width);
+void xy_filter_one_line_sse(float* const dst, const int width, const float* const filter, const int filter_width)
 {
     xy_filter_sse(dst, width, 1, ((width * 4) + 15) & ~15, filter, filter_width);
 }
-void xy_filter_one_line_sse_v6(float* dst, int width, const float* filter, int filter_width);
+void xy_filter_one_line_sse_v6(float* const dst, const int width, const float* const filter, const int filter_width);
 
 template <typename T>
-[[nodiscard]] std::ostream& GetBufString(std::ostream& os, T* buf, const int len)
+[[nodiscard]] std::ostream& GetBufString(std::ostream& os, T* const buf, const int len)
 {
     for (int i{ 0 }; i < len; ++i)
     {
@@ -36,7 +36,7 @@ template <typename T>
 
     assert(((maxUlps > 0) && (maxUlps < 4 * 1024 * 1024)));
 
-    int aInt{ *reinterpret_cast<int*>(&A) };
+    int aInt{ *reinterpret_cast<const int*>(&A) };
 
     // Make aInt lexicographically ordered as a twos-complement int
 
@@ -48,14 +48,14 @@ template <typename T>
 
     // Make bInt lexicographically ordered as a twos-complement int
 
-    int bInt{ *reinterpret_cast<int*>(&B) };
+    int bInt{ *reinterpret_cast<const int*>(&B) };
 
     if (bInt < 0)
     {
         bInt = 0x80000000 - bInt;
     }
 
-    int intDiff{ std::abs(aInt - bInt) };
+    const int intDiff{ std::abs(aInt - bInt) };
 
     if (intDiff <= maxUlps)
     {
@@ -122,7 +122,7 @@ public:
         return true;
     }
 
-    void FillRandData(int w, int h, int filter_width)
+    void FillRandData(const int w, const int h, const int filter_width)
     {
         this->w = w;
         this->h = h;
@@ -134,7 +134,7 @@ public:
 
         for (int i{ 0 }; i < h; ++i)
         {
-            float* data2{ reinterpret_cast<float*>((static_cast<PUINT8>(data) + i * pitch)) };
+            float* const data2{ reinterpret_cast<float*>((static_cast<PUINT8>(data) + i * pitch)) };
             for (int j{ 0 }; j < w + filter_width; ++j)
             {
                 data2[j] = rand() & 0xFF;
@@ -194,7 +194,7 @@ protected:
 
 TEST_F(XyFilterTest, c_vs_sse)
 {
-    int LOOP_NUM{ 10 };
+    const int LOOP_NUM{ 10 };
     for (int WIDTH{ 4 }; WIDTH < 256; WIDTH += 4)
     {
         for (int FILTER_WIDTH{ 3 }; FILTER_WIDTH < 32; ++FILTER_WIDTH)
@@ -219,7 +219,7 @@ TEST_F(XyFilterTest, c_vs_sse)
 
 TEST_F(XyFilterTest, sse_vs_sse_v6)
 {
-    int LOOP_NUM{ 10 };
+    const int LOOP_NUM{ 10 };
     for (int WIDTH{ 4 }; WIDTH < 256; WIDTH += 4)
     {
         for (int FILTER_WIDTH{ 3 }; FILTER_WIDTH < 32; ++FILTER_WIDTH)

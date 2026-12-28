@@ -232,7 +232,7 @@ CSubPicExImpl::CSubPicExImpl()
 
 [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP CSubPicExImpl::SetDirtyRect(RECT* pDirtyRect)
 {
-    HRESULT hr{ CSubPicImplHelper::SetDirtyRect(pDirtyRect) };
+    const HRESULT hr{ CSubPicImplHelper::SetDirtyRect(pDirtyRect) };
     if (hr && pDirtyRect)
     {
         m_rectListDirty.RemoveAll();
@@ -292,7 +292,7 @@ CSubPicExImpl::CSubPicExImpl()
 // CSubPicAllocatorImpl
 //
 
-CSubPicAllocatorImpl::CSubPicAllocatorImpl(SIZE cursize, bool fDynamicWriteOnly, bool fPow2Textures)
+CSubPicAllocatorImpl::CSubPicAllocatorImpl(const SIZE cursize, const bool fDynamicWriteOnly, const bool fPow2Textures)
     : CUnknown(NAME("ISubPicAllocatorImpl"), nullptr), m_cursize(cursize), m_fDynamicWriteOnly(fDynamicWriteOnly), m_fPow2Textures(fPow2Textures)
 {
     m_curvidrect = CRect(CPoint(0, 0), m_cursize);
@@ -374,7 +374,7 @@ CSubPicAllocatorImpl::CSubPicAllocatorImpl(SIZE cursize, bool fDynamicWriteOnly,
 // CSubPicExAllocatorImpl
 //
 
-CSubPicExAllocatorImpl::CSubPicExAllocatorImpl(SIZE cursize, bool fDynamicWriteOnly, bool fPow2Textures)
+CSubPicExAllocatorImpl::CSubPicExAllocatorImpl(const SIZE cursize, const bool fDynamicWriteOnly, const bool fPow2Textures)
     : CUnknown(NAME("CSubPicExAllocatorImpl"), nullptr), m_cursize(cursize), m_fDynamicWriteOnly(fDynamicWriteOnly), m_fPow2Textures(fPow2Textures)
 {
 }
@@ -410,7 +410,7 @@ CSubPicExAllocatorImpl::CSubPicExAllocatorImpl(SIZE cursize, bool fDynamicWriteO
     else
     {
         ISubPicEx* temp;
-        HRESULT result{ GetStaticEx(&temp) };
+        const HRESULT result{ GetStaticEx(&temp) };
         *ppSubPic = temp;
         return result;
     }
@@ -425,7 +425,7 @@ CSubPicExAllocatorImpl::CSubPicExAllocatorImpl(SIZE cursize, bool fDynamicWriteO
     else
     {
         ISubPicEx* temp;
-        HRESULT result{ AllocDynamicEx(&temp) };
+        const HRESULT result{ AllocDynamicEx(&temp) };
         *ppSubPic = temp;
         return result;
     }
@@ -493,7 +493,7 @@ CSubPicExAllocatorImpl::CSubPicExAllocatorImpl(SIZE cursize, bool fDynamicWriteO
     else
     {
         ISubPicEx* temp;
-        bool result{ AllocEx(fStatic, &temp) };
+        const bool result{ AllocEx(fStatic, &temp) };
         *ppSubPic = temp;
         return result;
     }

@@ -41,16 +41,16 @@ namespace ssf
 
         virtual void RemoveAll();
 
-        void SetPredefined(bool predefined) { m_predefined = predefined; }
+        void SetPredefined(const bool predefined) { m_predefined = predefined; }
 
         void Commit();
         void Rollback();
 
         Reference* CreateRootRef();
-        Reference* GetRootRef() const;
-        Reference* CreateRef(Definition* pParentDef);
-        Definition* CreateDef(Reference* pParentRef = nullptr, CStringW type = L"", CStringW name = L"", NodePriority priority = PNormal);
-        Definition* GetDefByName(CStringW name) const;
+        [[nodiscard]] Reference* GetRootRef() const;
+        Reference* CreateRef(Definition* const pParentDef);
+        Definition* CreateDef(Reference* const pParentRef = nullptr, const CStringW type = L"", CStringW name = L"", const NodePriority priority = PNormal);
+        [[nodiscard]] Definition* GetDefByName(CStringW name) const;
         void GetNewDefs(CAtlList<Definition*>& defs);
 
         void Dump(OutputStream& s) const;

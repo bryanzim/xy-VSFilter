@@ -21,8 +21,8 @@
 
 #include "stdafx.h"
 #include <algorithm>
-#include <math.h>
-#include <time.h>
+#include <cmath>
+#include <ctime>
 #include "RTS.h"
 #include "GdiTextRenderer.h"
 #include "draw_item.h"
@@ -31,6 +31,7 @@
 #include "xy_overlay_paint_machine.h"
 #include "xy_clipper_paint_machine.h"
 #include "..\dsutil\DSUtil.h"
+#include <array>
 
 #if ENABLE_XY_LOG_TEXT_PARSER
 #define TRACE_PARSER(msg) XY_LOG_TRACE(msg)
@@ -53,7 +54,7 @@ const double MAX_SUB_PIXEL_F{ 8.0 };
 static HDC g_hDC;
 static int g_hDC_refcnt{ 0 };
 
-[[nodiscard]] static long revcolor(const long c)
+[[nodiscard]] static constexpr long revcolor(const long c)
 
 {
     return ((c & 0xff0000) >> 16) + (c & 0xff00) + ((c & 0xff) << 16);
@@ -74,7 +75,7 @@ static int g_hDC_refcnt{ 0 };
 // Skip all trailing whitespace
 [[nodiscard]] inline CStringW::PCXSTR SkipWhiteSpaceRight(const CStringW& str)
 {
-    CStringW::PCXSTR psz{ str.GetString() };
+    const CStringW::PCXSTR psz{ str.GetString() };
     CStringW::PCXSTR pszLast{ psz + str.GetLength() - 1 };
     while (iswspace(*pszLast))
     {
@@ -135,7 +136,7 @@ CMyFont::CMyFont(const STSStyleBase& style)
         _tcscpy(lf.lfFaceName, _T("Arial"));
         VERIFY(CreateFontIndirect(&lf));
     }
-    HFONT hOldFont{ SelectFont(g_hDC, *this) };
+    const HFONT hOldFont{ SelectFont(g_hDC, *this) };
     TEXTMETRIC tm;
     GetTextMetrics(g_hDC, &tm);
     m_ascent = ((tm.tmAscent + 4) >> 3);
@@ -145,9 +146,9 @@ CMyFont::CMyFont(const STSStyleBase& style)
 
 // CWord
 
-CWord::CWord(const FwSTSStyle& style, const CStringW& str, int ktype, int kstart, int kend, double target_scale_x /*=1.0*/, double target_scale_y /*=1.0*/
+CWord::CWord(const FwSTSStyle& style, const CStringW& str, const int ktype, const int kstart, const int kend, const double target_scale_x /*=1.0*/, const double target_scale_y /*=1.0*/
              ,
-             bool round_to_whole_pixel_after_scale_to_target /*=false*/)
+             const bool round_to_whole_pixel_after_scale_to_target /*=false*/)
     : m_str(DEBUG_NEW CStringW(str)), m_fWhiteSpaceChar(false), m_fLineBreak(false), m_style(style), m_ktype(ktype), m_kstart(kstart), m_kend(kend), m_width(0), m_ascent(0), m_descent(0), m_target_scale_x(target_scale_x), m_target_scale_y(target_scale_y), m_round_to_whole_pixel_after_scale_to_target(round_to_whole_pixel_after_scale_to_target)
 //, m_pOpaqueBox(NULL)
 {
@@ -189,7 +190,7 @@ CWord::~CWord()
         return (false);
     }
     m_fWhiteSpaceChar = m_fWhiteSpaceChar && w->m_fWhiteSpaceChar;
-    CStringW* str{ DEBUG_NEW CStringW() }; // Fix me: anyway to avoid this flyweight update?
+    CStringW* const str{ DEBUG_NEW CStringW() }; // Fix me: anyway to avoid this flyweight update?
     ASSERT(str);
     *str = m_str.Get();
     *str += w->m_str.Get();
@@ -202,13 +203,13 @@ void CWord::PaintFromOverlay(const CPointCoor2& p, const CPointCoor2& trans_org2
 {
     if (SubpixelPositionControler::GetGlobalControler().UseBilinearShift())
     {
-        CPoint psub{ SubpixelPositionControler::GetGlobalControler().GetSubpixel(p) };
+        const CPoint psub{ SubpixelPositionControler::GetGlobalControler().GetSubpixel(p) };
         if (((psub.x != (p.x & SubpixelPositionControler::EIGHT_X_EIGHT_MASK)) ||
              (psub.y != (p.y & SubpixelPositionControler::EIGHT_X_EIGHT_MASK))))
         {
             overlay.reset(overlay->GetSubpixelVariance((p.x & SubpixelPositionControler::EIGHT_X_EIGHT_MASK) - psub.x,
                                                        (p.y & SubpixelPositionControler::EIGHT_X_EIGHT_MASK) - psub.y));
-            OverlayMruCache* overlay_cache{ CacheManager::GetSubpixelVarianceCache() };
+            OverlayMruCache* const overlay_cache{ CacheManager::GetSubpixelVarianceCache() };
             static_cast<void>(overlay_cache->UpdateCache(subpixel_variance_key, overlay));
         }
     }
@@ -234,30 +235,30 @@ void CWord::PaintFromNoneBluredOverlay(const SharedPtrOverlay raterize_result, c
     {
         *overlay = raterize_result;
     }
-    OverlayMruCache* overlay_cache{ CacheManager::GetOverlayMruCache() };
+    OverlayMruCache* const overlay_cache{ CacheManager::GetOverlayMruCache() };
     static_cast<void>(overlay_cache->UpdateCache(overlay_key, *overlay));
 }
 
-[[nodiscard]] bool CWord::PaintFromScanLineData2(const CPointCoor2& psub, const ScanLineData2& scan_line_data2, const OverlayKey& key, SharedPtrOverlay* overlay)
+[[nodiscard]] bool CWord::PaintFromScanLineData2(const CPointCoor2& psub, const ScanLineData2& scan_line_data2, const OverlayKey& key, SharedPtrOverlay* const overlay)
 {
-    SharedPtrOverlay raterize_result(DEBUG_NEW Overlay());
+    const SharedPtrOverlay raterize_result(DEBUG_NEW Overlay());
     if (!Rasterizer::Rasterize(scan_line_data2, psub.x, psub.y, raterize_result))
     {
         return false;
     }
-    OverlayNoBlurMruCache* overlay_no_blur_cache{ CacheManager::GetOverlayNoBlurMruCache() };
+    OverlayNoBlurMruCache* const overlay_no_blur_cache{ CacheManager::GetOverlayNoBlurMruCache() };
     static_cast<void>(overlay_no_blur_cache->UpdateCache(key, raterize_result));
     PaintFromNoneBluredOverlay(raterize_result, key, overlay);
     return true;
 }
 
-[[nodiscard]] bool CWord::PaintFromPathData(const CPointCoor2& psub, const CPointCoor2& trans_org, const PathData& path_data, const OverlayKey& key, SharedPtrOverlay* overlay)
+[[nodiscard]] bool CWord::PaintFromPathData(const CPointCoor2& psub, const CPointCoor2& trans_org, const PathData& path_data, const OverlayKey& key, SharedPtrOverlay* const overlay)
 {
     bool result{ false };
 
-    PathData* path_data2{ DEBUG_NEW PathData(path_data) }; // fix me: this copy operation can be saved if no transform is needed
-    SharedPtrConstPathData shared_ptr_path_data2{ path_data2 };
-    bool need_transform{ NeedTransform() };
+    PathData* const path_data2{ DEBUG_NEW PathData(path_data) }; // fix me: this copy operation can be saved if no transform is needed
+    const SharedPtrConstPathData shared_ptr_path_data2{ path_data2 };
+    const bool need_transform{ NeedTransform() };
     if (need_transform)
     {
         Transform(path_data2, CPoint(trans_org.x * MAX_SUB_PIXEL, trans_org.y * MAX_SUB_PIXEL));
@@ -269,27 +270,27 @@ void CWord::PaintFromNoneBluredOverlay(const SharedPtrOverlay raterize_result, c
 
     int border_x{ static_cast<int>(m_style.get().outlineWidthX * m_target_scale_x + 0.5) }; // fix me: rounding err
     int border_y{ static_cast<int>(m_style.get().outlineWidthY * m_target_scale_y + 0.5) }; // fix me: rounding err
-    int wide_border{ border_x > border_y ? border_x : border_y };
     if (m_style.get().borderStyle == 1)
     {
         border_x = border_y = 0;
     }
+    const int wide_border{ border_x > border_y ? border_x : border_y };
 
-    OverlayNoOffsetMruCache* overlay_key_cache{ CacheManager::GetOverlayNoOffsetMruCache() };
+    OverlayNoOffsetMruCache* const overlay_key_cache{ CacheManager::GetOverlayNoOffsetMruCache() };
     OverlayNoOffsetKey overlay_no_offset_key{ shared_ptr_path_data2, psub.x, psub.y, border_x, border_y };
     overlay_no_offset_key.UpdateHashValue();
-    POSITION pos_key{ overlay_key_cache->Lookup(overlay_no_offset_key) };
+    const POSITION pos_key{ overlay_key_cache->Lookup(overlay_no_offset_key) };
     POSITION pos{ nullptr };
 
-    OverlayNoBlurMruCache* overlay_cache{ CacheManager::GetOverlayNoBlurMruCache() };
+    OverlayNoBlurMruCache* const overlay_cache{ CacheManager::GetOverlayNoBlurMruCache() };
     if (pos_key != nullptr)
     {
-        OverlayNoBlurKey overlay_key{ overlay_key_cache->GetAt(pos_key) };
+        const OverlayNoBlurKey overlay_key{ overlay_key_cache->GetAt(pos_key) };
         pos = overlay_cache->Lookup(overlay_key);
     }
     if (pos)
     {
-        SharedPtrOverlay raterize_result(DEBUG_NEW Overlay());
+        const SharedPtrOverlay raterize_result(DEBUG_NEW Overlay());
         *raterize_result = *overlay_cache->GetAt(pos);
         raterize_result->mOffsetX = left_top.x - psub.x - ((wide_border + 7) & ~7);
         raterize_result->mOffsetY = left_top.y - psub.y - ((wide_border + 7) & ~7);
@@ -299,7 +300,7 @@ void CWord::PaintFromNoneBluredOverlay(const SharedPtrOverlay raterize_result, c
     }
     else
     {
-        ScanLineDataMruCache* scan_line_data_cache{ CacheManager::GetScanLineDataMruCache() };
+        ScanLineDataMruCache* const scan_line_data_cache{ CacheManager::GetScanLineDataMruCache() };
         pos = scan_line_data_cache->Lookup(overlay_no_offset_key);
         SharedPtrConstScanLineData scan_line_data;
         if (pos != nullptr)
@@ -309,7 +310,7 @@ void CWord::PaintFromNoneBluredOverlay(const SharedPtrOverlay raterize_result, c
         }
         else
         {
-            ScanLineData* tmp{ DEBUG_NEW ScanLineData() };
+            ScanLineData* const tmp{ DEBUG_NEW ScanLineData() };
             scan_line_data.reset(tmp);
             if (!tmp->ScanConvert(*path_data2, size))
             {
@@ -317,8 +318,8 @@ void CWord::PaintFromNoneBluredOverlay(const SharedPtrOverlay raterize_result, c
             }
             static_cast<void>(scan_line_data_cache->UpdateCache(overlay_no_offset_key, scan_line_data));
         }
-        ScanLineData2* tmp{ DEBUG_NEW ScanLineData2(left_top, scan_line_data) };
-        SharedPtrScanLineData2 scan_line_data2{ tmp };
+        ScanLineData2* const tmp{ DEBUG_NEW ScanLineData2(left_top, scan_line_data) };
+        const SharedPtrScanLineData2 scan_line_data2{ tmp };
         if ((m_style.get().borderStyle == 0) && (m_style.get().outlineWidthX + m_style.get().outlineWidthY > 0))
         {
             if (!tmp->CreateWidenedRegion(border_x, border_y))
@@ -326,7 +327,7 @@ void CWord::PaintFromNoneBluredOverlay(const SharedPtrOverlay raterize_result, c
                 return false;
             }
         }
-        ScanLineData2MruCache* scan_line_data2_cache{ CacheManager::GetScanLineData2MruCache() };
+        ScanLineData2MruCache* const scan_line_data2_cache{ CacheManager::GetScanLineData2MruCache() };
         static_cast<void>(scan_line_data2_cache->UpdateCache(key, scan_line_data2));
         result = PaintFromScanLineData2(psub, *tmp, key, overlay);
     }
@@ -344,12 +345,12 @@ void CWord::PaintFromNoneBluredOverlay(const SharedPtrOverlay raterize_result, c
     return result;
 }
 
-[[nodiscard]] bool CWord::PaintFromRawData(const CPointCoor2& psub, const CPointCoor2& trans_org, const OverlayKey& key, SharedPtrOverlay* overlay)
+[[nodiscard]] bool CWord::PaintFromRawData(const CPointCoor2& psub, const CPointCoor2& trans_org, const OverlayKey& key, SharedPtrOverlay* const overlay)
 {
-    PathDataMruCache* path_data_cache{ CacheManager::GetPathDataMruCache() };
+    PathDataMruCache* const path_data_cache{ CacheManager::GetPathDataMruCache() };
 
-    PathData* tmp{ DEBUG_NEW PathData() };
-    SharedPtrPathData path_data{ tmp };
+    PathData* const tmp{ DEBUG_NEW PathData() };
+    const SharedPtrPathData path_data{ tmp };
     if (!CreatePath(tmp))
     {
         return false;
@@ -358,35 +359,35 @@ void CWord::PaintFromNoneBluredOverlay(const SharedPtrOverlay raterize_result, c
     return PaintFromPathData(psub, trans_org, *tmp, key, overlay);
 }
 
-[[nodiscard]] bool CWord::DoPaint(const CPointCoor2& psub, const CPointCoor2& trans_org, SharedPtrOverlay* overlay, const OverlayKey& key)
+[[nodiscard]] bool CWord::DoPaint(const CPointCoor2& psub, const CPointCoor2& trans_org, SharedPtrOverlay* const overlay, const OverlayKey& key)
 {
     bool result{ true };
-    OverlayNoBlurMruCache* overlay_no_blur_cache{ CacheManager::GetOverlayNoBlurMruCache() };
+    OverlayNoBlurMruCache* const overlay_no_blur_cache{ CacheManager::GetOverlayNoBlurMruCache() };
     POSITION pos{ overlay_no_blur_cache->Lookup(key) };
 
     if (pos != nullptr)
     {
-        SharedPtrOverlay raterize_result{ overlay_no_blur_cache->GetAt(pos) };
+        const SharedPtrOverlay raterize_result{ overlay_no_blur_cache->GetAt(pos) };
         static_cast<void>(overlay_no_blur_cache->UpdateCache(pos));
         PaintFromNoneBluredOverlay(raterize_result, key, overlay);
     }
     else
     {
-        ScanLineData2MruCache* scan_line_data_cache{ CacheManager::GetScanLineData2MruCache() };
+        ScanLineData2MruCache* const scan_line_data_cache{ CacheManager::GetScanLineData2MruCache() };
         pos = scan_line_data_cache->Lookup(key);
         if (pos != nullptr)
         {
-            SharedPtrConstScanLineData2 scan_line_data{ scan_line_data_cache->GetAt(pos) };
+            const SharedPtrConstScanLineData2 scan_line_data{ scan_line_data_cache->GetAt(pos) };
             static_cast<void>(scan_line_data_cache->UpdateCache(pos));
             result = PaintFromScanLineData2(psub, *scan_line_data, key, overlay);
         }
         else
         {
-            PathDataMruCache* path_data_cache{ CacheManager::GetPathDataMruCache() };
-            POSITION pos_path{ path_data_cache->Lookup(key) };
+            PathDataMruCache* const path_data_cache{ CacheManager::GetPathDataMruCache() };
+            const POSITION pos_path{ path_data_cache->Lookup(key) };
             if (pos_path != nullptr)
             {
-                SharedPtrConstPathData path_data{ path_data_cache->GetAt(pos_path) }; // important! copy not ref
+                const SharedPtrConstPathData path_data{ path_data_cache->GetAt(pos_path) }; // important! copy not ref
                 static_cast<void>(path_data_cache->UpdateCache(pos_path));
                 result = PaintFromPathData(psub, trans_org, *path_data, key, overlay);
             }
@@ -424,7 +425,7 @@ void CWord::PaintFromNoneBluredOverlay(const SharedPtrOverlay raterize_result, c
 //           Transform_C(path_data, org);
 // }
 
-void CWord::Transform(PathData* path_data, const CPointCoor2& org)
+void CWord::Transform(PathData* const path_data, const CPointCoor2& org)
 {
     ASSERT(path_data);
     const STSStyle& style{ m_style.get() };
@@ -439,7 +440,7 @@ void CWord::Transform(PathData* path_data, const CPointCoor2& org)
     const double cay{ std::cos((M_PI / 180.0) * style.fontAngleY) };
     const double say{ std::sin((M_PI / 180.0) * style.fontAngleY) };
 
-    double xxx[3U][3U];
+    std::array<std::array<double, 3U>, 3U> xxx{};
     // targetScaleX            0    0
     // S0 =            0 targetScaleY    0
     //                 0            0    1
@@ -498,7 +499,7 @@ void CWord::Transform(PathData* path_data, const CPointCoor2& org)
 
     tmp1 = xxx[0U][0U];
     tmp2 = xxx[0U][1U];
-    double tmp3{ xxx[0U][2U] };
+    const double tmp3{ xxx[0U][2U] };
     xxx[0U][0U] = cay * tmp1 + say * xxx[2U][0U];
     xxx[0U][1U] = cay * tmp2 + say * xxx[2U][1U];
     xxx[0U][2U] = cay * tmp3 + say * xxx[2U][2U];
@@ -523,8 +524,8 @@ void CWord::Transform(PathData* path_data, const CPointCoor2& org)
 
     xxx[2U][2U] += 20000.0;
 
-    double scaled_org_x{ org.x + 0.5 };
-    double scaled_org_y{ org.y + 0.5 };
+    const double scaled_org_x{ org.x + 0.5 };
+    const double scaled_org_y{ org.y + 0.5 };
 
     for (std::ptrdiff_t i{ 0 }; i < path_data->mPathPoints; ++i)
     {
@@ -563,8 +564,8 @@ void CWord::Transform(PathData* path_data, const CPointCoor2& org)
     style.outlineWidthX = style.outlineWidthY = 0;
     style.colors[0U] = m_style.get().colors[2U];
     style.alpha[0U] = m_style.get().alpha[2U];
-    int w{ static_cast<int>((m_style.get().outlineWidthX + 0.5)) };
-    int h{ static_cast<int>((m_style.get().outlineWidthY + 0.5)) };
+    const int w{ static_cast<int>((m_style.get().outlineWidthX + 0.5)) };
+    const int h{ static_cast<int>((m_style.get().outlineWidthY + 0.5)) };
     CStringW str;
     str.Format(L"m %d %d l %d %d %d %d %d %d",
                -w, -h,
@@ -595,7 +596,7 @@ void CWord::Transform(PathData* path_data, const CPointCoor2& org)
 
 // CText
 
-CText::CText(const FwSTSStyle& style, const CStringW& str, int ktype, int kstart, int kend, double target_scale_x /*=1.0*/, double target_scale_y /*=1.0*/
+CText::CText(const FwSTSStyle& style, const CStringW& str, const int ktype, const int kstart, const int kend, const double target_scale_x /*=1.0*/, const double target_scale_y /*=1.0*/
              ,
              const TextRendererMode text_renderer_mode /*=TEXT_RENDERER_LEGACY_GDI*/)
     : CWord(style, str, ktype, kstart, kend, target_scale_x, target_scale_y), m_text_renderer_mode(NormalizeTextRendererMode(text_renderer_mode))
@@ -610,11 +611,11 @@ CText::CText(const FwSTSStyle& style, const CStringW& str, int ktype, int kstart
     text_info_key.m_style = m_style;
     text_info_key.m_text_renderer_mode = m_text_renderer_mode;
     text_info_key.UpdateHashValue();
-    TextInfoMruCache* text_info_cache{ CacheManager::GetTextInfoCache() };
-    POSITION pos{ text_info_cache->Lookup(text_info_key) };
+    TextInfoMruCache* const text_info_cache{ CacheManager::GetTextInfoCache() };
+    const POSITION pos{ text_info_cache->Lookup(text_info_key) };
     if (pos == nullptr)
     {
-        TextInfo* tmp{ DEBUG_NEW TextInfo() };
+        TextInfo* const tmp{ DEBUG_NEW TextInfo() };
         GetTextInfo(tmp, m_style, m_str.Get(), m_text_renderer_mode);
         text_info.reset(tmp);
         static_cast<void>(text_info_cache->UpdateCache(text_info_key, text_info));
@@ -643,15 +644,15 @@ CText::CText(const CText& src)
 
 [[nodiscard]] bool CText::Append(const SharedPtrCWord& w)
 {
-    boost::shared_ptr<CText> p = boost::dynamic_pointer_cast<CText>(w);
+    const boost::shared_ptr<CText> p{ boost::dynamic_pointer_cast<CText>(w) };
     return (p && (m_text_renderer_mode == p->m_text_renderer_mode) && CWord::Append(w));
 }
 
 [[nodiscard]] bool CText::CreatePath(PathData* path_data)
 {
     bool succeeded{ false };
-    FwCMyFont font{ m_style };
-    HFONT hOldFont{ SelectFont(g_hDC, font.get()) };
+    const FwCMyFont font{ m_style };
+    const HFONT hOldFont{ SelectFont(g_hDC, font.get()) };
     ASSERT(hOldFont);
 
     int width{ 0 };
@@ -662,7 +663,7 @@ CText::CText(const CText& src)
         for (LPCWSTR s{ str }; *s; ++s)
         {
             CSize extent;
-            GdiTextRenderer text_renderer{ g_hDC, s, 1, m_text_renderer_mode };
+            const GdiTextRenderer text_renderer{ g_hDC, s, 1, m_text_renderer_mode };
             if (!text_renderer.GetExtent(&extent))
             {
                 SelectFont(g_hDC, hOldFont);
@@ -684,7 +685,7 @@ CText::CText(const CText& src)
     else
     {
         CSize extent;
-        GdiTextRenderer text_renderer{ g_hDC, str, str.GetLength(), m_text_renderer_mode };
+        const GdiTextRenderer text_renderer{ g_hDC, str, str.GetLength(), m_text_renderer_mode };
         succeeded = text_renderer.GetExtent(&extent);
         if (!succeeded)
         {
@@ -718,20 +719,20 @@ CText::CText(const CText& src)
     return (true);
 }
 
-void CText::GetTextInfo(TextInfo* output, const FwSTSStyle& style, const CStringW& str,
+void CText::GetTextInfo(TextInfo* const output, const FwSTSStyle& style, const CStringW& str,
                         const TextRendererMode text_renderer_mode)
 {
-    FwCMyFont font{ style };
+    const FwCMyFont font{ style };
     output->m_ascent = static_cast<int>((style.get().fontScaleY / 100 * font.get().m_ascent));
     output->m_descent = static_cast<int>((style.get().fontScaleY / 100 * font.get().m_descent));
 
-    HFONT hOldFont{ SelectFont(g_hDC, font.get()) };
+    const HFONT hOldFont{ SelectFont(g_hDC, font.get()) };
     if (style.get().fontSpacing)
     {
         for (LPCWSTR s{ str }; *s; ++s)
         {
             CSize extent;
-            GdiTextRenderer text_renderer{ g_hDC, s, 1, text_renderer_mode };
+            const GdiTextRenderer text_renderer{ g_hDC, s, 1, text_renderer_mode };
             if (!text_renderer.GetExtent(&extent))
             {
                 SelectFont(g_hDC, hOldFont);
@@ -745,7 +746,7 @@ void CText::GetTextInfo(TextInfo* output, const FwSTSStyle& style, const CString
     else
     {
         CSize extent;
-        GdiTextRenderer text_renderer{ g_hDC, str, str.GetLength(), text_renderer_mode };
+        const GdiTextRenderer text_renderer{ g_hDC, str, str.GetLength(), text_renderer_mode };
         if (!text_renderer.GetExtent(&extent))
         {
             SelectFont(g_hDC, hOldFont);
@@ -760,9 +761,9 @@ void CText::GetTextInfo(TextInfo* output, const FwSTSStyle& style, const CString
 
 // CPolygon
 
-CPolygon::CPolygon(const FwSTSStyle& style, const CStringW& str, int ktype, int kstart, int kend, double scalex, double scaley, int baseline, double target_scale_x /*=1.0*/, double target_scale_y /*=1.0*/
+CPolygon::CPolygon(const FwSTSStyle& style, const CStringW& str, const int ktype, const int kstart, const int kend, const double scalex, const double scaley, const int baseline, const double target_scale_x /*=1.0*/, const double target_scale_y /*=1.0*/
                    ,
-                   bool round_to_whole_pixel_after_scale_to_target /*=false*/)
+                   const bool round_to_whole_pixel_after_scale_to_target /*=false*/)
     : CWord(style, str, ktype, kstart, kend, target_scale_x, target_scale_y, round_to_whole_pixel_after_scale_to_target), m_scalex(scalex), m_scaley(scaley), m_baseline(baseline)
 {
     static_cast<void>(ParseStr());
@@ -799,7 +800,8 @@ CPolygon::~CPolygon()
 
 [[nodiscard]] bool CPolygon::Get6BitFixedPoint(CStringW& str, LONG& ret)
 {
-    LPWSTR s{ const_cast<LPWSTR>(static_cast<LPCWSTR>(str)) }, e = s;
+    const LPWSTR s{ const_cast<LPWSTR>(static_cast<LPCWSTR>(str)) };
+    LPWSTR e{ s };
     ret = wcstod(str, &e) * 64;
     str.Delete(0, e - s);
     TRACE_PARSER(ret); // fix me: use a specific logger for it
@@ -831,7 +833,7 @@ CPolygon::~CPolygon()
     int k{ 0 };
     for (CStringW s{ str.Tokenize(L"*", k) }; !s.IsEmpty(); s = str.Tokenize(L"*", k))
     {
-        WCHAR c{ s[0U] };
+        const WCHAR c{ s[0U] };
         s.TrimLeft(L"mnlbspc ");
         switch (c)
         {
@@ -889,7 +891,7 @@ CPolygon::~CPolygon()
             {
                 j = lastsplinestart = m_pathTypesOrg.GetCount();
                 int i{ 3 };
-                while (i-- && GetPOINT(s, p))
+                while ((i--) && GetPOINT(s, p))
                 {
                     m_pathTypesOrg.Add(PT_BSPLINETO);
                     m_pathPointsOrg.Add(p);
@@ -966,7 +968,7 @@ CPolygon::~CPolygon()
     }
     m_width = max(maxx - minx, 0);
     m_ascent = max(maxy - miny, 0);
-    int baseline{ static_cast<int>((64 * m_scaley * m_baseline)) };
+    const int baseline{ static_cast<int>((64 * m_scaley * m_baseline)) };
     m_descent = baseline;
     m_ascent -= baseline;
     m_width = (static_cast<int>((m_style.get().fontScaleX / 100 * m_width)) + 4) >> 3;
@@ -977,14 +979,14 @@ CPolygon::~CPolygon()
 
 [[nodiscard]] bool CPolygon::CreatePath(PathData* path_data)
 {
-    int len{ static_cast<int>(m_pathTypesOrg.GetCount()) };
+    const int len{ static_cast<int>(m_pathTypesOrg.GetCount()) };
     if (len == 0)
     {
         return (false);
     }
     if (path_data->mPathPoints != len)
     {
-        BYTE* pNewPathTypes{ reinterpret_cast<BYTE*>(std::realloc(path_data->mpPathTypes, len * sizeof(BYTE))) };
+        BYTE* const pNewPathTypes{ reinterpret_cast<BYTE*>(std::realloc(path_data->mpPathTypes, len * sizeof(BYTE))) };
         if (!pNewPathTypes)
         {
             TRACE_PARSER("Overflow!");
@@ -992,7 +994,7 @@ CPolygon::~CPolygon()
         }
         path_data->mpPathTypes = pNewPathTypes;
 
-        POINT* pNewPathPoints{ reinterpret_cast<POINT*>(std::realloc(path_data->mpPathPoints, len * sizeof(POINT))) };
+        POINT* const pNewPathPoints{ reinterpret_cast<POINT*>(std::realloc(path_data->mpPathPoints, len * sizeof(POINT))) };
         if (!pNewPathPoints)
         {
             TRACE_PARSER("Overflow!");
@@ -1008,7 +1010,7 @@ CPolygon::~CPolygon()
 
 // CClipper
 
-CClipper::CClipper(CStringW str, CSizeCoor2 size, double scalex, double scaley, bool inverse, double target_scale_x /*=1.0*/, double target_scale_y /*=1.0*/)
+CClipper::CClipper(const CStringW str, const CSizeCoor2 size, const double scalex, const double scaley, const bool inverse, const double target_scale_x /*=1.0*/, const double target_scale_y /*=1.0*/)
     : m_polygon(DEBUG_NEW CPolygon(FwSTSStyle(), str, 0, 0, 0, scalex, scaley, 0, target_scale_x, target_scale_y, true)), m_size(size), m_inverse(inverse), m_effectType(-1), m_painted(false)
 {
 }
@@ -1028,10 +1030,10 @@ CClipper::~CClipper()
 
     SharedPtrOverlay overlay;
     CWordPaintMachine::PaintBody(m_polygon, CPoint(0, 0), CPoint(0, 0), &overlay);
-    int w{ overlay->mOverlayWidth },
-        h = overlay->mOverlayHeight;
-    int x{ (overlay->mOffsetX + 4) >> 3 },
-        y = (overlay->mOffsetY + 4) >> 3;
+    const int w{ overlay->mOverlayWidth };
+    const int h{ overlay->mOverlayHeight };
+    const int x{ (overlay->mOffsetX + 4) >> 3 };
+    const int y{ (overlay->mOffsetY + 4) >> 3 };
     result = DEBUG_NEW GrayImage2{};
     if (!result)
     {
@@ -1053,15 +1055,15 @@ CClipper::~CClipper()
         return result;
     }
 
-    const std::size_t alphaMaskSize{ std::size_t(m_size.cx) * m_size.cy };
+    const std::size_t alphaMaskSize{ static_cast<std::size_t>(m_size.cx) * m_size.cy };
 
     SharedPtrOverlay overlay;
 
     CWordPaintMachine::PaintBody(m_polygon, CPoint(0, 0), CPoint(0, 0), &overlay);
     int w{ overlay->mOverlayWidth },
-        h = overlay->mOverlayHeight;
+        h{ overlay->mOverlayHeight };
     int x{ (overlay->mOffsetX + 4) >> 3 },
-        y = (overlay->mOffsetY + 4) >> 3;
+        y{ (overlay->mOffsetY + 4) >> 3 };
     int xo{ 0 }, yo{ 0 };
 
     if (x < 0)
@@ -1102,7 +1104,7 @@ CClipper::~CClipper()
     result->size = m_size;
     result->left_top.SetPoint(0, 0);
 
-    BYTE* result_data{ result->data.get() };
+    BYTE* const result_data{ result->data.get() };
 
     if (!result_data)
     {
@@ -1144,17 +1146,17 @@ CClipper::~CClipper()
 {
     ASSERT(m_polygon);
 
-    int width{ static_cast<int>(m_effect.param[2U] * m_polygon->m_target_scale_x) }; // fix me: rounding err
-    int w{ m_size.cx },
-        h = m_size.cy;
+    const int width{ static_cast<int>(m_effect.param[2U] * m_polygon->m_target_scale_x) }; // fix me: rounding err
+    const int w{ m_size.cx };
+    const int h{ m_size.cy };
 
-    GrayImage2* result{ PaintBaseClipper() };
+    GrayImage2* const result{ PaintBaseClipper() };
     if (!result)
     {
         return result;
     }
 
-    int da{ (64 << 8) / width };
+    const int da{ (64 << 8) / width };
     BYTE* am{ result->data.get() };
     for (int j{ 0 }; j < h; ++j, am += w)
     {
@@ -1183,17 +1185,17 @@ CClipper::~CClipper()
 {
     ASSERT(m_polygon);
 
-    int height{ static_cast<int>(m_effect.param[4U] * m_polygon->m_target_scale_y) }; // fix me: rounding err
-    int w{ m_size.cx },
-        h = m_size.cy;
+    const int height{ static_cast<int>(m_effect.param[4U] * m_polygon->m_target_scale_y) }; // fix me: rounding err
+    const int w{ m_size.cx };
+    const int h{ m_size.cy };
 
-    GrayImage2* result{ PaintBaseClipper() };
+    GrayImage2* const result{ PaintBaseClipper() };
     if (!result)
     {
         return result;
     }
 
-    BYTE* data{ result->data.get() };
+    BYTE* const data{ result->data.get() };
 
     int da{ (64 << 8) / height };
     int a{ 0 };
@@ -1303,7 +1305,7 @@ void CLine::Compact()
     POSITION pos{ GetHeadPosition() };
     while (pos)
     {
-        SharedPtrCWord w{ GetNext(pos) };
+        const SharedPtrCWord w{ GetNext(pos) };
         if (!w->m_fWhiteSpaceChar)
         {
             break;
@@ -1315,7 +1317,7 @@ void CLine::Compact()
     pos = GetTailPosition();
     while (pos)
     {
-        SharedPtrCWord w{ GetPrev(pos) };
+        const SharedPtrCWord w{ GetPrev(pos) };
         if (!w->m_fWhiteSpaceChar)
         {
             break;
@@ -1335,7 +1337,7 @@ void CLine::Compact()
     pos = l.GetHeadPosition();
     while (pos)
     {
-        SharedPtrCWord w{ l.GetNext(pos) };
+        const SharedPtrCWord w{ l.GetNext(pos) };
         if (!last || !last->Append(w))
         {
             AddTail(last = w->Copy());
@@ -1345,7 +1347,7 @@ void CLine::Compact()
     pos = GetHeadPosition();
     while (pos)
     {
-        SharedPtrCWord w{ GetNext(pos) };
+        const SharedPtrCWord w{ GetNext(pos) };
         if (m_ascent < w->m_ascent)
         {
             m_ascent = w->m_ascent;
@@ -1365,7 +1367,7 @@ void CLine::Compact()
     }
 }
 
-[[nodiscard]] CRectCoor2 CLine::PaintAll(CompositeDrawItemList* output, const CRectCoor2& clipRect,
+[[nodiscard]] CRectCoor2 CLine::PaintAll(CompositeDrawItemList* const output, const CRectCoor2& clipRect,
                                          const CPointCoor2& margin,
                                          const SharedPtrCClipperPaintMachine& clipper, CPoint p, const CPoint& org, const int time, const int alpha)
 {
@@ -1374,7 +1376,7 @@ void CLine::Compact()
     POSITION outputPos{ output->GetHeadPosition() };
     while (pos)
     {
-        SharedPtrCWord w{ GetNext(pos) };
+        const SharedPtrCWord w{ GetNext(pos) };
         CompositeDrawItem& outputItem{ output->GetNext(outputPos) };
         if (w->m_fLineBreak)
         {
@@ -1382,8 +1384,8 @@ void CLine::Compact()
         } // should not happen since this class is just a line of text without any breaks
         CPointCoor2 shadowPos, outlinePos, bodyPos, org_coor2;
 
-        double shadowPos_x{ p.x + w->m_style.get().shadowDepthX };
-        double shadowPos_y{ p.y + w->m_style.get().shadowDepthY + m_ascent - w->m_ascent };
+        const double shadowPos_x{ p.x + w->m_style.get().shadowDepthX };
+        const double shadowPos_y{ p.y + w->m_style.get().shadowDepthY + m_ascent - w->m_ascent };
         outlinePos = CPoint(p.x, p.y + m_ascent - w->m_ascent);
         bodyPos = CPoint(p.x, p.y + m_ascent - w->m_ascent);
 
@@ -1396,11 +1398,11 @@ void CLine::Compact()
         org_coor2.x = w->m_target_scale_x * org.x + margin.x; // fix me: move it out of this loop
         org_coor2.y = w->m_target_scale_y * org.y + margin.y;
 
-        bool hasShadow{ (w->m_style.get().shadowDepthX != 0) || (w->m_style.get().shadowDepthY != 0) };
-        bool hasOutline = ((w->m_style.get().outlineWidthX * w->m_target_scale_x + 0.5 >= 1.0) ||
+        const bool hasShadow{ (w->m_style.get().shadowDepthX != 0) || (w->m_style.get().shadowDepthY != 0) };
+        const bool hasOutline{ ((w->m_style.get().outlineWidthX * w->m_target_scale_x + 0.5 >= 1.0) ||
                            (w->m_style.get().outlineWidthY * w->m_target_scale_y + 0.5 >= 1.0)) &&
-                          !((w->m_ktype == 2) && (time < w->m_kstart));
-        bool hasBody{ true };
+                          !((w->m_ktype == 2) && (time < w->m_kstart)) };
+        const bool hasBody{ true };
 
         SharedPtrOverlayPaintMachine shadow_pm, outline_pm, body_pm;
         CWordPaintMachine::CreatePaintMachines(w, shadowPos, outlinePos, bodyPos, org_coor2,
@@ -1419,21 +1421,21 @@ void CLine::Compact()
             {
                 a = MulDiv(a, 0xff - alpha, 0xff);
             }
-            COLORREF shadow{ revcolor(w->m_style.get().colors[3U]) | (a << 24) };
+            const COLORREF shadow{ revcolor(w->m_style.get().colors[3U]) | (a << 24) };
 
-            DWORD sw[6U] = { shadow, -1 };
+            std::array<DWORD, 6U> sw{ shadow, 0xFFFFFFFFU };
             sw[0U] = XySubRenderFrameCreater::GetDefaultCreater()->TransColor(sw[0U]);
             if (w->m_style.get().borderStyle == 0)
             {
                 outputItem.shadow.reset(
-                    DrawItem::CreateDrawItem(shadow_pm, clipRect, clipper, shadowPos.x, shadowPos.y, sw,
+                    DrawItem::CreateDrawItem(shadow_pm, clipRect, clipper, shadowPos.x, shadowPos.y, sw.data(),
                                              ((w->m_ktype > 0) || (w->m_style.get().alpha[0U] < 0xff)),
                                              hasOutline));
             }
             else if (w->m_style.get().borderStyle == 1)
             {
                 outputItem.shadow.reset(
-                    DrawItem::CreateDrawItem(shadow_pm, clipRect, clipper, shadowPos.x, shadowPos.y, sw, true, false));
+                    DrawItem::CreateDrawItem(shadow_pm, clipRect, clipper, shadowPos.x, shadowPos.y, sw.data(), true, false));
             }
         }
         // outline
@@ -1444,19 +1446,19 @@ void CLine::Compact()
             {
                 aoutline += MulDiv(alpha, 0xff - w->m_style.get().alpha[2U], 0xff);
             }
-            COLORREF outline{ revcolor(w->m_style.get().colors[2U]) | ((0xff - aoutline) << 24) };
-            DWORD sw[6U] = { outline, -1 };
+            const COLORREF outline{ revcolor(w->m_style.get().colors[2U]) | ((0xff - aoutline) << 24) };
+            std::array<DWORD, 6U> sw{ outline, 0xFFFFFFFFU };
             sw[0U] = XySubRenderFrameCreater::GetDefaultCreater()->TransColor(sw[0U]);
             if (w->m_style.get().borderStyle == 0)
             {
                 outputItem.outline.reset(
-                    DrawItem::CreateDrawItem(outline_pm, clipRect, clipper, outlinePos.x, outlinePos.y, sw,
+                    DrawItem::CreateDrawItem(outline_pm, clipRect, clipper, outlinePos.x, outlinePos.y, sw.data(),
                                              (!w->m_style.get().alpha[0U] && !w->m_style.get().alpha[1U] && !alpha), true));
             }
             else if (w->m_style.get().borderStyle == 1)
             {
                 outputItem.outline.reset(
-                    DrawItem::CreateDrawItem(outline_pm, clipRect, clipper, outlinePos.x, outlinePos.y, sw, true, false));
+                    DrawItem::CreateDrawItem(outline_pm, clipRect, clipper, outlinePos.x, outlinePos.y, sw.data(), true, false));
             }
         }
         // body
@@ -1470,9 +1472,9 @@ void CLine::Compact()
                 aprimary += MulDiv(alpha, 0xff - w->m_style.get().alpha[0U], 0xff),
                     asecondary += MulDiv(alpha, 0xff - w->m_style.get().alpha[1U], 0xff);
             }
-            COLORREF primary{ revcolor(w->m_style.get().colors[0U]) | ((0xff - aprimary) << 24) };
-            COLORREF secondary{ revcolor(w->m_style.get().colors[1U]) | ((0xff - asecondary) << 24) };
-            DWORD sw[6U] = { primary, 0, secondary };
+            const COLORREF primary{ revcolor(w->m_style.get().colors[0U]) | ((0xff - aprimary) << 24) };
+            const COLORREF secondary{ revcolor(w->m_style.get().colors[1U]) | ((0xff - asecondary) << 24) };
+            std::array<DWORD, 6U> sw{ primary, 0, secondary };
             // karaoke
             double t{ 0 };
             if ((w->m_ktype == 0) || (w->m_ktype == 2))
@@ -1488,11 +1490,11 @@ void CLine::Compact()
                 else if (time < w->m_kend)
                 {
                     t = 1.0 * (time - w->m_kstart) / (w->m_kend - w->m_kstart);
-                    double angle{ std::fmod(w->m_style.get().fontAngleZ, 360.0) };
+                    const double angle{ std::fmod(w->m_style.get().fontAngleZ, 360.0) };
                     if ((angle > 90) && (angle < 270))
                     {
                         t = 1 - t;
-                        COLORREF tmp{ sw[0U] };
+                        const COLORREF tmp{ sw[0U] };
                         sw[0U] = sw[2U];
                         sw[2U] = tmp;
                     }
@@ -1513,7 +1515,7 @@ void CLine::Compact()
             sw[2U] = XySubRenderFrameCreater::GetDefaultCreater()->TransColor(sw[2U]);
             sw[4U] = XySubRenderFrameCreater::GetDefaultCreater()->TransColor(sw[4U]);
             outputItem.body.reset(
-                DrawItem::CreateDrawItem(body_pm, clipRect, clipper, bodyPos.x, bodyPos.y, sw, true, false));
+                DrawItem::CreateDrawItem(body_pm, clipRect, clipper, bodyPos.x, bodyPos.y, sw.data(), true, false));
         }
         bbox |= CompositeDrawItem::GetDirtyRect(outputItem);
         p.x += w->m_width;
@@ -1540,7 +1542,7 @@ void CLine::AddWord2Tail(const SharedPtrCWord words)
 
 CSubtitle::CSubtitle()
 {
-    std::memset(m_effects, 0, sizeof(Effect*) * EF_NUMBEROFEFFECTS);
+    std::memset(m_effects.data(), 0, sizeof(Effect*) * EF_NUMBEROFEFFECTS);
     m_clipInverse = false;
     m_scalex = m_scaley = 1;
     m_fAnimated2 = false;
@@ -1570,7 +1572,7 @@ void CSubtitle::Empty()
             delete m_effects[i];
         }
     }
-    std::memset(m_effects, 0, sizeof(Effect*) * EF_NUMBEROFEFFECTS);
+    std::memset(m_effects.data(), 0, sizeof(Effect*) * EF_NUMBEROFEFFECTS);
 }
 
 [[nodiscard]] int CSubtitle::GetFullWidth()
@@ -1589,7 +1591,7 @@ void CSubtitle::Empty()
     int width{ 0 };
     while (pos)
     {
-        SharedPtrCWord w{ m_words.GetNext(pos) };
+        const SharedPtrCWord w{ m_words.GetNext(pos) };
         if (w->m_fLineBreak)
         {
             break;
@@ -1605,12 +1607,12 @@ void CSubtitle::Empty()
     {
         if (maxwidth > 0)
         {
-            int fullwidth{ GetFullLineWidth(pos) };
-            int minwidth{ fullwidth / ((std::abs(fullwidth) / maxwidth) + 1) };
+            const int fullwidth{ GetFullLineWidth(pos) };
+            const int minwidth{ fullwidth / ((std::abs(fullwidth) / maxwidth) + 1) };
             int width{ 0 }, wordwidth{ 0 };
             while (pos && (width < minwidth))
             {
-                SharedPtrCWord w{ m_words.GetNext(pos) };
+                const SharedPtrCWord w{ m_words.GetNext(pos) };
                 wordwidth = w->m_width;
                 if (std::abs(width + wordwidth) < std::abs(maxwidth))
                 {
@@ -1641,7 +1643,7 @@ void CSubtitle::Empty()
     {
         return (nullptr);
     }
-    CLine* ret{ DEBUG_NEW CLine() };
+    CLine* const ret{ DEBUG_NEW CLine() };
     if (!ret)
     {
         return (nullptr);
@@ -1651,7 +1653,7 @@ void CSubtitle::Empty()
     bool fEmptyLine{ true };
     while (pos)
     {
-        SharedPtrCWord w{ m_words.GetNext(pos) };
+        const SharedPtrCWord w{ m_words.GetNext(pos) };
         if (ret->m_ascent < w->m_ascent)
         {
             ret->m_ascent = w->m_ascent;
@@ -1680,7 +1682,7 @@ void CSubtitle::Empty()
             return (ret);
         }
         fEmptyLine = false;
-        bool fWSC{ w->m_fWhiteSpaceChar };
+        const bool fWSC{ w->m_fWhiteSpaceChar };
         int width{ w->m_width };
         POSITION pos2{ pos };
         while (pos2)
@@ -1689,7 +1691,7 @@ void CSubtitle::Empty()
             {
                 break;
             }
-            SharedPtrCWord w2{ m_words.GetNext(pos2) };
+            const SharedPtrCWord w2{ m_words.GetNext(pos2) };
             width += w2->m_width;
         }
         if (((ret->m_width += width) <= maxwidth) || ret->IsEmpty())
@@ -1725,7 +1727,8 @@ void CSubtitle::CreateClippers(CSize size1, const CSizeCoor2& size_scale_to)
     size1.cy >>= 3;
     if (m_effects[EF_BANNER] && m_effects[EF_BANNER]->param[2U])
     {
-        int w{ size1.cx }, h{ size1.cy };
+        const int w{ size1.cx };
+        const int h{ size1.cy };
         if (!m_pClipper)
         {
             CStringW str;
@@ -1740,7 +1743,8 @@ void CSubtitle::CreateClippers(CSize size1, const CSizeCoor2& size_scale_to)
     }
     else if (m_effects[EF_SCROLL] && m_effects[EF_SCROLL]->param[4U])
     {
-        int w{ size1.cx }, h{ size1.cy };
+        const int w{ size1.cx };
+        const int h{ size1.cy };
         if (!m_pClipper)
         {
             CStringW str;
@@ -1809,14 +1813,14 @@ void CScreenLayoutAllocator::Empty()
     m_subrects.RemoveAll();
 }
 
-void CScreenLayoutAllocator::AdvanceToSegment(int segment, const CAtlArray<int>& sa)
+void CScreenLayoutAllocator::AdvanceToSegment(const int segment, const CAtlArray<int>& sa)
 {
     TRACE_RENDERER_REQUEST("Begin AdvanceToSegment. m_subrects.size:"
                            << m_subrects.GetCount() << " sa.size:" << sa.GetCount());
     POSITION pos{ m_subrects.GetHeadPosition() };
     while (pos)
     {
-        POSITION prev{ pos };
+        const POSITION prev{ pos };
         SubRect& sr{ m_subrects.GetNext(pos) };
         bool fFound{ false };
         if (std::abs(sr.segment - segment) <= 1) // using abs() makes it possible to play the subs backwards, too :)
@@ -1837,20 +1841,20 @@ void CScreenLayoutAllocator::AdvanceToSegment(int segment, const CAtlArray<int>&
     }
 }
 
-[[nodiscard]] CRect CScreenLayoutAllocator::AllocRect(CSubtitle* s, int segment, int entry, int layer, const int collisions)
+[[nodiscard]] CRect CScreenLayoutAllocator::AllocRect(CSubtitle* const s, const int segment, const int entry, const int layer, const int collisions)
 {
     // TODO: handle collisions == 1 (reversed collisions)
     POSITION pos{ m_subrects.GetHeadPosition() };
     while (pos)
     {
-        SubRect& sr{ m_subrects.GetNext(pos) };
+        const SubRect& sr{ m_subrects.GetNext(pos) };
         if ((sr.segment == segment) && (sr.entry == entry))
         {
             return (sr.r + CRect(0, -s->m_topborder, 0, -s->m_bottomborder));
         }
     }
     CRect r{ s->m_rect + CRect(0, s->m_topborder, 0, s->m_bottomborder) };
-    bool fSearchDown{ s->m_scrAlignment > 3 };
+    const bool fSearchDown{ s->m_scrAlignment > 3 };
     bool fOK;
     do
     {
@@ -1858,7 +1862,7 @@ void CScreenLayoutAllocator::AdvanceToSegment(int segment, const CAtlArray<int>&
         pos = m_subrects.GetHeadPosition();
         while (pos)
         {
-            SubRect& sr{ m_subrects.GetNext(pos) };
+            const SubRect& sr{ m_subrects.GetNext(pos) };
             if ((layer == sr.layer) && !(r & sr.r).IsRectEmpty())
             {
                 if (fSearchDown)
@@ -1888,7 +1892,7 @@ void CScreenLayoutAllocator::AdvanceToSegment(int segment, const CAtlArray<int>&
 
 CAtlMap<CStringW, CRenderedTextSubtitle::AssCmdType, CStringElementTraits<CStringW>> CRenderedTextSubtitle::m_cmdMap;
 
-std::size_t CRenderedTextSubtitle::s_max_cache_size = SIZE_MAX;
+std::size_t CRenderedTextSubtitle::s_max_cache_size{ SIZE_MAX };
 
 [[nodiscard]] std::size_t CRenderedTextSubtitle::SetMaxCacheSize(const std::size_t max_cache_size)
 {
@@ -1899,7 +1903,7 @@ std::size_t CRenderedTextSubtitle::s_max_cache_size = SIZE_MAX;
 
 CAtlArray<AssCmdPosLevel> CRenderedTextSubtitle::m_cmd_pos_level;
 
-CRenderedTextSubtitle::CRenderedTextSubtitle(CCritSec* pLock)
+CRenderedTextSubtitle::CRenderedTextSubtitle(CCritSec* const pLock)
     : CSubPicProviderImpl(pLock), m_target_scale_x(1.0), m_target_scale_y(1.0)
 {
     if (m_cmdMap.IsEmpty())
@@ -2059,7 +2063,7 @@ void CRenderedTextSubtitle::Copy(CSimpleTextSubtitle& sts)
 {
     __super::Copy(sts);
     m_size = CSize(0, 0);
-    if (CRenderedTextSubtitle* pRTS = dynamic_cast<CRenderedTextSubtitle*>(&sts))
+    if (CRenderedTextSubtitle* const pRTS{ dynamic_cast<CRenderedTextSubtitle*>(&sts) })
     {
         m_size = pRTS->m_size;
         m_text_renderer_mode = pRTS->m_text_renderer_mode;
@@ -2078,7 +2082,7 @@ void CRenderedTextSubtitle::OnChanged()
     POSITION pos{ m_subtitleCacheEntry.GetHeadPosition() };
     while (pos)
     {
-        int i{ m_subtitleCacheEntry.GetNext(pos) };
+        const int i{ m_subtitleCacheEntry.GetNext(pos) };
         delete m_subtitleCache.GetAt(i);
         static_cast<void>(m_subtitleCache.SetAt(i, nullptr));
     }
@@ -2127,7 +2131,7 @@ void CRenderedTextSubtitle::Deinit()
     POSITION pos{ m_subtitleCacheEntry.GetHeadPosition() };
     while (pos)
     {
-        int i{ m_subtitleCacheEntry.GetNext(pos) };
+        const int i{ m_subtitleCacheEntry.GetNext(pos) };
         delete m_subtitleCache.GetAt(i);
     }
     m_subtitleCache.ReleaseMemory();
@@ -2160,7 +2164,7 @@ void CRenderedTextSubtitle::Deinit()
     XyFwGroupedDrawItemsHashKey::GetCacher()->RemoveAll();
 }
 
-void CRenderedTextSubtitle::ParseEffect(CSubtitle* sub, const CStringW& str)
+void CRenderedTextSubtitle::ParseEffect(CSubtitle* const sub, const CStringW& str)
 {
     CStringW::PCXSTR str_start{ str.GetString() };
     CStringW::PCXSTR str_end{ str.GetLength() + str_start };
@@ -2179,7 +2183,7 @@ void CRenderedTextSubtitle::ParseEffect(CSubtitle* sub, const CStringW& str)
         ++s;
     }
 
-    CStringW effect(str_start, s - str_start);
+    const CStringW effect(str_start, s - str_start);
     if (!effect.CompareNoCase(L"Banner;"))
     {
         int delay, lefttoright{ 0 }, fadeawaywidth{ 0 };
@@ -2187,7 +2191,7 @@ void CRenderedTextSubtitle::ParseEffect(CSubtitle* sub, const CStringW& str)
         {
             return;
         }
-        Effect* e{ DEBUG_NEW Effect };
+        Effect* const e{ DEBUG_NEW Effect };
         if (!e)
         {
             return;
@@ -2209,11 +2213,11 @@ void CRenderedTextSubtitle::ParseEffect(CSubtitle* sub, const CStringW& str)
         }
         if (top > bottom)
         {
-            int tmp{ top };
+            const int tmp{ top };
             top = bottom;
             bottom = tmp;
         }
-        Effect* e{ DEBUG_NEW Effect };
+        Effect* const e{ DEBUG_NEW Effect };
         if (!e)
         {
             return;
@@ -2229,7 +2233,7 @@ void CRenderedTextSubtitle::ParseEffect(CSubtitle* sub, const CStringW& str)
     }
 }
 
-void CRenderedTextSubtitle::ParseString(CSubtitle* sub, CStringW str, const FwSTSStyle& style)
+void CRenderedTextSubtitle::ParseString(CSubtitle* const sub, CStringW str, const FwSTSStyle& style)
 {
     if (!sub)
     {
@@ -2240,16 +2244,16 @@ void CRenderedTextSubtitle::ParseString(CSubtitle* sub, CStringW str, const FwST
     str.Replace(L"\\h", L"\x00A0");
     for (int ite{ 0 }, j{ 0 }, len{ str.GetLength() }; j <= len; ++j)
     {
-        WCHAR c{ str[j] };
+        const WCHAR c{ str[j] };
         if ((c != L'\n') && (c != L' ') && (c != 0))
         {
             continue;
         }
         if (ite < j)
         {
-            if (PCWord tmp_ptr = DEBUG_NEW CText(style, str.Mid(ite, j - ite), m_ktype, m_kstart, m_kend, m_target_scale_x, m_target_scale_y, m_text_renderer_mode))
+            if (const PCWord tmp_ptr{ DEBUG_NEW CText(style, str.Mid(ite, j - ite), m_ktype, m_kstart, m_kend, m_target_scale_x, m_target_scale_y, m_text_renderer_mode) })
             {
-                SharedPtrCWord w{ tmp_ptr };
+                const SharedPtrCWord w{ tmp_ptr };
                 sub->m_words.AddTail(w);
             }
             else
@@ -2260,9 +2264,9 @@ void CRenderedTextSubtitle::ParseString(CSubtitle* sub, CStringW str, const FwST
         }
         if (c == L'\n')
         {
-            if (PCWord tmp_ptr = DEBUG_NEW CText(style, CStringW(), m_ktype, m_kstart, m_kend, m_target_scale_x, m_target_scale_y, m_text_renderer_mode))
+            if (const PCWord tmp_ptr{ DEBUG_NEW CText(style, CStringW(), m_ktype, m_kstart, m_kend, m_target_scale_x, m_target_scale_y, m_text_renderer_mode) })
             {
-                SharedPtrCWord w{ tmp_ptr };
+                const SharedPtrCWord w{ tmp_ptr };
                 sub->m_words.AddTail(w);
             }
             else
@@ -2273,9 +2277,9 @@ void CRenderedTextSubtitle::ParseString(CSubtitle* sub, CStringW str, const FwST
         }
         else if (c == L' ')
         {
-            if (PCWord tmp_ptr = DEBUG_NEW CText(style, CStringW(c), m_ktype, m_kstart, m_kend, m_target_scale_x, m_target_scale_y, m_text_renderer_mode))
+            if (const PCWord tmp_ptr{ DEBUG_NEW CText(style, CStringW(c), m_ktype, m_kstart, m_kend, m_target_scale_x, m_target_scale_y, m_text_renderer_mode) })
             {
-                SharedPtrCWord w{ tmp_ptr };
+                const SharedPtrCWord w{ tmp_ptr };
                 sub->m_words.AddTail(w);
             }
             else
@@ -2289,16 +2293,16 @@ void CRenderedTextSubtitle::ParseString(CSubtitle* sub, CStringW str, const FwST
     return;
 }
 
-void CRenderedTextSubtitle::ParsePolygon(CSubtitle* sub, const CStringW& str, const FwSTSStyle& style)
+void CRenderedTextSubtitle::ParsePolygon(CSubtitle* const sub, const CStringW& str, const FwSTSStyle& style)
 {
     if (!sub || !str.GetLength() || !m_nPolygon)
     {
         return;
     }
 
-    if (PCWord tmp_ptr = DEBUG_NEW CPolygon(style, str, m_ktype, m_kstart, m_kend, sub->m_scalex / (1 << (m_nPolygon - 1)), sub->m_scaley / (1 << (m_nPolygon - 1)), m_polygonBaselineOffset, m_target_scale_x, m_target_scale_y))
+    if (const PCWord tmp_ptr{ DEBUG_NEW CPolygon(style, str, m_ktype, m_kstart, m_kend, sub->m_scalex / (1 << (m_nPolygon - 1)), sub->m_scaley / (1 << (m_nPolygon - 1)), m_polygonBaselineOffset, m_target_scale_x, m_target_scale_y) })
     {
-        SharedPtrCWord w{ tmp_ptr };
+        const SharedPtrCWord w{ tmp_ptr };
         /// Todo: fix me
         // if( PCWord w_cache = m_wordCache.lookup(*w) )
         //{
@@ -2313,7 +2317,7 @@ void CRenderedTextSubtitle::ParsePolygon(CSubtitle* sub, const CStringW& str, co
     }
 }
 
-[[nodiscard]] bool CRenderedTextSubtitle::ParseSSATag(AssTagList* assTags, const CStringW& str)
+[[nodiscard]] bool CRenderedTextSubtitle::ParseSSATag(AssTagList* const assTags, const CStringW& str)
 {
     if (!assTags)
     {
@@ -2321,7 +2325,7 @@ void CRenderedTextSubtitle::ParsePolygon(CSubtitle* sub, const CStringW& str, co
     }
     for (int i{ 0 }, j; (j = str.Find(L'\\', i)) >= 0; i = j)
     {
-        POSITION pos{ assTags->AddTail() };
+        const POSITION pos{ assTags->AddTail() };
         AssTag& assTag{ assTags->GetAt(pos) };
         assTag.cmdType = CMD_COUNT;
 
@@ -2348,13 +2352,13 @@ void CRenderedTextSubtitle::ParsePolygon(CSubtitle* sub, const CStringW& str, co
             ++pc;
         }
 
-        CStringW cmd(str_start, pc - str_start);
+        const CStringW cmd(str_start, pc - str_start);
         if (cmd.IsEmpty())
         {
             continue;
         }
 
-        CAtlArray<CStringW>& params = assTag.strParams;
+        CAtlArray<CStringW>& params{ assTag.strParams };
         if (str[j] == L'(')
         {
             ++j;
@@ -2381,19 +2385,19 @@ void CRenderedTextSubtitle::ParsePolygon(CSubtitle* sub, const CStringW& str, co
             }
 
             CStringW::PCXSTR param_start{ argsStart };
-            CStringW::PCXSTR param_end{ argsScan };
+            const CStringW::PCXSTR param_end{ argsScan };
             while (param_start < param_end)
             {
                 param_start = SkipWhiteSpaceLeft(param_start, param_end);
 
-                CStringW::PCXSTR newstart{ FindChar(param_start, param_end, L',') };
+                const CStringW::PCXSTR newstart{ FindChar(param_start, param_end, L',') };
                 CStringW::PCXSTR newend{ FindChar(param_start, param_end, L'\\') };
                 if (newstart < newend)
                 {
                     if (newstart > param_start)
                     {
                         newend = FastSkipWhiteSpaceRight(param_start, newstart);
-                        CStringW s(param_start, newend - param_start);
+                        const CStringW s(param_start, newend - param_start);
                         if (!s.IsEmpty())
                         {
                             params.Add(s);
@@ -2403,7 +2407,7 @@ void CRenderedTextSubtitle::ParsePolygon(CSubtitle* sub, const CStringW& str, co
                 }
                 else if (param_start < param_end)
                 {
-                    CStringW s(param_start, param_end - param_start);
+                    const CStringW s(param_start, param_end - param_start);
 
                     params.Add(s);
                     param_start = param_end;
@@ -2500,7 +2504,7 @@ void CRenderedTextSubtitle::ParsePolygon(CSubtitle* sub, const CStringW& str, co
     return (true);
 }
 
-[[nodiscard]] bool CRenderedTextSubtitle::ParseSSATag(CSubtitle* sub, const AssTagList& assTags, STSStyle& style, const STSStyle& org, const bool fAnimate /*= false*/)
+[[nodiscard]] bool CRenderedTextSubtitle::ParseSSATag(CSubtitle* const sub, const AssTagList& assTags, STSStyle& style, const STSStyle& org, const bool fAnimate /*= false*/)
 {
     if (!sub)
     {
@@ -2511,12 +2515,12 @@ void CRenderedTextSubtitle::ParsePolygon(CSubtitle* sub, const CStringW& str, co
     while (pos)
     {
         const AssTag& assTag{ assTags.GetNext(pos) };
-        AssCmdType cmd_type{ assTag.cmdType };
-        const CAtlArray<CStringW>& params = assTag.strParams;
+        const AssCmdType cmd_type{ assTag.cmdType };
+        const CAtlArray<CStringW>& params{ assTag.strParams };
 
         sub->m_hard_position_level = sub->m_hard_position_level > m_cmd_pos_level[cmd_type] ? sub->m_hard_position_level : m_cmd_pos_level[cmd_type];
         // TODO: call ParseStyleModifier(cmd, params, ..) and move the rest there
-        const CStringW& p = params.GetCount() > 0 ? params[0U] : CStringW("");
+        const CStringW& p{ params.GetCount() > 0 ? params[0U] : CStringW("") };
         switch (cmd_type)
         {
         case CMD_1c:
@@ -2526,8 +2530,8 @@ void CRenderedTextSubtitle::ParsePolygon(CSubtitle* sub, const CStringW& str, co
             const int i{ cmd_type == CMD_1c ? 0 : cmd_type == CMD_2c ? 1
                                               : cmd_type == CMD_3c   ? 2
                                                                      :
-                                                                   /*cmd_type==CMD_4c ?*/ 3 };
-            DWORD c{ static_cast<DWORD>(std::wcstol(p, nullptr, 16)) };
+                                                                     /*cmd_type==CMD_4c ?*/ 3 };
+            const DWORD c{ static_cast<DWORD>(std::wcstol(p, nullptr, 16)) };
             style.colors[i] = !p.IsEmpty()
                                   ? (((static_cast<int>(CalcAnimation(c & 0x0000ff, style.colors[i] & 0x0000ff, fAnimate))) & 0x0000ff) | ((static_cast<int>(CalcAnimation(c & 0x00ff00, style.colors[i] & 0x00ff00, fAnimate))) & 0x00ff00) | ((static_cast<int>(CalcAnimation(c & 0xff0000, style.colors[i] & 0xff0000, fAnimate))) & 0xff0000))
                                   : org.colors[i];
@@ -2540,7 +2544,7 @@ void CRenderedTextSubtitle::ParsePolygon(CSubtitle* sub, const CStringW& str, co
             const int i{ cmd_type == CMD_1a ? 0 : cmd_type == CMD_2a ? 1
                                               : cmd_type == CMD_3a   ? 2
                                                                      :
-                                                                   /*cmd_type==CMD_4a ?*/ 3 };
+                                                                     /*cmd_type==CMD_4a ?*/ 3 };
             style.alpha[i] = !p.IsEmpty()
                                  ? static_cast<BYTE>(CalcAnimation(std::wcstol(p, nullptr, 16), style.alpha[i], fAnimate))
                                  : org.alpha[i];
@@ -2556,7 +2560,7 @@ void CRenderedTextSubtitle::ParsePolygon(CSubtitle* sub, const CStringW& str, co
             break;
         }
         case CMD_an: {
-            int n{ std::wcstol(p, nullptr, 10) };
+            const int n{ std::wcstol(p, nullptr, 10) };
             if (sub->m_scrAlignment < 0)
             {
                 sub->m_scrAlignment = ((n > 0) && (n < 10)) ? n : org.scrAlignment;
@@ -2564,7 +2568,7 @@ void CRenderedTextSubtitle::ParsePolygon(CSubtitle* sub, const CStringW& str, co
             break;
         }
         case CMD_a: {
-            int n{ std::wcstol(p, nullptr, 10) };
+            const int n{ std::wcstol(p, nullptr, 10) };
             if (sub->m_scrAlignment < 0)
             {
                 sub->m_scrAlignment = ((n > 0) && (n < 12)) ? ((((n - 1) & 3) + 1) + ((n & 4) ? 6 : 0) + ((n & 8) ? 3 : 0)) : org.scrAlignment;
@@ -2572,33 +2576,33 @@ void CRenderedTextSubtitle::ParsePolygon(CSubtitle* sub, const CStringW& str, co
             break;
         }
         case CMD_blur: {
-            double n{ CalcAnimation(wcstod(p, nullptr), style.fGaussianBlur, fAnimate) };
+            const double n{ CalcAnimation(wcstod(p, nullptr), style.fGaussianBlur, fAnimate) };
             style.fGaussianBlur = !p.IsEmpty()
                                       ? (n < 0 ? 0 : n)
                                       : org.fGaussianBlur;
             break;
         }
         case CMD_bord: {
-            double dst{ wcstod(p, nullptr) };
-            double nx{ CalcAnimation(dst, style.outlineWidthX, fAnimate) };
+            const double dst{ wcstod(p, nullptr) };
+            const double nx{ CalcAnimation(dst, style.outlineWidthX, fAnimate) };
             style.outlineWidthX = !p.IsEmpty()
                                       ? (nx < 0 ? 0 : nx)
                                       : org.outlineWidthX;
-            double ny{ CalcAnimation(dst, style.outlineWidthY, fAnimate) };
+            const double ny{ CalcAnimation(dst, style.outlineWidthY, fAnimate) };
             style.outlineWidthY = !p.IsEmpty()
                                       ? (ny < 0 ? 0 : ny)
                                       : org.outlineWidthY;
             break;
         }
         case CMD_be: {
-            double d{ CalcAnimation(wcstod(p, nullptr), style.fBlur, fAnimate) };
+            const double d{ CalcAnimation(wcstod(p, nullptr), style.fBlur, fAnimate) };
             style.fBlur = !p.IsEmpty()
                               ? d
                               : org.fBlur;
             break;
         }
         case CMD_b: {
-            int n{ std::wcstol(p, nullptr, 10) };
+            const int n{ std::wcstol(p, nullptr, 10) };
             style.fontWeight = !p.IsEmpty()
                                    ? (n == 0 ? FW_NORMAL : n == 1 ? FW_BOLD
                                                        : n >= 100 ? n
@@ -2608,7 +2612,7 @@ void CRenderedTextSubtitle::ParsePolygon(CSubtitle* sub, const CStringW& str, co
         }
         case CMD_clip:
         case CMD_iclip: {
-            bool invert{ (cmd_type == CMD_iclip) };
+            const bool invert{ (cmd_type == CMD_iclip) };
             if ((params.GetCount() == 1) && !sub->m_pClipper)
             {
                 sub->m_pClipper.reset(DEBUG_NEW CClipper(params[0U],
@@ -2617,7 +2621,7 @@ void CRenderedTextSubtitle::ParsePolygon(CSubtitle* sub, const CStringW& str, co
             }
             else if ((params.GetCount() == 2) && !sub->m_pClipper)
             {
-                int scale{ max(std::wcstol(p, nullptr, 10), 1) };
+                const int scale{ max(std::wcstol(p, nullptr, 10), 1) };
                 sub->m_pClipper.reset(DEBUG_NEW CClipper(params[1U],
                                                          CSize(m_video_rect.Width() >> 3, m_video_rect.Height() >> 3),
                                                          sub->m_scalex / (1 << (scale - 1)), sub->m_scaley / (1 << (scale - 1)), invert, m_target_scale_x, m_target_scale_y));
@@ -2640,7 +2644,7 @@ void CRenderedTextSubtitle::ParsePolygon(CSubtitle* sub, const CStringW& str, co
             break;
         }
         case CMD_c: {
-            DWORD c{ static_cast<DWORD>(std::wcstol(p, nullptr, 16)) };
+            const DWORD c{ static_cast<DWORD>(std::wcstol(p, nullptr, 16)) };
             style.colors[0U] = !p.IsEmpty()
                                    ? (((static_cast<int>(CalcAnimation(c & 0x0000ff, style.colors[0U] & 0x0000ff, fAnimate))) & 0x0000ff) | ((static_cast<int>(CalcAnimation(c & 0x00ff00, style.colors[0U] & 0x00ff00, fAnimate))) & 0x00ff00) | ((static_cast<int>(CalcAnimation(c & 0xff0000, style.colors[0U] & 0xff0000, fAnimate))) & 0xff0000))
                                    : org.colors[0U];
@@ -2651,7 +2655,7 @@ void CRenderedTextSubtitle::ParsePolygon(CSubtitle* sub, const CStringW& str, co
             sub->m_fAnimated2 = true;
             if ((params.GetCount() == 7) && !sub->m_effects[EF_FADE]) // {\fade(a1=param[0], a2=param[1], a3=param[2], t1=t[0], t2=t[1], t3=t[2], t4=t[3])
             {
-                if (Effect* e = DEBUG_NEW Effect)
+                if (Effect* const e{ DEBUG_NEW Effect })
                 {
                     for (int i{ 0 }; i < 3; ++i)
                     {
@@ -2666,7 +2670,7 @@ void CRenderedTextSubtitle::ParsePolygon(CSubtitle* sub, const CStringW& str, co
             }
             else if ((params.GetCount() == 2) && !sub->m_effects[EF_FADE]) // {\fad(t1=t[1], t2=t[2])
             {
-                if (Effect* e = DEBUG_NEW Effect)
+                if (Effect* const e{ DEBUG_NEW Effect })
                 {
                     e->param[0U] = e->param[2U] = 0xff;
                     e->param[1U] = 0x00;
@@ -2734,14 +2738,14 @@ void CRenderedTextSubtitle::ParsePolygon(CSubtitle* sub, const CStringW& str, co
             break;
         }
         case CMD_fscx: {
-            double n{ CalcAnimation(wcstod(p, nullptr), style.fontScaleX, fAnimate) };
+            const double n{ CalcAnimation(wcstod(p, nullptr), style.fontScaleX, fAnimate) };
             style.fontScaleX = !p.IsEmpty()
                                    ? ((n < 0) ? 0 : n)
                                    : org.fontScaleX;
             break;
         }
         case CMD_fscy: {
-            double n{ CalcAnimation(wcstod(p, nullptr), style.fontScaleY, fAnimate) };
+            const double n{ CalcAnimation(wcstod(p, nullptr), style.fontScaleY, fAnimate) };
             style.fontScaleY = !p.IsEmpty()
                                    ? ((n < 0) ? 0 : n)
                                    : org.fontScaleY;
@@ -2763,12 +2767,12 @@ void CRenderedTextSubtitle::ParsePolygon(CSubtitle* sub, const CStringW& str, co
             {
                 if ((p[0U] == L'-') || (p[0U] == L'+'))
                 {
-                    double n{ CalcAnimation(style.fontSize + style.fontSize * wcstod(p, nullptr) / 10, style.fontSize, fAnimate) };
+                    const double n{ CalcAnimation(style.fontSize + style.fontSize * wcstod(p, nullptr) / 10, style.fontSize, fAnimate) };
                     style.fontSize = (n > 0) ? n : org.fontSize;
                 }
                 else
                 {
-                    double n{ CalcAnimation(wcstod(p, nullptr), style.fontSize, fAnimate) };
+                    const double n{ CalcAnimation(wcstod(p, nullptr), style.fontSize, fAnimate) };
                     style.fontSize = (n > 0) ? n : org.fontSize;
                 }
             }
@@ -2779,7 +2783,7 @@ void CRenderedTextSubtitle::ParsePolygon(CSubtitle* sub, const CStringW& str, co
             break;
         }
         case CMD_i: {
-            int n{ std::wcstol(p, nullptr, 10) };
+            const int n{ std::wcstol(p, nullptr, 10) };
             style.fItalic = !p.IsEmpty()
                                 ? (n == 0 ? false : n == 1 ? true
                                                            : org.fItalic)
@@ -2826,7 +2830,7 @@ void CRenderedTextSubtitle::ParsePolygon(CSubtitle* sub, const CStringW& str, co
         {
             if (((params.GetCount() == 4) || (params.GetCount() == 6)) && !sub->m_effects[EF_MOVE])
             {
-                if (Effect* e = DEBUG_NEW Effect)
+                if (Effect* const e{ DEBUG_NEW Effect })
                 {
                     e->param[0U] = static_cast<int>((sub->m_scalex * wcstod(params[0U], nullptr) * MAX_SUB_PIXEL));
                     e->param[1U] = static_cast<int>((sub->m_scaley * wcstod(params[1U], nullptr) * MAX_SUB_PIXEL));
@@ -2850,7 +2854,7 @@ void CRenderedTextSubtitle::ParsePolygon(CSubtitle* sub, const CStringW& str, co
         {
             if ((params.GetCount() == 2) && !sub->m_effects[EF_ORG])
             {
-                if (Effect* e = DEBUG_NEW Effect)
+                if (Effect* const e{ DEBUG_NEW Effect })
                 {
                     e->param[0U] = static_cast<int>((sub->m_scalex * wcstod(params[0U], nullptr) * MAX_SUB_PIXEL));
                     e->param[1U] = static_cast<int>((sub->m_scaley * wcstod(params[1U], nullptr) * MAX_SUB_PIXEL));
@@ -2866,7 +2870,7 @@ void CRenderedTextSubtitle::ParsePolygon(CSubtitle* sub, const CStringW& str, co
         case CMD_pos: {
             if ((params.GetCount() == 2) && !sub->m_effects[EF_MOVE])
             {
-                if (Effect* e = DEBUG_NEW Effect)
+                if (Effect* const e{ DEBUG_NEW Effect })
                 {
                     e->param[0U] = e->param[2U] = static_cast<int>((sub->m_scalex * wcstod(params[0U], nullptr) * MAX_SUB_PIXEL));
                     e->param[1U] = e->param[3U] = static_cast<int>((sub->m_scaley * wcstod(params[1U], nullptr) * MAX_SUB_PIXEL));
@@ -2877,12 +2881,12 @@ void CRenderedTextSubtitle::ParsePolygon(CSubtitle* sub, const CStringW& str, co
             break;
         }
         case CMD_p: {
-            int n{ std::wcstol(p, nullptr, 10) };
+            const int n{ std::wcstol(p, nullptr, 10) };
             m_nPolygon = (n <= 0 ? 0 : n);
             break;
         }
         case CMD_q: {
-            int n{ std::wcstol(p, nullptr, 10) };
+            const int n{ std::wcstol(p, nullptr, 10) };
             sub->m_wrapStyle = !p.IsEmpty() && ((0 <= n) && (n <= 3))
                                    ? n
                                    : m_defaultWrapStyle;
@@ -2894,19 +2898,19 @@ void CRenderedTextSubtitle::ParsePolygon(CSubtitle* sub, const CStringW& str, co
             break;
         }
         case CMD_shad: {
-            double dst{ wcstod(p, nullptr) };
-            double nx{ CalcAnimation(dst, style.shadowDepthX, fAnimate) };
+            const double dst{ wcstod(p, nullptr) };
+            const double nx{ CalcAnimation(dst, style.shadowDepthX, fAnimate) };
             style.shadowDepthX = !p.IsEmpty()
                                      ? (nx < 0 ? 0 : nx)
                                      : org.shadowDepthX;
-            double ny{ CalcAnimation(dst, style.shadowDepthY, fAnimate) };
+            const double ny{ CalcAnimation(dst, style.shadowDepthY, fAnimate) };
             style.shadowDepthY = !p.IsEmpty()
                                      ? (ny < 0 ? 0 : ny)
                                      : org.shadowDepthY;
             break;
         }
         case CMD_s: {
-            int n{ std::wcstol(p, nullptr, 10) };
+            const int n{ std::wcstol(p, nullptr, 10) };
             style.fStrikeOut = !p.IsEmpty()
                                    ? (n == 0 ? false : n == 1 ? true
                                                               : org.fStrikeOut)
@@ -2946,7 +2950,7 @@ void CRenderedTextSubtitle::ParsePolygon(CSubtitle* sub, const CStringW& str, co
             break;
         }
         case CMD_u: {
-            int n{ std::wcstol(p, nullptr, 10) };
+            const int n{ std::wcstol(p, nullptr, 10) };
             style.fUnderline = !p.IsEmpty()
                                    ? (n == 0 ? false : n == 1 ? true
                                                               : org.fUnderline)
@@ -2954,32 +2958,32 @@ void CRenderedTextSubtitle::ParsePolygon(CSubtitle* sub, const CStringW& str, co
             break;
         }
         case CMD_xbord: {
-            double dst{ wcstod(p, nullptr) };
-            double nx{ CalcAnimation(dst, style.outlineWidthX, fAnimate) };
+            const double dst{ wcstod(p, nullptr) };
+            const double nx{ CalcAnimation(dst, style.outlineWidthX, fAnimate) };
             style.outlineWidthX = !p.IsEmpty()
                                       ? (nx < 0 ? 0 : nx)
                                       : org.outlineWidthX;
             break;
         }
         case CMD_xshad: {
-            double dst{ wcstod(p, nullptr) };
-            double nx{ CalcAnimation(dst, style.shadowDepthX, fAnimate) };
+            const double dst{ wcstod(p, nullptr) };
+            const double nx{ CalcAnimation(dst, style.shadowDepthX, fAnimate) };
             style.shadowDepthX = !p.IsEmpty()
                                      ? nx
                                      : org.shadowDepthX;
             break;
         }
         case CMD_ybord: {
-            double dst{ wcstod(p, nullptr) };
-            double ny{ CalcAnimation(dst, style.outlineWidthY, fAnimate) };
+            const double dst{ wcstod(p, nullptr) };
+            const double ny{ CalcAnimation(dst, style.outlineWidthY, fAnimate) };
             style.outlineWidthY = !p.IsEmpty()
                                       ? (ny < 0 ? 0 : ny)
                                       : org.outlineWidthY;
             break;
         }
         case CMD_yshad: {
-            double dst{ wcstod(p, nullptr) };
-            double ny{ CalcAnimation(dst, style.shadowDepthY, fAnimate) };
+            const double dst{ wcstod(p, nullptr) };
+            const double ny{ CalcAnimation(dst, style.shadowDepthY, fAnimate) };
             style.shadowDepthY = !p.IsEmpty()
                                      ? ny
                                      : org.shadowDepthY;
@@ -2992,7 +2996,7 @@ void CRenderedTextSubtitle::ParsePolygon(CSubtitle* sub, const CStringW& str, co
     return (true);
 }
 
-[[nodiscard]] bool CRenderedTextSubtitle::ParseSSATag(CSubtitle* sub, const CStringW& str, STSStyle& style, const STSStyle& org, const bool fAnimate)
+[[nodiscard]] bool CRenderedTextSubtitle::ParseSSATag(CSubtitle* const sub, const CStringW& str, STSStyle& style, const STSStyle& org, const bool fAnimate)
 {
     if (!sub)
     {
@@ -3000,11 +3004,11 @@ void CRenderedTextSubtitle::ParsePolygon(CSubtitle* sub, const CStringW& str, co
     }
 
     SharedPtrConstAssTagList assTags;
-    AssTagListMruCache* ass_tag_cache{ CacheManager::GetAssTagListMruCache() };
-    POSITION pos{ ass_tag_cache->Lookup(str) };
+    AssTagListMruCache* const ass_tag_cache{ CacheManager::GetAssTagListMruCache() };
+    const POSITION pos{ ass_tag_cache->Lookup(str) };
     if (pos == nullptr)
     {
-        AssTagList* tmp{ DEBUG_NEW AssTagList() };
+        AssTagList* const tmp{ DEBUG_NEW AssTagList() };
         static_cast<void>(ParseSSATag(tmp, str));
         assTags.reset(tmp);
         static_cast<void>(ass_tag_cache->UpdateCache(str, assTags));
@@ -3017,20 +3021,20 @@ void CRenderedTextSubtitle::ParsePolygon(CSubtitle* sub, const CStringW& str, co
     return ParseSSATag(sub, *assTags, style, org, fAnimate);
 }
 
-[[nodiscard]] bool CRenderedTextSubtitle::ParseHtmlTag(CSubtitle* sub, CStringW str, STSStyle& style, STSStyle& org)
+[[nodiscard]] bool CRenderedTextSubtitle::ParseHtmlTag(CSubtitle* const sub, CStringW str, STSStyle& style, const STSStyle& org, std::vector<STSStyle>& fontStack)
 {
     if (str.Find(L"!--") == 0)
     {
         return (true);
     }
-    bool fClosing{ str[0U] == L'/' };
+    const bool fClosing{ str[0U] == L'/' };
     str.Trim(L" /");
     int i{ str.Find(L' ') };
     if (i < 0)
     {
         i = str.GetLength();
     }
-    CStringW tag{ str.Left(i).MakeLower() };
+    const CStringW tag{ str.Left(i).MakeLower() };
     str = str.Mid(i).Trim();
     CAtlArray<CStringW> attribs, params;
     while ((i = str.Find(L'=')) > 0)
@@ -3082,6 +3086,7 @@ void CRenderedTextSubtitle::ParsePolygon(CSubtitle* sub, const CStringW& str, co
     {
         if (!fClosing)
         {
+            fontStack.push_back(style);
             for (std::size_t attribIndex{ 0U }; attribIndex < attribs.GetCount(); ++attribIndex)
             {
                 if (params[attribIndex].IsEmpty())
@@ -3095,17 +3100,12 @@ void CRenderedTextSubtitle::ParsePolygon(CSubtitle* sub, const CStringW& str, co
                 }
                 else if (attribs[attribIndex] == L"size")
                 {
-                    if (params[attribIndex][0U] == L'+')
+                    const long size{ std::wcstol(params[attribIndex], nullptr, 10) };
+                    const bool relative{ (params[attribIndex][0U] == L'+') || (params[attribIndex][0U] == L'-') };
+                    const double newSize{ relative ? (style.fontSize + size) : static_cast<double>(size) };
+                    if (newSize > 0)
                     {
-                        style.fontSize += std::wcstol(params[attribIndex], nullptr, 10);
-                    }
-                    else if (params[attribIndex][0U] == L'-')
-                    {
-                        style.fontSize -= std::wcstol(params[attribIndex], nullptr, 10);
-                    }
-                    else
-                    {
-                        style.fontSize = std::wcstol(params[attribIndex], nullptr, 10);
+                        style.fontSize = newSize;
                     }
                 }
                 else if (attribs[attribIndex] == L"color")
@@ -3128,27 +3128,27 @@ void CRenderedTextSubtitle::ParsePolygon(CSubtitle* sub, const CStringW& str, co
                 {
                     style.shadowDepthX = style.shadowDepthY = std::wcstol(params[attribIndex], nullptr, 10);
                 }
-                if ((nColor >= 0) && (nColor < 4))
+                if (nColor >= 0)
                 {
-                    CString key{ params[attribIndex].TrimLeft(L'#') };
-                    DWORD val;
-                    if (g_colors.Lookup(key, val))
-                    {
-                        style.colors[nColor] = val;
-                    }
-                    else if ((style.colors[nColor] = _tcstol(key, nullptr, 16)) == 0)
-                    {
-                        style.colors[nColor] = 0x00ffffff;
-                    } // default is white
-                    style.colors[nColor] = ((style.colors[nColor] >> 16) & 0xff) | ((style.colors[nColor] & 0xff) << 16) | (style.colors[nColor] & 0x00ff00);
+                    style.colors[nColor] = ParseHtmlColor(params[attribIndex]);
                 }
             }
         }
         else
         {
-            style.fontName = org.fontName;
-            style.fontSize = org.fontSize;
-            std::memcpy(style.colors, org.colors, sizeof(style.colors));
+            // Restore only attributes owned by <font>. Other tags can span its end.
+            const STSStyle& previous{ fontStack.empty() ? org : fontStack.back() };
+            style.fontName = previous.fontName;
+            style.fontSize = previous.fontSize;
+            style.outlineWidthX = previous.outlineWidthX;
+            style.outlineWidthY = previous.outlineWidthY;
+            style.shadowDepthX = previous.shadowDepthX;
+            style.shadowDepthY = previous.shadowDepthY;
+            std::memcpy(style.colors.data(), previous.colors.data(), sizeof(style.colors));
+            if (!fontStack.empty())
+            {
+                fontStack.pop_back();
+            }
         }
     }
     else if ((tag == L"k") && (attribs.GetCount() == 1) && (attribs[0U] == L"t"))
@@ -3167,8 +3167,8 @@ void CRenderedTextSubtitle::ParsePolygon(CSubtitle* sub, const CStringW& str, co
 [[nodiscard]] double CRenderedTextSubtitle::CalcAnimation(double dst, const double src, const bool fAnimate)
 
 {
-    int s{ m_animStart ? m_animStart : 0 };
-    int e{ m_animEnd ? m_animEnd : m_delay };
+    const int s{ m_animStart ? m_animStart : 0 };
+    const int e{ m_animEnd ? m_animEnd : m_delay };
     if ((std::fabs(dst - src) >= 0.0001) && fAnimate)
     {
         if (m_time < s)
@@ -3177,7 +3177,7 @@ void CRenderedTextSubtitle::ParsePolygon(CSubtitle* sub, const CStringW& str, co
         }
         else if ((s <= m_time) && (m_time < e))
         {
-            double t{ std::pow(1.0 * (m_time - s) / (e - s), m_animAccel) };
+            const double t{ std::pow(1.0 * (m_time - s) / (e - s), m_animAccel) };
             dst = (1 - t) * src + t * dst;
         }
         //      else dst = dst;
@@ -3199,6 +3199,7 @@ void CRenderedTextSubtitle::ParsePolygon(CSubtitle* sub, const CStringW& str, co
     }
     CStringW str{ GetStrW(entry, true) };
     STSStyle stss, orgstss;
+    std::vector<STSStyle> fontStack;
     static_cast<void>(GetStyle(entry, &stss));
     if ((stss.fontScaleX == stss.fontScaleY) && (m_dPARCompensation != 1.0))
     {
@@ -3266,7 +3267,7 @@ void CRenderedTextSubtitle::ParsePolygon(CSubtitle* sub, const CStringW& str, co
         }
         else if ((str[0U] == L'<') && ((i = str.Find(L'>')) > 0))
         {
-            fParsed = ParseHtmlTag(sub, str.Mid(1, i - 1), stss, orgstss);
+            fParsed = ParseHtmlTag(sub, str.Mid(1, i - 1), stss, orgstss, fontStack);
             if (fParsed)
             {
                 str = str.Mid(i + 1);
@@ -3300,7 +3301,7 @@ void CRenderedTextSubtitle::ParsePolygon(CSubtitle* sub, const CStringW& str, co
         tmp.outlineWidthY *= (m_fScaledBAS ? sub->m_scaley : 1) * MAX_SUB_PIXEL;
         tmp.shadowDepthX *= (m_fScaledBAS ? sub->m_scalex : 1) * MAX_SUB_PIXEL;
         tmp.shadowDepthY *= (m_fScaledBAS ? sub->m_scaley : 1) * MAX_SUB_PIXEL;
-        FwSTSStyle fw_tmp{ tmp };
+        const FwSTSStyle fw_tmp{ tmp };
         if (m_nPolygon)
         {
             ParsePolygon(sub, str.Left(i), fw_tmp);
@@ -3321,7 +3322,7 @@ void CRenderedTextSubtitle::ParsePolygon(CSubtitle* sub, const CStringW& str, co
         sub->m_fAnimated = true;
     }
     sub->m_scrAlignment = std::abs(sub->m_scrAlignment);
-    STSEntry stse{ m_entries.GetAt(entry) };
+    const STSEntry stse{ m_entries.GetAt(entry) };
     CRect marginRect{ stse.marginRect };
     if (marginRect.left == 0)
     {
@@ -3364,7 +3365,7 @@ void CRenderedTextSubtitle::ClearUnCachedSubtitle(CSubtitle2List& sub2List)
     POSITION pos{ sub2List.GetHeadPosition() };
     while (pos)
     {
-        CSubtitle2& sub2{ sub2List.GetNext(pos) };
+        const CSubtitle2& sub2{ sub2List.GetNext(pos) };
         if (sub2.s->m_fAnimated)
         {
             delete sub2.s;
@@ -3374,9 +3375,9 @@ void CRenderedTextSubtitle::ClearUnCachedSubtitle(CSubtitle2List& sub2List)
 
 void CRenderedTextSubtitle::ShrinkCache()
 {
-    OverlayNoBlurMruCache* cache1{ CacheManager::GetOverlayNoBlurMruCache() };
-    OverlayMruCache* cache2{ CacheManager::GetOverlayMruCache() };
-    BitmapMruCache* cache3{ CacheManager::GetBitmapMruCache() };
+    OverlayNoBlurMruCache* const cache1{ CacheManager::GetOverlayNoBlurMruCache() };
+    OverlayMruCache* const cache2{ CacheManager::GetOverlayMruCache() };
+    BitmapMruCache* const cache3{ CacheManager::GetBitmapMruCache() };
     while ((g_xy_malloc_used_size > s_max_cache_size) &&
            ((cache1->GetCurItemNum() > 0) || (cache2->GetCurItemNum() > 0) || (cache3->GetCurItemNum() > 0)))
     {
@@ -3406,7 +3407,7 @@ void CRenderedTextSubtitle::ShrinkCache()
     m_fps = fps;
 
     int iSegment;
-    const STSSegment* stss{ SearchSubs(rt, fps, &iSegment, nullptr) };
+    const STSSegment* const stss{ SearchSubs(rt, fps, &iSegment, nullptr) };
     if (stss == nullptr)
     {
         TRACE_PARSER("No subtitle at " << XY_LOG_VAR_2_STR(RT2MS(rt)));
@@ -3440,7 +3441,7 @@ void CRenderedTextSubtitle::ShrinkCache()
 //@start, @stop: -1 if segment not found; @stop may < @start if subIndex exceed uppper bound
 DECLSPEC_NOTHROW STDMETHODIMP_(VOID) CRenderedTextSubtitle::GetStartStop(POSITION pos, const double fps, /*out*/ REFERENCE_TIME& start, /*out*/ REFERENCE_TIME& stop)
 {
-    int iSegment{ static_cast<int>(reinterpret_cast<INT_PTR>(pos)) - 1 };
+    const int iSegment{ static_cast<int>(reinterpret_cast<INT_PTR>(pos)) - 1 };
     REFERENCE_TIME tempStart, tempEnd;
     TranslateSegmentStartEnd(iSegment, fps, tempStart, tempEnd);
     start = tempStart;
@@ -3449,7 +3450,7 @@ DECLSPEC_NOTHROW STDMETHODIMP_(VOID) CRenderedTextSubtitle::GetStartStop(POSITIO
 
 [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP_(bool) CRenderedTextSubtitle::IsAnimated(POSITION pos)
 {
-    unsigned int iSegment{ static_cast<unsigned int>(static_cast<int>(reinterpret_cast<INT_PTR>(pos)) - 1) };
+    const unsigned int iSegment{ static_cast<unsigned int>(static_cast<int>(reinterpret_cast<INT_PTR>(pos)) - 1) };
     if (iSegment < m_segments.GetCount())
     {
         return m_segments[iSegment].animated;
@@ -3466,7 +3467,7 @@ struct LSub
     int idx, layer, readorder;
 };
 
-[[nodiscard]] static int lscomp(const void* ls1, const void* ls2)
+[[nodiscard]] static int lscomp(const void* const ls1, const void* const ls2)
 
 {
     int ret{ (reinterpret_cast<const LSub*>(ls1))->layer - (reinterpret_cast<const LSub*>(ls2))->layer };
@@ -3477,13 +3478,13 @@ struct LSub
     return (ret);
 }
 
-[[nodiscard]] HRESULT CRenderedTextSubtitle::ParseScript(const REFERENCE_TIME rt, const double fps, CSubtitle2List* outputSub2List)
+[[nodiscard]] HRESULT CRenderedTextSubtitle::ParseScript(const REFERENCE_TIME rt, const double fps, CSubtitle2List* const outputSub2List)
 {
     TRACE_RENDERER_REQUEST("Begin search subtitle segment");
     // fix me: check input and log error
     int segment;
     // const
-    STSSegment* stss{ SearchSubs2(rt, fps, &segment) };
+    STSSegment* const stss{ SearchSubs2(rt, fps, &segment) };
     if (!stss)
     {
         return S_FALSE;
@@ -3494,9 +3495,9 @@ struct LSub
         POSITION pos{ m_subtitleCacheEntry.GetHeadPosition() };
         while (pos)
         {
-            POSITION pos_old{ pos };
-            int key{ m_subtitleCacheEntry.GetNext(pos) };
-            STSEntry& stse{ m_entries.GetAt(key) };
+            const POSITION pos_old{ pos };
+            const int key{ m_subtitleCacheEntry.GetNext(pos) };
+            const STSEntry& stse{ m_entries.GetAt(key) };
             if (stse.end <= rt)
             {
                 delete m_subtitleCache.GetAt(key);
@@ -3521,14 +3522,14 @@ struct LSub
     TRACE_RENDERER_REQUEST("Begin parse subs.");
     for (int i{ 0 }, j{ static_cast<int>(subs.GetCount()) }; i < j; ++i)
     {
-        int entry{ subs[i].idx };
-        STSEntry stse{ m_entries.GetAt(entry) };
+        const int entry{ subs[i].idx };
+        const STSEntry stse{ m_entries.GetAt(entry) };
         {
-            REFERENCE_TIME start{ TranslateStart(entry, fps) };
+            const REFERENCE_TIME start{ TranslateStart(entry, fps) };
             m_time = static_cast<int>(RT2MS(rt - start));
             m_delay = static_cast<int>(RT2MS(TranslateEnd(entry, fps) - start));
         }
-        CSubtitle* s{ GetSubtitle(entry) };
+        CSubtitle* const s{ GetSubtitle(entry) };
         if (!s)
         {
             continue;
@@ -3536,7 +3537,7 @@ struct LSub
         stss->animated |= s->m_fAnimated2;
         CRect clipRect{ s->m_clip & CRect(0, 0, (m_size.cx >> 3), (m_size.cy >> 3)) };
         CRect r{ s->m_rect };
-        CSize spaceNeeded{ r.Size() };
+        const CSize spaceNeeded{ r.Size() };
         // apply the effects
         bool fPosOverride{ false }, fOrgOverride{ false };
         int alpha{ 0x00 };
@@ -3552,13 +3553,13 @@ struct LSub
             case EF_MOVE: // {\move(x1=param[0], y1=param[1], x2=param[2], y2=param[3], t1=t[0], t2=t[1])}
             {
                 CPoint p;
-                CPoint p1{ s->m_effects[k]->param[0U], s->m_effects[k]->param[1U] };
-                CPoint p2{ s->m_effects[k]->param[2U], s->m_effects[k]->param[3U] };
+                const CPoint p1{ s->m_effects[k]->param[0U], s->m_effects[k]->param[1U] };
+                const CPoint p2{ s->m_effects[k]->param[2U], s->m_effects[k]->param[3U] };
                 int t1{ s->m_effects[k]->t[0U] };
                 int t2{ s->m_effects[k]->t[1U] };
                 if (t2 < t1)
                 {
-                    int t{ t1 };
+                    const int t{ t1 };
                     t1 = t2;
                     t2 = t;
                 }
@@ -3577,7 +3578,7 @@ struct LSub
                 }
                 else if ((t1 < m_time) && (m_time < t2))
                 {
-                    double t{ 1.0 * (m_time - t1) / (t2 - t1) };
+                    const double t{ 1.0 * (m_time - t1) / (t2 - t1) };
                     p.x = static_cast<int>(((1 - t) * p1.x + t * p2.x));
                     p.y = static_cast<int>(((1 - t) * p1.y + t * p2.y));
                 }
@@ -3585,9 +3586,9 @@ struct LSub
                 {
                     p = p2;
                 }
-                int x{ (s->m_scrAlignment % 3) == 1 ? p.x : (s->m_scrAlignment % 3) == 0 ? p.x - spaceNeeded.cx
+                const int x{ (s->m_scrAlignment % 3) == 1 ? p.x : (s->m_scrAlignment % 3) == 0 ? p.x - spaceNeeded.cx
                                                                                          : p.x - (spaceNeeded.cx + 1) / 2 };
-                int y{ s->m_scrAlignment <= 3 ? p.y - spaceNeeded.cy : s->m_scrAlignment <= 6 ? p.y - (spaceNeeded.cy + 1) / 2
+                const int y{ s->m_scrAlignment <= 3 ? p.y - spaceNeeded.cy : s->m_scrAlignment <= 6 ? p.y - (spaceNeeded.cy + 1) / 2
                                                                                               : p.y };
                 r = CRect(CPoint(x, y), spaceNeeded);
                 fPosOverride = true;
@@ -3602,7 +3603,7 @@ struct LSub
             case EF_FADE: // {\fade(a1=param[0], a2=param[1], a3=param[2], t1=t[0], t2=t[1], t3=t[2], t4=t[3]) or {\fad(t1=t[1], t2=t[2])
             {
                 int t1{ s->m_effects[k]->t[0U] };
-                int t2{ s->m_effects[k]->t[1U] };
+                const int t2{ s->m_effects[k]->t[1U] };
                 int t3{ s->m_effects[k]->t[2U] };
                 int t4{ s->m_effects[k]->t[3U] };
                 if ((t1 == -1) && (t4 == -1))
@@ -3617,7 +3618,7 @@ struct LSub
                 }
                 else if ((m_time >= t1) && (m_time < t2))
                 {
-                    double t{ 1.0 * (m_time - t1) / (t2 - t1) };
+                    const double t{ 1.0 * (m_time - t1) / (t2 - t1) };
                     alpha = static_cast<int>((s->m_effects[k]->param[0U] * (1 - t) + s->m_effects[k]->param[1U] * t));
                 }
                 else if ((m_time >= t2) && (m_time < t3))
@@ -3626,7 +3627,7 @@ struct LSub
                 }
                 else if ((m_time >= t3) && (m_time < t4))
                 {
-                    double t{ 1.0 * (m_time - t3) / (t4 - t3) };
+                    const double t{ 1.0 * (m_time - t3) / (t4 - t3) };
                     alpha = static_cast<int>((s->m_effects[k]->param[1U] * (1 - t) + s->m_effects[k]->param[2U] * t));
                 }
                 else if (m_time >= t4)
@@ -3637,8 +3638,8 @@ struct LSub
             break;
             case EF_BANNER: // Banner;delay=param[0][;leftoright=param[1];fadeawaywidth=param[2]]
             {
-                int left{ 0 },
-                    right = m_size.cx;
+                const int left{ 0 };
+                const int right{ m_size.cx };
                 r.left = !!s->m_effects[k]->param[1U]
                              ? (left /*marginRect.left*/ - spaceNeeded.cx) + static_cast<int>((m_time * MAX_SUB_PIXEL_F / s->m_effects[k]->param[0U]))
                              : (right /*marginRect.right*/) - static_cast<int>((m_time * MAX_SUB_PIXEL_F / s->m_effects[k]->param[0U]));
@@ -3653,7 +3654,7 @@ struct LSub
                             ? s->m_effects[k]->param[0U] + static_cast<int>((m_time * MAX_SUB_PIXEL_F / s->m_effects[k]->param[2U])) - spaceNeeded.cy
                             : s->m_effects[k]->param[1U] - static_cast<int>((m_time * MAX_SUB_PIXEL_F / s->m_effects[k]->param[2U]));
                 r.bottom = r.top + spaceNeeded.cy;
-                CRect cr{ 0, (s->m_effects[k]->param[0U] + 4) >> 3, (m_size.cx >> 3), (s->m_effects[k]->param[1U] + 4) >> 3 };
+                const CRect cr{ 0, (s->m_effects[k]->param[0U] + 4) >> 3, (m_size.cx >> 3), (s->m_effects[k]->param[1U] + 4) >> 3 };
                 clipRect &= cr;
                 fPosOverride = true;
             }
@@ -3675,7 +3676,7 @@ struct LSub
         {
             org2 = org;
         }
-        CPoint p2{ 0, r.top };
+        const CPoint p2{ 0, r.top };
         // Rectangles for inverse clip
 
         CRectCoor2 clipRect_coor2;
@@ -3691,8 +3692,8 @@ struct LSub
 
 [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP CRenderedTextSubtitle::RenderEx(SubPicDesc& spd, const REFERENCE_TIME rt, const double fps, CAtlList<CRectCoor2>& rectList)
 {
-    CSize output_size{ CSize(spd.w, spd.h) };
-    CRectCoor2 video_rect{ CRect(0, 0, spd.w, spd.h) };
+    const CSize output_size{ CSize(spd.w, spd.h) };
+    const CRectCoor2 video_rect{ CRect(0, 0, spd.w, spd.h) };
     rectList.RemoveAll();
     if ((spd.vidrect.left != 0) || (spd.vidrect.top != 0) || (spd.vidrect.right != spd.w) || (spd.vidrect.bottom != spd.h))
     {
@@ -3800,7 +3801,7 @@ struct LSub
         break;
     }
 
-    XySubRenderFrameCreater* render_frame_creater{ XySubRenderFrameCreater::GetDefaultCreater() };
+    XySubRenderFrameCreater* const render_frame_creater{ XySubRenderFrameCreater::GetDefaultCreater() };
     static_cast<void>(render_frame_creater->SetColorSpace(color_space));
 
     if ((m_video_rect != CRect(render_video_rect.left * MAX_SUB_PIXEL,
@@ -3825,7 +3826,7 @@ struct LSub
 
     TRACE_RENDERER_REQUEST("Begin ParseScript");
     CSubtitle2List sub2List;
-    HRESULT hr{ ParseScript(rt, fps, &sub2List) };
+    const HRESULT hr{ ParseScript(rt, fps, &sub2List) };
     if (hr != S_OK)
     {
         return hr;
@@ -3848,7 +3849,7 @@ struct LSub
     }
 
     TRACE_RENDERER_REQUEST("Begin build draw item tree");
-    CRectCoor2 margin_rect{
+    const CRectCoor2 margin_rect{
         m_video_rect.left - m_subtitle_target_rect.left,
         m_video_rect.top - m_subtitle_target_rect.top,
         m_subtitle_target_rect.right - m_video_rect.right,
@@ -3891,15 +3892,15 @@ void CRenderedTextSubtitle::DoRender(const SIZECoor2& output_size,
 void CRenderedTextSubtitle::RenderOneSubtitle(const SIZECoor2& output_size,
                                               const POINTCoor2& video_org, const RECTCoor2& margin_rect,
                                               const CSubtitle2& sub2,
-                                              CompositeDrawItemList* compDrawItemList /*output*/)
+                                              CompositeDrawItemList* const compDrawItemList /*output*/)
 {
-    CSubtitle* s{ sub2.s };
+    CSubtitle* const s{ sub2.s };
     CRect clipRect{ sub2.clipRect };
     const CPoint& org{ sub2.org };
     const CPoint& org2{ sub2.org2 };
     const CPoint& p2{ sub2.p };
-    int alpha{ sub2.alpha };
-    int time{ sub2.time };
+    const int alpha{ sub2.alpha };
+    const int time{ sub2.time };
     if (!s)
     {
         return;
@@ -3949,9 +3950,9 @@ void CRenderedTextSubtitle::RenderOneSubtitle(const SIZECoor2& output_size,
             (video_org.y + output_size.cy + margin_rect.bottom) >> 3);
     }
 
-    SharedPtrCClipperPaintMachine clipper(DEBUG_NEW CClipperPaintMachine(s->m_pClipper));
+    const SharedPtrCClipperPaintMachine clipper(DEBUG_NEW CClipperPaintMachine(s->m_pClipper));
 
-    CRect iclipRect[4U];
+    std::array<CRect, 4U> iclipRect{};
     iclipRect[0U] = CRect(0, 0, output_size.cx >> 3, clipRect.top);
     iclipRect[1U] = CRect(0, clipRect.top, clipRect.left, clipRect.bottom);
     iclipRect[2U] = CRect(clipRect.right, clipRect.top, output_size.cx >> 3, clipRect.bottom);
@@ -3961,7 +3962,7 @@ void CRenderedTextSubtitle::RenderOneSubtitle(const SIZECoor2& output_size,
     CPoint p{ p2 };
     while (pos)
     {
-        CLine* l{ s->GetNextLine(pos) };
+        CLine* const l{ s->GetNextLine(pos) };
         p.x = (s->m_scrAlignment % 3) == 1 ? org.x : (s->m_scrAlignment % 3) == 0 ? org.x - l->m_width
                                                                                   : org.x - (l->m_width / 2);
 
@@ -4001,7 +4002,7 @@ void CRenderedTextSubtitle::RenderOneSubtitle(const SIZECoor2& output_size,
 [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP CRenderedTextSubtitle::Render(SubPicDesc& spd, const REFERENCE_TIME rt, const double fps, RECTCoor2& bbox)
 {
     CAtlList<CRect> rectList;
-    HRESULT result{ RenderEx(spd, rt, fps, rectList) };
+    const HRESULT result{ RenderEx(spd, rt, fps, rectList) };
     POSITION pos{ rectList.GetHeadPosition() };
     CRect bbox2{ 0, 0, 0, 0 };
     while (pos != nullptr)
@@ -4080,12 +4081,12 @@ void CRenderedTextSubtitle::RenderOneSubtitle(const SIZECoor2& output_size,
     {
         return E_FAIL;
     }
-    const CStringW selected = m_samiClasses.empty() ? CStringW() : m_samiClasses[static_cast<std::size_t>(m_samiStream)];
+    const CStringW selected{ m_samiClasses.empty() ? CStringW() : m_samiClasses[static_cast<std::size_t>(m_samiStream)] };
     if (m_path.IsEmpty() || !Open(m_path, DEFAULT_CHARSET))
     {
         return E_FAIL;
     }
-    const auto it = std::find(m_samiClasses.begin(), m_samiClasses.end(), selected);
+    const auto it{ std::find(m_samiClasses.begin(), m_samiClasses.end(), selected) };
     return it == m_samiClasses.end() ? S_OK : SetStream(static_cast<int>(it - m_samiClasses.begin()));
 }
 

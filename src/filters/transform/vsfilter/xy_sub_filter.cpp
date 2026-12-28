@@ -16,6 +16,7 @@
 #include "moreuuids.h"
 #include <Mfidl.h>
 #include <evr.h>
+#include <array>
 
 #if ENABLE_XY_LOG_RENDERER_REQUEST
 #define TRACE_RENDERER_REQUEST(msg) XY_LOG_TRACE(msg)
@@ -33,7 +34,7 @@
 
 using namespace DirectVobSubXyOptions;
 
-const SubRenderOptionsImpl::OptionMap options[] = {
+const std::array<SubRenderOptionsImpl::OptionMap, 9U> options{{
     {           "name", SubRenderOptionsImpl::OPTION_TYPE_STRING,                  STRING_NAME },
     {        "version", SubRenderOptionsImpl::OPTION_TYPE_STRING,               STRING_VERSION },
     {      "yuvMatrix", SubRenderOptionsImpl::OPTION_TYPE_STRING,            STRING_YUV_MATRIX },
@@ -43,16 +44,16 @@ const SubRenderOptionsImpl::OptionMap options[] = {
     {      "isMovable",   SubRenderOptionsImpl::OPTION_TYPE_BOOL,              BOOL_IS_MOVABLE },
     {       "isBitmap",   SubRenderOptionsImpl::OPTION_TYPE_BOOL,               BOOL_IS_BITMAP },
     {          nullptr,   SubRenderOptionsImpl::OPTION_TYPE_BOOL,                            0 }
-};
+}};
 
 ////////////////////////////////////////////////////////////////////////////
 //
 // Constructor
 //
 
-XySubFilter::XySubFilter(LPUNKNOWN punk,
-                         HRESULT* phr, const GUID& clsid /*= __uuidof(XySubFilter)*/)
-    : CBaseFilter(NAME("XySubFilter"), punk, &m_csFilter, clsid), CDVS4XySubFilter(XyVobFilterOptions, &m_csFilter), SubRenderOptionsImpl(::options, this), m_curSubStream(nullptr), m_not_first_pause(false), m_hSystrayThread(0), m_context_id(0), m_last_requested(-1), m_segment_start(0), m_playback_rate(1.0), m_external_subtitle(false), m_paused_stream_time(0), m_workaround_mpc_hc(false), m_disconnect_entered(false)
+XySubFilter::XySubFilter(const LPUNKNOWN punk,
+                         HRESULT* const phr, const GUID& clsid /*= __uuidof(XySubFilter)*/)
+    : CBaseFilter(NAME("XySubFilter"), punk, &m_csFilter, clsid), CDVS4XySubFilter(XyVobFilterOptions, &m_csFilter), SubRenderOptionsImpl(::options.data(), this), m_curSubStream(nullptr), m_not_first_pause(false), m_hSystrayThread(0), m_context_id(0), m_last_requested(-1), m_segment_start(0), m_playback_rate(1.0), m_external_subtitle(false), m_paused_stream_time(0), m_workaround_mpc_hc(false), m_disconnect_entered(false)
 {
     AFX_MANAGE_STATE(AfxGetStaticModuleState());
 
@@ -118,7 +119,7 @@ XySubFilter::XySubFilter(LPUNKNOWN punk,
     static_cast<void>(CacheManager::GetTextInfoCache()->SetMaxItemNum(m_xy_int_opt[INT_TEXT_INFO_CACHE_ITEM_NUM]));
     static_cast<void>(CacheManager::GetAssTagListMruCache()->SetMaxItemNum(m_xy_int_opt[INT_ASS_TAG_LIST_CACHE_ITEM_NUM]));
 
-    std::size_t max_size = m_xy_int_opt[INT_MAX_CACHE_SIZE_MB] >= 0 ? m_xy_int_opt[INT_MAX_CACHE_SIZE_MB] : m_xy_int_opt[INT_AUTO_MAX_CACHE_SIZE_MB];
+    std::size_t max_size{ static_cast<std::size_t>(m_xy_int_opt[INT_MAX_CACHE_SIZE_MB] >= 0 ? m_xy_int_opt[INT_MAX_CACHE_SIZE_MB] : m_xy_int_opt[INT_AUTO_MAX_CACHE_SIZE_MB]) };
     max_size = max_size < (SIZE_MAX >> 20) ? (max_size << 20) : SIZE_MAX;
     CRenderedTextSubtitle::SetMaxCacheSize(max_size);
     static_cast<void>(SubpixelPositionControler::GetGlobalControler().SetSubpixelLevel(static_cast<SubpixelPositionControler::SUBPIXEL_LEVEL>(m_xy_int_opt[INT_SUBPIXEL_POS_LEVEL])));
@@ -158,9 +159,9 @@ XySubFilter::~XySubFilter()
                                QI(ISpecifyPropertyPages)
                                    QI(IAMStreamSelect)
                                        QI(ISubRenderProvider)
-                                           QI(ISubRenderFrame)
+                                           (riid == __uuidof(ISubRenderFrame)) ? GetInterface(reinterpret_cast<ISubRenderFrame*>(this), ppv):
                                                QI(IXySubFilterGraphMutex)(riid == __uuidof(ISubRenderOptions))
-               ? GetInterface(reinterpret_cast<ISubRenderProvider*>(this), ppv)
+               ? GetInterface(static_cast<ISubRenderProvider*>(this), ppv)
                : __super::NonDelegatingQueryInterface(riid, ppv);
 }
 
@@ -196,112 +197,124 @@ XySubFilter::~XySubFilter()
 
 [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP XySubFilter::JoinFilterGraph(IFilterGraph* pGraph, const LPCWSTR pName)
 {
-    CAutoLock cAutoLock(&m_csFilter);
     XY_LOG_INFO(XY_LOG_VAR_2_STR(this) << " pGraph:" << reinterpret_cast<void*>(pGraph));
-    HRESULT hr{ NOERROR };
-    if (pGraph)
+    if (!pGraph)
     {
-        bool found_vsfilter{ false };
-        BeginEnumFilters(pGraph, pEF, pBF)
+        CComPtr<ISubRenderConsumer> consumer;
         {
-            if (pBF != reinterpret_cast<IBaseFilter*>(this))
-            {
-                if (CComQIPtr<IXySubFilterGraphMutex>(pBF))
-                {
-                    return E_FAIL;
-                }
-                CLSID clsid;
-                pBF->GetClassID(&clsid);
-                if ((clsid == __uuidof(CDirectVobSubFilter)) || (clsid == __uuidof(CDirectVobSubFilter2)))
-                {
-                    XY_LOG_INFO("I see VSFilter");
-                    if (!m_xy_bool_opt[BOOL_GET_RID_OF_VSFILTER])
-                    {
-                        XY_LOG_INFO("We do NOT want to get rid of VSFilter");
-                        return E_FAIL;
-                    }
-                    found_vsfilter = true;
-                }
-            }
+            CAutoLock lock(&m_csFilter);
+            consumer = m_consumer;
         }
-        EndEnumFilters;
-
-        bool under_mpc_hc{ (theApp.m_AppName.MakeLower().Find(_T("mpc-hc"), 0) == 0) };
-        if (under_mpc_hc)
+        if (consumer)
         {
-            bool found_sub_pin{ false };
-            bool accept_embedded{ (m_xy_int_opt[INT_LOAD_SETTINGS_LEVEL] == LOADLEVEL_ALWAYS) ||
-                                  ((m_xy_int_opt[INT_LOAD_SETTINGS_LEVEL] != LOADLEVEL_DISABLED) && m_xy_bool_opt[BOOL_LOAD_SETTINGS_EMBEDDED]) };
-            CComPtr<IBaseFilter> pBF;
-            if (accept_embedded)
-            {
-                for (int i{ 0 }, n{ static_cast<int>(m_known_source_filters_guid.GetCount()) }; i < n; ++i)
-                {
-                    if ((pBF = FindFilter(m_known_source_filters_guid[i], pGraph)))
-                    {
-                        break;
-                    }
-                }
-                BeginEnumPins(pBF, pEP, pPin)
-                {
-                    BeginEnumMediaTypes(pPin, pEM, pmt)
-                    {
-                        if ((pmt->majortype == MEDIATYPE_Text) || (pmt->majortype == MEDIATYPE_Subtitle))
-                        {
-                            found_sub_pin = true;
-                            break;
-                        }
-                    }
-                    EndEnumMediaTypes(pmt);
-                    if (found_sub_pin)
-                    {
-                        break;
-                    }
-                }
-                EndEnumPins
-            }
-            if (!found_sub_pin)
-            {
-                m_workaround_mpc_hc = true;
-            }
-        }
-        hr = __super::JoinFilterGraph(pGraph, pName);
-        if (FAILED(hr))
-        {
-            XY_LOG_ERROR("Failed to join filter graph");
-            return hr;
-        }
-        if (found_vsfilter && m_xy_bool_opt[BOOL_GET_RID_OF_VSFILTER])
-        {
-            hr = GetRidOfVSFilter();
-            if (FAILED(hr))
-            {
-                XY_LOG_FATAL("Failed to get rid of VSFilter");
-                return E_FAIL;
-            }
-        }
-        static_cast<void>(LoadExternalSubtitle(pGraph));
-        return hr;
-    }
-    else
-    {
-        if (m_consumer)
-        {
-            if (FAILED(m_consumer->Disconnect()))
+            if (FAILED(consumer->Disconnect()))
             {
                 XY_LOG_ERROR("Failed to disconnect consumer");
             }
+            CAutoLock lock(&m_csFilter);
             m_filter_info_string = m_xy_str_opt[STRING_NAME];
             CAutoLock cConsumerLock(&m_csConsumer);
             m_consumer = nullptr;
         }
         ::DeleteSystray(&m_hSystrayThread, &m_tbid);
+        CAutoLock lock(&m_csFilter);
         m_workaround_mpc_hc = false;
         m_not_first_pause = false;
-
         return __super::JoinFilterGraph(pGraph, pName);
     }
-    return E_FAIL;
+
+    bool getRidOfVSFilter{ false };
+    bool acceptEmbedded{ false };
+    {
+        CAutoLock lock(&m_csFilter);
+        getRidOfVSFilter = m_xy_bool_opt[BOOL_GET_RID_OF_VSFILTER];
+        acceptEmbedded = (m_xy_int_opt[INT_LOAD_SETTINGS_LEVEL] == LOADLEVEL_ALWAYS) ||
+                         ((m_xy_int_opt[INT_LOAD_SETTINGS_LEVEL] != LOADLEVEL_DISABLED) && m_xy_bool_opt[BOOL_LOAD_SETTINGS_EMBEDDED]);
+    }
+
+    bool found_vsfilter{ false };
+    BeginEnumFilters(pGraph, pEF, pBF)
+    {
+        if (pBF != static_cast<IBaseFilter*>(this))
+        {
+            if (CComQIPtr<IXySubFilterGraphMutex>(pBF))
+            {
+                return E_FAIL;
+            }
+            CLSID clsid;
+            pBF->GetClassID(&clsid);
+            if ((clsid == __uuidof(CDirectVobSubFilter)) || (clsid == __uuidof(CDirectVobSubFilter2)))
+            {
+                XY_LOG_INFO("I see VSFilter");
+                if (!getRidOfVSFilter)
+                {
+                    XY_LOG_INFO("We do NOT want to get rid of VSFilter");
+                    return E_FAIL;
+                }
+                found_vsfilter = true;
+            }
+        }
+    }
+    EndEnumFilters;
+
+    bool workaroundMpcHc{ false };
+    const bool under_mpc_hc{ (theApp.m_AppName.MakeLower().Find(_T("mpc-hc"), 0) == 0) };
+    if (under_mpc_hc)
+    {
+        bool found_sub_pin{ false };
+        CComPtr<IBaseFilter> pBF;
+        if (acceptEmbedded)
+        {
+            for (int i{ 0 }, n{ static_cast<int>(m_known_source_filters_guid.GetCount()) }; i < n; ++i)
+            {
+                if ((pBF = FindFilter(m_known_source_filters_guid[i], pGraph)))
+                {
+                    break;
+                }
+            }
+            BeginEnumPins(pBF, pEP, pPin)
+            {
+                BeginEnumMediaTypes(pPin, pEM, pmt)
+                {
+                    if ((pmt->majortype == MEDIATYPE_Text) || (pmt->majortype == MEDIATYPE_Subtitle))
+                    {
+                        found_sub_pin = true;
+                        break;
+                    }
+                }
+                EndEnumMediaTypes(pmt);
+                if (found_sub_pin)
+                {
+                    break;
+                }
+            }
+            EndEnumPins
+        }
+        workaroundMpcHc = !found_sub_pin;
+    }
+
+    HRESULT hr{ NOERROR };
+    {
+        CAutoLock lock(&m_csFilter);
+        m_workaround_mpc_hc = workaroundMpcHc;
+        hr = __super::JoinFilterGraph(pGraph, pName);
+    }
+    if (FAILED(hr))
+    {
+        XY_LOG_ERROR("Failed to join filter graph");
+        return hr;
+    }
+    if (found_vsfilter)
+    {
+        hr = GetRidOfVSFilter();
+        if (FAILED(hr))
+        {
+            XY_LOG_FATAL("Failed to get rid of VSFilter");
+            return E_FAIL;
+        }
+    }
+    static_cast<void>(LoadExternalSubtitle(pGraph));
+    return hr;
 }
 
 [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP XySubFilter::QueryFilterInfo(FILTER_INFO* pInfo)
@@ -310,7 +323,7 @@ XySubFilter::~XySubFilter()
     ValidateReadWritePtr(pInfo, sizeof(FILTER_INFO));
 
     CAutoLock cAutoLock(&m_csFilter);
-    HRESULT hr{ __super::QueryFilterInfo(pInfo) };
+    const HRESULT hr{ __super::QueryFilterInfo(pInfo) };
     if (SUCCEEDED(hr))
     {
         wcscpy_s(pInfo->achName, countof(pInfo->achName) - 1, m_filter_info_string.GetString());
@@ -318,9 +331,24 @@ XySubFilter::~XySubFilter()
     return hr;
 }
 
-[[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP XySubFilter::Run(REFERENCE_TIME tStart)
+[[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP XySubFilter::Run(const REFERENCE_TIME tStart)
 {
-    HRESULT hr{ CBaseFilter::Run(tStart) };
+    // CBaseFilter::Run calls Pause under m_csFilter when starting from stopped.
+    // Prepare the graph before entering the base class's locked transition.
+    bool stopped{ false };
+    {
+        CAutoLock lock(&m_csFilter);
+        stopped = m_State == State_Stopped;
+    }
+    if (stopped)
+    {
+        const HRESULT pauseHr{ Pause() };
+        if (FAILED(pauseHr))
+        {
+            return pauseHr;
+        }
+    }
+    const HRESULT hr{ CBaseFilter::Run(tStart) };
     // On a plain resume stream time continues from where it paused; after a seek
     // or rate change, even one done while paused, it restarts from zero.
     CRefTime now;
@@ -336,29 +364,53 @@ XySubFilter::~XySubFilter()
     XY_LOG_INFO(XY_LOG_VAR_2_STR(this));
     // Players stop the graph to seek or change the rate; frames are requested
     // before Run, so pick up the new segment here.
-    CRefTime now;
-    if (m_State == State_Stopped)
+    bool stopped{ false };
+    {
+        CAutoLock lock(&m_csFilter);
+        stopped = m_State == State_Stopped;
+    }
+    if (stopped)
     {
         UpdateSegment();
     }
-    else if ((m_State == State_Running) && SUCCEEDED(StreamTime(now)))
+
+    CComPtr<IFilterGraph> graph;
+    bool loadEmbedded{ false };
+    bool hasStreams{ false };
+    bool firstPause{ false };
     {
-        m_paused_stream_time = now;
+        CAutoLock lock(&m_csFilter);
+        CRefTime now;
+        if ((m_State == State_Running) && SUCCEEDED(StreamTime(now)))
+        {
+            m_paused_stream_time = now;
+        }
+        firstPause = !m_not_first_pause;
+        if (firstPause)
+        {
+            m_not_first_pause = true;
+            graph = m_pGraph;
+            loadEmbedded = DirectVobSubImpl::IsPotPlayerProcess() && IsEmbeddedLoadEnabled();
+            hasStreams = (m_pSubStreams.GetCount() > 0) || (m_xy_int_opt[INT_LOAD_SETTINGS_LEVEL] == LOADLEVEL_ALWAYS);
+        }
     }
+
     HRESULT hr{ NOERROR };
-    CAutoLock lck(&m_csFilter);
-    if (!m_not_first_pause)
+    if (firstPause)
     {
-        m_not_first_pause = true;
         // An embedded-only file may have no streams here yet. Leave PotPlayer's subtitles
         // alone unless we have a consumer that can display them.
-        const bool loadEmbedded{ DirectVobSubImpl::IsPotPlayerProcess() && IsEmbeddedLoadEnabled() };
-        if ((m_pSubStreams.GetCount() > 0) || (m_xy_int_opt[INT_LOAD_SETTINGS_LEVEL] == LOADLEVEL_ALWAYS) ||
-            (loadEmbedded && DirectVobSubImpl::HasSubtitleOutputPin(m_pGraph)))
+        if (graph && (hasStreams || (loadEmbedded && DirectVobSubImpl::HasSubtitleOutputPin(graph))))
         {
-            hr = FindAndConnectConsumer(m_pGraph);
-            if (FAILED(hr) || !m_consumer)
+            hr = FindAndConnectConsumer(graph);
+            bool connected{ false };
             {
+                CAutoLock lock(&m_csFilter);
+                connected = m_consumer != nullptr;
+            }
+            if (FAILED(hr) || !connected)
+            {
+                CAutoLock lock(&m_csFilter);
                 m_filter_info_string.Format(L"%s (=> !!!)", m_xy_str_opt[STRING_NAME].GetString());
                 XY_LOG_ERROR("Failed when find and connect consumer");
             }
@@ -383,9 +435,14 @@ XySubFilter::~XySubFilter()
 // Only valid while stream time is zero, i.e. at the start of a segment.
 void XySubFilter::UpdateSegment()
 {
+    CComPtr<IFilterGraph> graph;
+    {
+        CAutoLock lock(&m_csFilter);
+        graph = m_pGraph;
+    }
     // Query the graph without holding m_csFilter: it may call into the renderer,
     // whose threads take m_csFilter in RequestFrame.
-    CComQIPtr<IMediaSeeking> seeking{ m_pGraph };
+    const CComQIPtr<IMediaSeeking> seeking{ graph };
     LONGLONG pos;
     double rate;
     if (!seeking || FAILED(seeking->GetRate(&rate)) || (rate <= 0) || FAILED(seeking->GetCurrentPosition(&pos)))
@@ -467,7 +524,7 @@ void XySubFilter::UpdateSegment()
         m_xy_int_opt[INT_TEXT_RENDERER_MODE] = static_cast<int>(mode);
         for (POSITION pos{ m_pSubStreams.GetHeadPosition() }; pos != nullptr;)
         {
-            CComPtr<ISubStream> pSubStream{ m_pSubStreams.GetNext(pos) };
+            const CComPtr<ISubStream> pSubStream{ m_pSubStreams.GetNext(pos) };
             if (CRenderedTextSubtitle * rts{ dynamic_cast<CRenderedTextSubtitle*>(pSubStream.p) })
             {
                 rts->SetTextRendererMode(mode);
@@ -505,7 +562,7 @@ void XySubFilter::UpdateSegment()
         static_cast<void>(CacheManager::GetSubpixelVarianceCache()->SetMaxItemNum(m_xy_int_opt[field]));
         break;
     case INT_MAX_CACHE_SIZE_MB: {
-        std::size_t max_size = m_xy_int_opt[INT_MAX_CACHE_SIZE_MB] >= 0 ? m_xy_int_opt[INT_MAX_CACHE_SIZE_MB] : m_xy_int_opt[INT_AUTO_MAX_CACHE_SIZE_MB];
+        std::size_t max_size{ static_cast<std::size_t>(m_xy_int_opt[INT_MAX_CACHE_SIZE_MB] >= 0 ? m_xy_int_opt[INT_MAX_CACHE_SIZE_MB] : m_xy_int_opt[INT_AUTO_MAX_CACHE_SIZE_MB]) };
         max_size = max_size < (SIZE_MAX >> 20) ? (max_size << 20) : SIZE_MAX;
         CRenderedTextSubtitle::SetMaxCacheSize(max_size);
     }
@@ -531,7 +588,7 @@ void XySubFilter::UpdateSegment()
     return hr;
 }
 
-[[nodiscard]] HRESULT XySubFilter::DoGetField(const unsigned field, void* value)
+[[nodiscard]] HRESULT XySubFilter::DoGetField(unsigned field, void* value)
 {
     HRESULT hr{ NOERROR };
     switch (field)
@@ -574,7 +631,7 @@ void XySubFilter::UpdateSegment()
         if (dynamic_cast<CRenderedTextSubtitle*>(m_curSubStream) != nullptr)
         {
             hr = S_OK;
-            CRenderedTextSubtitle* rts{ dynamic_cast<CRenderedTextSubtitle*>(m_curSubStream) };
+            CRenderedTextSubtitle* const rts{ dynamic_cast<CRenderedTextSubtitle*>(m_curSubStream) };
             *reinterpret_cast<int*>(value) = rts->m_styles.GetCount();
         }
         else
@@ -633,7 +690,7 @@ void XySubFilter::UpdateSegment()
     break;
     case BOOL_ALLOW_MOVING: {
         CAutoLock cAutolock1(&m_csFilter);
-        CRenderedTextSubtitle* rts{ dynamic_cast<CRenderedTextSubtitle*>(m_curSubStream) };
+        CRenderedTextSubtitle* const rts{ dynamic_cast<CRenderedTextSubtitle*>(m_curSubStream) };
         if (rts)
         {
             m_xy_bool_opt[BOOL_IS_MOVABLE] = ((rts->IsMovable()) && ((rts->IsSimple()) || (value)));
@@ -652,7 +709,7 @@ void XySubFilter::UpdateSegment()
     CAutoLock cAutoLock(&m_csFilter);
     if (dynamic_cast<CRenderedTextSubtitle*>(m_curSubStream) != nullptr)
     {
-        CRenderedTextSubtitle* rts{ dynamic_cast<CRenderedTextSubtitle*>(m_curSubStream) };
+        CRenderedTextSubtitle* const rts{ dynamic_cast<CRenderedTextSubtitle*>(m_curSubStream) };
         if (static_cast<std::size_t>(count) != rts->m_styles.GetCount())
         {
             return E_INVALIDARG;
@@ -661,7 +718,7 @@ void XySubFilter::UpdateSegment()
         int i{ 0 };
         while (pos)
         {
-            CSTSStyleMap::CPair* pair{ rts->m_styles.GetNext(pos) };
+            CSTSStyleMap::CPair* const pair{ rts->m_styles.GetNext(pos) };
             if (!pair)
             {
                 return E_FAIL;
@@ -691,7 +748,7 @@ void XySubFilter::UpdateSegment()
     CAutoLock cAutoLock(&m_csFilter);
     if (dynamic_cast<CRenderedTextSubtitle*>(m_curSubStream) != nullptr)
     {
-        CRenderedTextSubtitle* rts{ dynamic_cast<CRenderedTextSubtitle*>(m_curSubStream) };
+        CRenderedTextSubtitle* const rts{ dynamic_cast<CRenderedTextSubtitle*>(m_curSubStream) };
         if (static_cast<std::size_t>(count) != rts->m_styles.GetCount())
         {
             return E_INVALIDARG;
@@ -750,7 +807,7 @@ void XySubFilter::UpdateSegment()
         POSITION pos{ m_pSubStreams.GetHeadPosition() };
         while ((i >= 0) && pos)
         {
-            CComPtr<ISubStream> pSubStream = m_pSubStreams.GetNext(pos);
+            const CComPtr<ISubStream> pSubStream{ m_pSubStreams.GetNext(pos) };
 
             if (i < pSubStream->GetStreamCount())
             {
@@ -838,7 +895,7 @@ void XySubFilter::UpdateSegment()
 [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP XySubFilter::put_TextSettings(STSStyle* pDefStyle)
 {
     XY_LOG_INFO(pDefStyle);
-    HRESULT hr{ DirectVobSubImpl::put_TextSettings(pDefStyle) };
+    const HRESULT hr{ DirectVobSubImpl::put_TextSettings(pDefStyle) };
 
     if (hr == NOERROR)
     {
@@ -925,7 +982,7 @@ void XySubFilter::UpdateSegment()
         return E_INVALIDARG;
     }
 
-    int i{ lIndex - 1 };
+    const int i{ lIndex - 1 };
 
     if (i == -1) // we need this because when loading something stupid media player pushes the first stream it founds, which is "enable" in our case
     {
@@ -1009,7 +1066,7 @@ void XySubFilter::UpdateSegment()
         return E_INVALIDARG;
     }
 
-    int i{ lIndex - 1 };
+    const int i{ lIndex - 1 };
 
     if (ppmt != nullptr)
     {
@@ -1170,7 +1227,33 @@ void XySubFilter::SetupFRD(CStringArray& paths, CAtlArray<HANDLE>& handles)
         {
             paths.Add(fn);
 
-            HANDLE h{ FindFirstChangeNotification(fn, FALSE, FILE_NOTIFY_CHANGE_LAST_WRITE) };
+            const HANDLE h{ FindFirstChangeNotification(fn, FALSE, FILE_NOTIFY_CHANGE_LAST_WRITE | FILE_NOTIFY_CHANGE_FILE_NAME) };
+            if (h != INVALID_HANDLE_VALUE)
+            {
+                handles.Add(h);
+            }
+        }
+    }
+
+    CString media{ m_xy_str_opt[STRING_FILE_NAME] };
+    media.Replace('/', '\\');
+    const int slash{ media.ReverseFind('\\') };
+    if (slash >= 0)
+    {
+        CString dir{ media.Left(slash + 1) };
+        dir.Replace('\\', '/');
+        bool fFound{ false };
+        for (int j{ 0 }; (!fFound) && (j < paths.GetCount()); ++j)
+        {
+            if (paths[j] == dir)
+            {
+                fFound = true;
+            }
+        }
+        if (!fFound)
+        {
+            paths.Add(dir);
+            const HANDLE h{ FindFirstChangeNotification(dir, FALSE, FILE_NOTIFY_CHANGE_LAST_WRITE | FILE_NOTIFY_CHANGE_FILE_NAME) };
             if (h != INVALID_HANDLE_VALUE)
             {
                 handles.Add(h);
@@ -1191,7 +1274,7 @@ void XySubFilter::SetupFRD(CStringArray& paths, CAtlArray<HANDLE>& handles)
     m_frd.ThreadStartedEvent.Set();
     while (1)
     {
-        DWORD idx{ WaitForMultipleObjects(handles.GetCount(), handles.GetData(), FALSE, INFINITE) };
+        const DWORD idx{ WaitForMultipleObjects(handles.GetCount(), handles.GetData(), FALSE, INFINITE) };
 
         if (idx == (WAIT_OBJECT_0 + 0)) // m_frd.hEndThreadEvent
         {
@@ -1220,10 +1303,16 @@ void XySubFilter::SetupFRD(CStringArray& paths, CAtlArray<HANDLE>& handles)
             POSITION pos{ m_frd.files.GetHeadPosition() };
             for (int i{ 0 }; pos && (j == 0); ++i)
             {
-                CString fn{ m_frd.files.GetNext(pos) };
+                const CString fn{ m_frd.files.GetNext(pos) };
 
                 CFileStatus status;
-                if (CFileGetStatus(fn, status) && (m_frd.mtime[i] != status.m_mtime))
+                const bool present{ CFileGetStatus(fn, status) == TRUE };
+                if (!present)
+                {
+                    j = 0;
+                    break;
+                }
+                if (m_frd.mtime[i] != status.m_mtime)
                 {
                     for (j = 0; j < 10; ++j)
                     {
@@ -1255,11 +1344,46 @@ void XySubFilter::SetupFRD(CStringArray& paths, CAtlArray<HANDLE>& handles)
                 for (int i{ 0 }; reloadPos; ++i)
                 {
                     CFileStatus status;
-                    if (CFileGetStatus(m_frd.files.GetNext(reloadPos), status) && (m_frd.mtime[i] != status.m_mtime))
+                    const CString reloadFile{ m_frd.files.GetNext(reloadPos) };
+                    const bool present{ CFileGetStatus(reloadFile, status) == TRUE };
+                    if (!present || (m_frd.mtime[i] != status.m_mtime))
                     {
                         static_cast<void>(Open());
                         SetupFRD(paths, handles);
                         break;
+                    }
+                }
+                if (reloadPos == nullptr)
+                {
+                    CAtlArray<CString> searchPaths;
+                    for (int pathIndex{ 0 }; pathIndex < 10; ++pathIndex)
+                    {
+                        CString tmp;
+                        tmp.Format(IDS_RP_PATH, pathIndex);
+                        const CString path{ theApp.GetProfileString(ResStr(IDS_R_DEFTEXTPATHES), tmp) };
+                        if (!path.IsEmpty())
+                        {
+                            searchPaths.Add(path);
+                        }
+                    }
+                    CAtlArray<SubFile> found;
+                    GetSubFileNames(m_xy_str_opt[STRING_FILE_NAME], searchPaths, m_xy_str_opt[DirectVobSubXyOptions::STRING_LOAD_EXT_LIST], found);
+                    bool foundNew{ false };
+                    {
+                        CAutoLock lock(&m_csFilter);
+                        for (std::size_t foundIndex{ 0U }; foundIndex < found.GetCount(); ++foundIndex)
+                        {
+                            if (!m_frd.files.Find(found[foundIndex].full_file_name))
+                            {
+                                foundNew = true;
+                                break;
+                            }
+                        }
+                    }
+                    if (foundNew)
+                    {
+                        static_cast<void>(Open());
+                        SetupFRD(paths, handles);
                     }
                 }
             }
@@ -1313,7 +1437,7 @@ void XySubFilter::SetupFRD(CStringArray& paths, CAtlArray<HANDLE>& handles)
         start = (media_start - 10000i64 * m_SubtitleDelay) * m_SubtitleSpeedNormalizedMul / m_SubtitleSpeedNormalizedDiv;
         stop = (media_stop - 10000i64 * m_SubtitleDelay) * m_SubtitleSpeedNormalizedMul / m_SubtitleSpeedNormalizedDiv;
 
-        REFERENCE_TIME now{ start }; // NOTE: It seems that the physically right way is (start + stop) / 2, but...
+        const REFERENCE_TIME now{ start }; // NOTE: It seems that the physically right way is (start + stop) / 2, but...
         m_last_requested = now;
 
         if (m_sub_provider)
@@ -1357,7 +1481,7 @@ void XySubFilter::SetupFRD(CStringArray& paths, CAtlArray<HANDLE>& handles)
                 ASSERT(0);
             }
 
-            CRenderedTextSubtitle* rts{ dynamic_cast<CRenderedTextSubtitle*>(m_curSubStream) };
+            CRenderedTextSubtitle* const rts{ dynamic_cast<CRenderedTextSubtitle*>(m_curSubStream) };
             m_xy_bool_opt[BOOL_IS_MOVABLE] = (!rts) || ((rts->IsMovable()) && ((rts->IsSimple()) || (m_xy_bool_opt[BOOL_ALLOW_MOVING])));
         }
     }
@@ -1380,7 +1504,7 @@ void XySubFilter::SetupFRD(CStringArray& paths, CAtlArray<HANDLE>& handles)
         ASSERT(m_consumer);
         if (m_consumer)
         {
-            HRESULT hr{ m_consumer->Disconnect() };
+            const HRESULT hr{ m_consumer->Disconnect() };
             if (FAILED(hr))
             {
                 XY_LOG_WARN("Failed to disconnect with consumer!");
@@ -1508,7 +1632,7 @@ void XySubFilter::SetYuvMatrix()
         }
 
         ColorConvTable::SetDefaultConvType(yuv_matrix, yuv_range);
-        XySubRenderFrameCreater* sub_frame_creater{ XySubRenderFrameCreater::GetDefaultCreater() };
+        XySubRenderFrameCreater* const sub_frame_creater{ XySubRenderFrameCreater::GetDefaultCreater() };
 
         if ((m_xy_int_opt[INT_VSFILTER_COMPACT_RGB_CORRECTION] == RGB_CORRECTION_ALWAYS) ||
             ((m_xy_int_opt[INT_VSFILTER_COMPACT_RGB_CORRECTION] == RGB_CORRECTION_AUTO) &&
@@ -1633,7 +1757,7 @@ void XySubFilter::SetRgbOutputLevel()
     CAutoLock cAutolock(&m_csFilter);
     CAutoLock cAutoLock(&m_csProviderFields);
 
-    XySubRenderFrameCreater* sub_frame_creater{ XySubRenderFrameCreater::GetDefaultCreater() };
+    XySubRenderFrameCreater* const sub_frame_creater{ XySubRenderFrameCreater::GetDefaultCreater() };
     if (dynamic_cast<CRenderedTextSubtitle*>(m_curSubStream) != nullptr)
     {
         if (m_xy_int_opt[INT_RGB_OUTPUT_TV_LEVEL] == RGB_OUTPUT_LEVEL_AUTO)
@@ -1707,7 +1831,7 @@ void XySubFilter::SetRgbOutputLevel()
     {
         CString tmp;
         tmp.Format(IDS_RP_PATH, i);
-        CString path{ theApp.GetProfileString(ResStr(IDS_R_DEFTEXTPATHES), tmp) };
+        const CString path{ theApp.GetProfileString(ResStr(IDS_R_DEFTEXTPATHES), tmp) };
         if (!path.IsEmpty())
         {
             paths.Add(path);
@@ -1840,7 +1964,7 @@ void XySubFilter::UpdateSubtitle(const bool fApplyDefStyle /*= true*/)
                                     << " TextSubRendererVSFilterCompactRGBCorrection:" << XySubRenderFrameCreater::GetDefaultCreater()->GetVsfilterCompactRgbCorrection());
 }
 
-void XySubFilter::SetSubtitle(ISubStream* pSubStream, const bool fApplyDefStyle /*= true*/)
+void XySubFilter::SetSubtitle(ISubStream* const pSubStream, const bool fApplyDefStyle /*= true*/)
 {
     XY_LOG_INFO(XY_LOG_VAR_2_STR(pSubStream) << XY_LOG_VAR_2_STR(fApplyDefStyle));
     CAutoLock cAutolock(&m_csFilter);
@@ -1855,7 +1979,7 @@ void XySubFilter::SetSubtitle(ISubStream* pSubStream, const bool fApplyDefStyle 
 
         if (clsid == __uuidof(CVobSubFile))
         {
-            CVobSubSettings* pVSS{ dynamic_cast<CVobSubFile*>(pSubStream) };
+            CVobSubSettings* const pVSS{ dynamic_cast<CVobSubFile*>(pSubStream) };
 
             pVSS->SetAlignment(m_xy_bool_opt[BOOL_OVERRIDE_PLACEMENT], m_xy_size_opt[SIZE_PLACEMENT_PERC].cx, m_xy_size_opt[SIZE_PLACEMENT_PERC].cy, 1, 1);
             pVSS->m_fOnlyShowForcedSubs = m_xy_bool_opt[BOOL_VOBSUBSETTINGS_ONLY_SHOW_FORCED_SUBS];
@@ -1864,7 +1988,7 @@ void XySubFilter::SetSubtitle(ISubStream* pSubStream, const bool fApplyDefStyle 
         }
         else if (clsid == __uuidof(CVobSubStream))
         {
-            CVobSubSettings* pVSS{ dynamic_cast<CVobSubStream*>(pSubStream) };
+            CVobSubSettings* const pVSS{ dynamic_cast<CVobSubStream*>(pSubStream) };
 
             pVSS->SetAlignment(m_xy_bool_opt[BOOL_OVERRIDE_PLACEMENT], m_xy_size_opt[SIZE_PLACEMENT_PERC].cx, m_xy_size_opt[SIZE_PLACEMENT_PERC].cy, 1, 1);
             pVSS->m_fOnlyShowForcedSubs = m_xy_bool_opt[BOOL_VOBSUBSETTINGS_ONLY_SHOW_FORCED_SUBS];
@@ -1873,12 +1997,12 @@ void XySubFilter::SetSubtitle(ISubStream* pSubStream, const bool fApplyDefStyle 
         }
         else if (clsid == __uuidof(CRenderedTextSubtitle))
         {
-            CRenderedTextSubtitle* pRTS{ dynamic_cast<CRenderedTextSubtitle*>(pSubStream) };
+            CRenderedTextSubtitle* const pRTS{ dynamic_cast<CRenderedTextSubtitle*>(pSubStream) };
             pRTS->SetTextRendererMode(NormalizeTextRendererMode(m_xy_int_opt[INT_TEXT_RENDERER_MODE]));
             pRTS->Deinit(); // clear caches
 
             STSStyle s{ m_defStyle };
-            bool succeeded{ pRTS->SetDefaultStyle(s) };
+            const bool succeeded{ pRTS->SetDefaultStyle(s) };
             if (!succeeded)
             {
                 XY_LOG_ERROR("Failed to set default style");
@@ -1982,12 +2106,12 @@ void XySubFilter::SetSubtitle(ISubStream* pSubStream, const bool fApplyDefStyle 
 
             if (clsid == __uuidof(HdmvSubtitleProvider))
             {
-                HdmvSubtitleProvider* sub{ dynamic_cast<HdmvSubtitleProvider*>(pSubStream) };
+                HdmvSubtitleProvider* const sub{ dynamic_cast<HdmvSubtitleProvider*>(pSubStream) };
                 static_cast<void>(sub->SetYuvType(color_type, range_type));
             }
             else
             {
-                SupFileSubtitleProvider* sub{ dynamic_cast<SupFileSubtitleProvider*>(pSubStream) };
+                SupFileSubtitleProvider* const sub{ dynamic_cast<SupFileSubtitleProvider*>(pSubStream) };
                 static_cast<void>(sub->SetYuvType(color_type, range_type));
             }
             m_xy_bool_opt[BOOL_IS_BITMAP] = true;
@@ -2002,7 +2126,7 @@ void XySubFilter::SetSubtitle(ISubStream* pSubStream, const bool fApplyDefStyle 
         POSITION pos{ m_pSubStreams.GetHeadPosition() };
         while (pos)
         {
-            CComPtr<ISubStream> pSubStream2 = m_pSubStreams.GetNext(pos);
+            const CComPtr<ISubStream> pSubStream2{ m_pSubStreams.GetNext(pos) };
 
             if (pSubStream == pSubStream2)
             {
@@ -2246,7 +2370,7 @@ void XySubFilter::InvalidateSubtitle(const REFERENCE_TIME rtInvalidate /*= -1*/,
 
 #define MAXPREFLANGS 5
 
-int XySubFilter::FindPreferedLanguage(bool fHideToo /*= true*/)
+int XySubFilter::FindPreferedLanguage(const bool fHideToo /*= true*/)
 {
     XY_LOG_INFO(XY_LOG_VAR_2_STR(fHideToo));
     HRESULT hr{ NOERROR };
@@ -2267,7 +2391,7 @@ int XySubFilter::FindPreferedLanguage(bool fHideToo /*= true*/)
         CString tmp;
         tmp.Format(IDS_RL_LANG, i);
 
-        CString lang{ theApp.GetProfileString(ResStr(IDS_R_PREFLANGS), tmp) };
+        const CString lang{ theApp.GetProfileString(ResStr(IDS_R_PREFLANGS), tmp) };
 
         if (!lang.IsEmpty())
         {
@@ -2292,12 +2416,12 @@ int XySubFilter::FindPreferedLanguage(bool fHideToo /*= true*/)
     return (0);
 }
 
-void XySubFilter::UpdatePreferedLanguages(CString l)
+void XySubFilter::UpdatePreferedLanguages(const CString l)
 {
     XY_LOG_INFO(l);
     AFX_MANAGE_STATE(AfxGetStaticModuleState());
 
-    CString langs[MAXPREFLANGS + 1];
+    std::array<CString, MAXPREFLANGS + 1U> langs{};
 
     int i{ 0 }, j{ 0 }, k{ -1 };
     for (; i < MAXPREFLANGS; ++i)
@@ -2327,7 +2451,7 @@ void XySubFilter::UpdatePreferedLanguages(CString l)
 
     while (k > 0)
     {
-        CString tmp{ langs[k] };
+        const CString tmp{ langs[k] };
         langs[k] = langs[k - 1];
         langs[k - 1] = tmp;
         --k;
@@ -2348,7 +2472,7 @@ void XySubFilter::UpdatePreferedLanguages(CString l)
 
     while (k < j - 1)
     {
-        CString tmp{ langs[k] };
+        const CString tmp{ langs[k] };
         langs[k] = langs[k + 1];
         langs[k + 1] = tmp;
         ++k;
@@ -2368,7 +2492,7 @@ void XySubFilter::AddSubStream(ISubStream* pSubStream)
     XY_LOG_INFO(pSubStream);
     CAutoLock cAutolock(&m_csFilter);
 
-    POSITION pos{ m_pSubStreams.Find(pSubStream) };
+    const POSITION pos{ m_pSubStreams.Find(pSubStream) };
     if (!pos)
     {
         m_pSubStreams.AddTail(pSubStream);
@@ -2419,7 +2543,7 @@ void XySubFilter::RemoveSubStream(ISubStream* pSubStream)
 [[nodiscard]] HRESULT XySubFilter::CheckInputType(const CMediaType* pmt)
 {
     CAutoLock cAutolock(&m_csFilter);
-    bool accept_embedded{ (m_xy_int_opt[INT_LOAD_SETTINGS_LEVEL] == LOADLEVEL_ALWAYS) ||
+    const bool accept_embedded{ (m_xy_int_opt[INT_LOAD_SETTINGS_LEVEL] == LOADLEVEL_ALWAYS) ||
                           ((m_xy_int_opt[INT_LOAD_SETTINGS_LEVEL] != LOADLEVEL_DISABLED) && m_xy_bool_opt[BOOL_LOAD_SETTINGS_EMBEDDED]) };
     return accept_embedded ? S_OK : E_NOT_SET;
 }
@@ -2441,8 +2565,8 @@ void XySubFilter::RemoveSubStream(ISubStream* pSubStream)
     POSITION pos2{ m_fIsSubStreamEmbeded.GetHeadPosition() };
     while ((i >= 0) && pos)
     {
-        CComPtr<ISubStream> pSubStream = m_pSubStreams.GetNext(pos);
-        bool isEmbedded{ m_fIsSubStreamEmbeded.GetNext(pos2) };
+        const CComPtr<ISubStream> pSubStream{ m_pSubStreams.GetNext(pos) };
+        const bool isEmbedded{ m_fIsSubStreamEmbeded.GetNext(pos2) };
         if (i < pSubStream->GetStreamCount())
         {
             hr = NOERROR;
@@ -2455,11 +2579,10 @@ void XySubFilter::RemoveSubStream(ISubStream* pSubStream)
     return hr;
 }
 
-[[nodiscard]] bool XySubFilter::LoadExternalSubtitle(IFilterGraph* pGraph)
+[[nodiscard]] bool XySubFilter::LoadExternalSubtitle(IFilterGraph* const pGraph)
 {
     XY_LOG_INFO(pGraph);
 
-    CAutoLock cAutolock(&m_csFilter);
     bool fRet{ false };
     HRESULT hr{ NOERROR };
     int level;
@@ -2488,7 +2611,7 @@ void XySubFilter::RemoveSubStream(ISubStream* pSubStream)
 
     BeginEnumFilters(pGraph, pEF, pBF)
     {
-        if (CComQIPtr<IFileSourceFilter> pFSF{ pBF })
+        if (const CComQIPtr<IFileSourceFilter> pFSF{ pBF })
         {
             LPOLESTR fnw{ nullptr };
             if (!pFSF || FAILED(pFSF->GetCurFile(&fnw, nullptr)) || !fnw)
@@ -2504,10 +2627,15 @@ void XySubFilter::RemoveSubStream(ISubStream* pSubStream)
     XY_LOG_INFO(L"fn:" << fn.GetString());
     if ((load_external || load_web) && (load_web || !(std::wcsstr(fn, L"http://") || std::wcsstr(fn, L"mms://"))))
     {
-        bool fTemp{ m_xy_bool_opt[BOOL_HIDE_SUBTITLES] };
+        bool fTemp{ false };
+        {
+            CAutoLock lock(&m_csFilter);
+            fTemp = m_xy_bool_opt[BOOL_HIDE_SUBTITLES];
+        }
         fRet = (!fn.IsEmpty() && SUCCEEDED(put_FileName(const_cast<LPWSTR>(static_cast<LPCWSTR>(fn))))) || SUCCEEDED(put_FileName(const_cast<WCHAR*>(L"c:\\tmp.srt")));
         if (fTemp)
         {
+            CAutoLock lock(&m_csFilter);
             m_xy_bool_opt[BOOL_HIDE_SUBTITLES] = true;
         }
     }
@@ -2515,9 +2643,9 @@ void XySubFilter::RemoveSubStream(ISubStream* pSubStream)
     return fRet;
 }
 
-[[nodiscard]] HRESULT IsPinConnected(IPin* pPin, bool* pResult)
+[[nodiscard]] HRESULT IsPinConnected(IPin* const pPin, bool* pResult)
 {
-    CComPtr<IPin> pTmp = nullptr;
+    CComPtr<IPin> pTmp{ nullptr };
     HRESULT hr{ pPin->ConnectedTo(&pTmp) };
     if (SUCCEEDED(hr))
     {
@@ -2553,14 +2681,14 @@ void XySubFilter::ConnectPotPlayerSubtitlePins()
     EndEnumFilters
 }
 
-static bool IsFilterStopped(IPin* pin)
+[[nodiscard]] static bool IsFilterStopped(IPin* const pin)
 {
-    IBaseFilter* filter{ GetFilterFromPin(pin) };
+    IBaseFilter* const filter{ GetFilterFromPin(pin) };
     FILTER_STATE state;
     return filter && (filter->GetState(0, &state) == S_OK) && (state == State_Stopped);
 }
 
-void XySubFilter::ConnectPotPlayerSubtitlePin(IPin* output)
+void XySubFilter::ConnectPotPlayerSubtitlePin(IPin* const output)
 {
     CComPtr<IPin> peer;
     HRESULT hr{ output->ConnectedTo(&peer) };
@@ -2574,7 +2702,7 @@ void XySubFilter::ConnectPotPlayerSubtitlePin(IPin* output)
         return;
     }
 
-    IPin* input{ GetFirstDisconnectedPin(this, PINDIR_INPUT) };
+    IPin* const input{ GetFirstDisconnectedPin(this, PINDIR_INPUT) };
     if (!input)
     {
         XY_LOG_ERROR("No free subtitle input");
@@ -2721,7 +2849,7 @@ void XySubFilter::ConnectPotPlayerSubtitlePin(IPin* output)
     return S_OK;
 }
 
-[[nodiscard]] HRESULT XySubFilter::FindAndConnectConsumer(IFilterGraph* pGraph)
+[[nodiscard]] HRESULT XySubFilter::FindAndConnectConsumer(IFilterGraph* const pGraph)
 {
     XY_LOG_INFO(pGraph);
     HRESULT hr{ NOERROR };
@@ -2729,12 +2857,11 @@ void XySubFilter::ConnectPotPlayerSubtitlePin(IPin* output)
     ULONG meric{ 0U };
 
 
-    CAutoLock cAutolock(&m_csFilter);
     if (pGraph)
     {
         BeginEnumFilters(pGraph, pEF, pBF)
         {
-            if (pBF != reinterpret_cast<IBaseFilter*>(this))
+            if (pBF != static_cast<IBaseFilter*>(this))
             {
                 CComQIPtr<ISubRenderConsumer> new_consumer(pBF);
                 CLSID filterID;
@@ -2743,14 +2870,14 @@ void XySubFilter::ConnectPotPlayerSubtitlePin(IPin* output)
                 if (!new_consumer && (filterID == CLSID_EnhancedVideoRenderer))
                 {
                     // EVR wouldn't implement ISubRenderConsumer itself, but a custom presenter might.
-                    CComQIPtr<IMFGetService> evrservices(pBF);
+                    const CComQIPtr<IMFGetService> evrservices(pBF);
                     if (evrservices)
                     {
                         ISubRenderConsumer* tmpCI{ nullptr };
                         evrservices->GetService(MR_VIDEO_RENDER_SERVICE, __uuidof(ISubRenderConsumer), reinterpret_cast<LPVOID*>(&tmpCI));
                         if (tmpCI)
                         {
-                            CComQIPtr<ISubRenderConsumer> tmpconsumer(tmpCI);
+                            const CComQIPtr<ISubRenderConsumer> tmpconsumer(tmpCI);
                             new_consumer = tmpconsumer;
                             SAFE_RELEASE(tmpCI);
                         }
@@ -2760,7 +2887,7 @@ void XySubFilter::ConnectPotPlayerSubtitlePin(IPin* output)
                 if (new_consumer)
                 {
                     ULONG new_meric{ 0U };
-                    HRESULT hr2{ new_consumer->GetMerit(&new_meric) };
+                    const HRESULT hr2{ new_consumer->GetMerit(&new_meric) };
                     if (SUCCEEDED(hr2))
                     {
                         if (!consumer || (meric < new_meric))
@@ -2778,16 +2905,22 @@ void XySubFilter::ConnectPotPlayerSubtitlePin(IPin* output)
                             consumer = new_consumer;
                         }
                     }
-                    m_consumer = consumer;
-                    hr = UpdateParamFromConsumer(true);
+                    {
+                        CAutoLock lock(&m_csFilter);
+                        m_consumer = consumer;
+                        hr = UpdateParamFromConsumer(true);
+                    }
                 }
             }
         }
         EndEnumFilters; // Add a ; so that my editor can do a correct auto-indent
         if (consumer)
         {
-            m_consumer = consumer;
-            hr = UpdateParamFromConsumer(true);
+            {
+                CAutoLock lock(&m_csFilter);
+                m_consumer = consumer;
+                hr = UpdateParamFromConsumer(true);
+            }
             if (FAILED(hr))
             {
                 XY_LOG_WARN("Failed to read consumer field.");
@@ -2796,6 +2929,7 @@ void XySubFilter::ConnectPotPlayerSubtitlePin(IPin* output)
             if (FAILED(hr))
             {
                 XY_LOG_ERROR("Failed to connect " << XY_LOG_VAR_2_STR(consumer) << XY_LOG_VAR_2_STR(hr));
+                CAutoLock lock(&m_csFilter);
                 m_consumer = nullptr;
                 return hr;
             }
@@ -2807,18 +2941,24 @@ void XySubFilter::ConnectPotPlayerSubtitlePin(IPin* output)
             {
                 LPWSTR consumer_name{ nullptr };
                 int name_len{ 0 };
-                hr = m_consumer->GetString("name", &consumer_name, &name_len);
+                hr = consumer->GetString("name", &consumer_name, &name_len);
                 if (FAILED(hr))
                 {
                     LocalFree(consumer_name);
                     XY_LOG_WARN("Failed to get consumer name.");
                     break;
                 }
+                CAutoLock lock(&m_csFilter);
                 m_filter_info_string.Format(L"%s (=> %s)", m_xy_str_opt[STRING_NAME].GetString(), consumer_name);
                 LocalFree(consumer_name);
             } while (0);
 
-            if (!m_hSystrayThread && !m_xy_bool_opt[BOOL_HIDE_TRAY_ICON])
+            bool hideTray{ false };
+            {
+                CAutoLock lock(&m_csFilter);
+                hideTray = m_xy_bool_opt[BOOL_HIDE_TRAY_ICON];
+            }
+            if (!m_hSystrayThread && !hideTray)
             {
                 m_tbid.graph = m_pGraph;
                 m_tbid.dvs = this;

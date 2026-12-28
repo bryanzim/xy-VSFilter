@@ -22,29 +22,30 @@
 #include "stdafx.h"
 #include "MemSubPic.h"
 #include "color_conv_table.h"
+#include "xy_intrinsics.h"
 
 #ifdef SPD_DUMP_FILE
 #include <fstream>
 //
 // debug functions
 //
-static void SaveRect2File(const CRect& cRect, const char* filename)
+static void SaveRect2File(const CRect& cRect, const char* const filename)
 {
     std::ofstream os(filename);
     os << cRect.left << "," << cRect.top << "," << cRect.right << "," << cRect.bottom;
 }
-static void SaveAxxx2File(SubPicDesc& spd, const CRect& cRect, const char* filename)
+static void SaveAxxx2File(SubPicDesc& spd, const CRect& cRect, const char* const filename)
 {
     std::ofstream axxx(filename);
-    int w{ cRect.Width() }, h = cRect.Height();
+    int w{ cRect.Width() }, h{ cRect.Height() };
 
     BYTE* top{ reinterpret_cast<BYTE*>(spd.bits) + spd.pitch * cRect.top + cRect.left * 4 };
-    BYTE* bottom{ top + spd.pitch * h };
+    BYTE* const bottom{ top + spd.pitch * h };
 
     for (; top < bottom; top += spd.pitch)
     {
         BYTE* s{ top };
-        BYTE* e{ s + w * 4U };
+        BYTE* const e{ s + w * 4U };
         for (; s < e; s += 4)
         { // ARGB ARGB -> AxYU AxYV
             axxx << static_cast<int>(s[0U]) << "," << static_cast<int>(s[1U]) << "," << static_cast<int>(s[2U]) << "," << static_cast<int>(s[3U]);
@@ -60,26 +61,26 @@ static void SaveAxxx2File(SubPicDesc& spd, const CRect& cRect, const char* filen
     }
     axxx.close();
 }
-static void SaveArgb2File(SubPicDesc& spd, const CRect& cRect, const char* filename)
+static void SaveArgb2File(SubPicDesc& spd, const CRect& cRect, const char* const filename)
 {
     SaveAxxx2File(spd, cRect, filename);
 }
-static void SaveAyuv2File(SubPicDesc& spd, const CRect& cRect, const char* filename)
+static void SaveAyuv2File(SubPicDesc& spd, const CRect& cRect, const char* const filename)
 {
     SaveAxxx2File(spd, cRect, filename);
 }
-static void SaveNvxx2File(SubPicDesc& spd, const CRect& cRect, const char* filename)
+static void SaveNvxx2File(SubPicDesc& spd, const CRect& cRect, const char* const filename)
 {
     std::ofstream os(filename);
-    int w{ cRect.Width() }, h = cRect.Height();
+    int w{ cRect.Width() }, h{ cRect.Height() };
 
     BYTE* top{ reinterpret_cast<BYTE*>(spd.bits) };
-    BYTE* bottom{ top + spd.pitch * h };
+    BYTE* const bottom{ top + spd.pitch * h };
 
     for (; top < bottom; top += spd.pitch)
     {
         BYTE* s{ top };
-        BYTE* e{ s + w };
+        BYTE* const e{ s + w };
 
         BYTE* sY{ s + spd.pitch * spd.h };
         BYTE* sU{ sY + spd.pitch * spd.h };
@@ -118,94 +119,40 @@ static void SaveNvxx2File(SubPicDesc& spd, const CRect& cRect, const char* filen
 //
 #include "xy_intrinsics.h"
 #include "../dsutil/vd.h"
+#include <array>
 
-#ifndef _WIN64
-static void AlphaBlt_YUY2_MMX(int w, int h, BYTE* d, int dstpitch, PCUINT8 s, int srcpitch)
+[[nodiscard]] static BYTE MixYuv8(const BYTE dst, const BYTE src, const BYTE alpha)
 {
-    for (int j{ 0 }; j < h; ++j, s += srcpitch, d += dstpitch)
+    if (alpha == 255)
     {
-        unsigned int ia, c;
-        PCUINT8 s2{ s };
-        PCUINT8 s2end{ s2 + w * 4 };
-        DWORD* d2{ reinterpret_cast<DWORD*>(d) };
-        ASSERT(w > 0);
-        int last_a{ w > 0 ? s2[3U] : 0 };
-        for (; s2 < s2end; s2 += 8, ++d2)
-        {
-            ia = (last_a + 2 * s2[3U] + s2[7U]) >> 2;
-            last_a = s2[7U];
-            if (ia < 0xff)
-            {
-                // int y1 = (BYTE)(((((*d2&0xff))*s2[3])>>8) + s2[1]); // + y1;
-                // int u = (BYTE)((((((*d2>>8)&0xff))*ia)>>8) + s2[0]); // + u;
-                // int y2 = (BYTE)((((((*d2>>16)&0xff))*s2[7])>>8) + s2[5]); // + y2;
-                // int v = (BYTE)((((((*d2>>24)&0xff))*ia)>>8) + s2[4]); // + v;
-                //*d2 = (v<<24)|(y2<<16)|(u<<8)|y1;
-
-                ia = (ia << 24) | (s2[7U] << 16) | (ia << 8) | s2[3U];
-                c = (s2[4U] << 24) | (s2[5U] << 16) | (s2[0U] << 8) | s2[1U]; // (v<<24)|(y2<<16)|(u<<8)|y1;
-                __asm
-                    {
-                        mov			edi, d2
-                        pxor		mm0, mm0
-                        movd		mm2, c
-                        punpcklbw	mm2, mm0
-                        movd		mm3, [edi]
-                        punpcklbw	mm3, mm0
-                        movd		mm4, ia
-                        punpcklbw	mm4, mm0
-                        psraw		mm4, 1 // or else, overflow because psraw shift in sign bit
-                        pmullw		mm3, mm4
-                        psraw		mm3, 7
-                        paddsw		mm3, mm2
-                        packuswb	mm3, mm3
-                        movd		[edi], mm3
-                    }
-                ;
-            }
-        }
+        return dst;
     }
-    _mm_empty();
+    const int value{ ((dst * alpha) >> 8) + src };
+    return static_cast<BYTE>((value > 255) ? 255 : value);
 }
-#endif
 
-void AlphaBlt_YUY2_C(int w, int h, BYTE* d, int dstpitch, PCUINT8 s, int srcpitch)
+[[nodiscard]] static WORD MixYuv16(const WORD dst, const BYTE src, const BYTE alpha)
 {
-    for (int j{ 0 }; j < h; ++j, s += srcpitch, d += dstpitch)
+    if (alpha == 255)
     {
-        DWORD ia;
-        PCUINT8 s2{ s };
-        PCUINT8 s2end{ s2 + w * 4 };
-        DWORD* d2{ reinterpret_cast<DWORD*>(d) };
-        ASSERT(w > 0);
-        int last_a{ w > 0 ? s2[3U] : 0 };
-        for (; s2 < s2end; s2 += 8, ++d2)
-        {
-            ia = (last_a + 2 * s2[3U] + s2[7U]) >> 2;
-            last_a = s2[7U];
-            if (ia < 0xff)
-            {
-                DWORD y1{ static_cast<BYTE>((((((*d2 & 0xff)) * s2[3U]) >> 8) + s2[1U])) };         // + y1;
-                DWORD u{ static_cast<BYTE>(((((((*d2 >> 8) & 0xff)) * ia) >> 8) + s2[0U])) };       // + u;
-                DWORD y2{ static_cast<BYTE>(((((((*d2 >> 16) & 0xff)) * s2[7U]) >> 8) + s2[5U])) }; // + y2;
-                DWORD v{ static_cast<BYTE>(((((((*d2 >> 24) & 0xff)) * ia) >> 8) + s2[4U])) };      // + v;
-                *d2 = (v << 24) | (y2 << 16) | (u << 8) | y1;
-            }
-        }
+        return dst;
     }
+    const int value{ ((dst * alpha) >> 8) + (src << 8) };
+    return static_cast<WORD>((value > 65535) ? 65535 : value);
 }
+
 
 
 //
 // CMemSubPic
 //
 
-CMemSubPic::CMemSubPic(SubPicDesc& spd, int alpha_blt_dst_type)
+CMemSubPic::CMemSubPic(SubPicDesc& spd, const int alpha_blt_dst_type)
     : m_alpha_blt_dst_type(alpha_blt_dst_type), m_spd(spd)
 {
     m_maxsize.SetSize(spd.w, spd.h);
     //	m_rcDirty.SetRect(0, 0, spd.w, spd.h);
-    CRect allSpd{ 0, 0, spd.w, spd.h };
+    const CRect allSpd{ 0, 0, spd.w, spd.h };
     m_rectListDirty.AddTail(allSpd);
 }
 
@@ -251,8 +198,9 @@ CMemSubPic::~CMemSubPic()
     }
     while (!m_rectListDirty.IsEmpty())
     {
-        CRect& cRect{ m_rectListDirty.GetHead() };
-        int w{ cRect.Width() }, h = cRect.Height();
+        const CRect& cRect{ m_rectListDirty.GetHead() };
+        const int w{ cRect.Width() };
+        const int h{ cRect.Height() };
         BYTE* s{ reinterpret_cast<BYTE*>(src.bits) + src.pitch * cRect.top + cRect.left * 4 };
         BYTE* d{ reinterpret_cast<BYTE*>(dst.bits) + dst.pitch * cRect.top + cRect.left * 4 };
         for (int j{ 0 }; j < h; ++j, s += src.pitch, d += dst.pitch)
@@ -272,12 +220,12 @@ CMemSubPic::~CMemSubPic()
     while (!m_rectListDirty.IsEmpty())
     {
         // pDirtyRect = m_rectListDirty.RemoveHead();
-        CRect dirtyRect{ m_rectListDirty.RemoveTail() };
+        const CRect dirtyRect{ m_rectListDirty.RemoveTail() };
         BYTE* p{ reinterpret_cast<BYTE*>(m_spd.bits) + m_spd.pitch * (dirtyRect.top) + dirtyRect.left * (m_spd.bpp >> 3) };
-        int w{ dirtyRect.Width() };
+        const int w{ dirtyRect.Width() };
         if (m_spd.type != MSP_AYUV_PLANAR)
         {
-            for (int j{ 0 }, h{ dirtyRect.Height() }; j < h; ++j, p += m_spd.pitch)
+            for (int j{ 0 }; j < dirtyRect.Height(); ++j, p += m_spd.pitch)
             {
 #ifdef _WIN64
                 memsetd(p, color, w * 4); // nya
@@ -298,7 +246,7 @@ CMemSubPic::~CMemSubPic()
         {
             /// TODO:
             /// FIX ME
-            for (int j{ 0 }, h{ dirtyRect.Height() }; j < h; ++j, p += m_spd.pitch)
+            for (int j{ 0 }; j < dirtyRect.Height(); ++j, p += m_spd.pitch)
             {
                 //        memsetd(p, 0, m_rcDirty.Width());
                 // DbgLog((LOG_TRACE, 3, "w:%d", w));
@@ -322,15 +270,15 @@ CMemSubPic::~CMemSubPic()
 
 [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP CMemSubPic::UnlockEx(CAtlList<CRect>* dirtyRectList)
 {
-    int src_type{ m_spd.type };
-    int dst_type{ m_alpha_blt_dst_type };
+    const int src_type{ m_spd.type };
+    const int dst_type{ m_alpha_blt_dst_type };
     if (((src_type == MSP_RGBA) && ((dst_type == MSP_RGB32) ||
                                     (dst_type == MSP_RGB24) ||
                                     (dst_type == MSP_RGB16) ||
                                     (dst_type == MSP_RGB15))) ||
         ((src_type == MSP_XY_AUYV) && (dst_type == MSP_YUY2)) // ToDo: fix me MSP_AYUV
         ||
-        ((src_type == MSP_AYUV) && (dst_type == MSP_AYUV)) ||
+        ((src_type == MSP_AYUV) && ((dst_type == MSP_AYUV) || (IsPacked444(dst_type)))) ||
         ((src_type == MSP_AYUV_PLANAR) && ((dst_type == MSP_IYUV) ||
                                            (dst_type == MSP_YV12) ||
                                            (dst_type == MSP_YV16) ||
@@ -346,6 +294,7 @@ CMemSubPic::~CMemSubPic()
     }
     else if ((src_type == MSP_RGBA) && ((dst_type == MSP_YUY2) ||
                                         (dst_type == MSP_AYUV) || // ToDo: fix me MSP_AYUV
+                                        (IsPacked444(dst_type)) ||
                                         (dst_type == MSP_IYUV) ||
                                         (dst_type == MSP_YV12) ||
                                         (dst_type == MSP_NV12) ||
@@ -362,7 +311,7 @@ CMemSubPic::~CMemSubPic()
     return E_NOTIMPL;
 }
 
-[[nodiscard]] HRESULT CMemSubPic::UnlockOther(CAtlList<CRect>* dirtyRectList)
+[[nodiscard]] HRESULT CMemSubPic::UnlockOther(CAtlList<CRect>* const dirtyRectList)
 {
     static_cast<void>(SetDirtyRectEx(dirtyRectList));
     if (m_rectListDirty.IsEmpty())
@@ -374,20 +323,21 @@ CMemSubPic::~CMemSubPic()
     while (pos != nullptr)
     {
         const CRect& cRect{ m_rectListDirty.GetNext(pos) };
-        int w{ cRect.Width() }, h = cRect.Height();
+        const int w{ cRect.Width() };
+        const int h{ cRect.Height() };
         if ((w <= 0) || (h <= 0))
         {
             continue;
         }
 
         BYTE* top{ reinterpret_cast<BYTE*>(m_spd.bits) + m_spd.pitch * (cRect.top) + cRect.left * 4 };
-        BYTE* bottom{ top + m_spd.pitch * h };
+        BYTE* const bottom{ top + m_spd.pitch * h };
         if (m_alpha_blt_dst_type == MSP_RGB16)
         {
             for (; top < bottom; top += m_spd.pitch)
             {
                 DWORD* s{ reinterpret_cast<DWORD*>(top) };
-                DWORD* e{ s + w };
+                DWORD* const e{ s + w };
                 for (; s < e; ++s)
                 {
                     *s = ((*s >> 3) & 0x1f000000) | ((*s >> 8) & 0xf800) | ((*s >> 5) & 0x07e0) | ((*s >> 3) & 0x001f);
@@ -400,7 +350,7 @@ CMemSubPic::~CMemSubPic()
             for (; top < bottom; top += m_spd.pitch)
             {
                 DWORD* s{ reinterpret_cast<DWORD*>(top) };
-                DWORD* e{ s + w };
+                DWORD* const e{ s + w };
                 for (; s < e; ++s)
                 {
                     *s = ((*s >> 3) & 0x1f000000) | ((*s >> 9) & 0x7c00) | ((*s >> 6) & 0x03e0) | ((*s >> 3) & 0x001f);
@@ -413,11 +363,11 @@ CMemSubPic::~CMemSubPic()
             for (BYTE* tempTop{ top }; tempTop < bottom; tempTop += m_spd.pitch)
             {
                 BYTE* s{ tempTop };
-                BYTE* e{ s + w * 4U };
+                BYTE* const e{ s + w * 4U };
                 BYTE last_v{ s[0U] }, last_u{ s[2U] };
                 for (; s < e; s += 8) // AUYV AUYV -> AxYU AxYV
                 {
-                    BYTE tmp{ s[4U] };
+                    const BYTE tmp{ s[4U] };
                     s[4U] = (last_v + 2 * s[0U] + s[4U] + 2) >> 2;
                     last_v = tmp;
 
@@ -426,7 +376,7 @@ CMemSubPic::~CMemSubPic()
                 }
             }
         }
-        else if ((m_alpha_blt_dst_type == MSP_YV12) || (m_alpha_blt_dst_type == MSP_IYUV) || (m_alpha_blt_dst_type == MSP_YV16) || (m_alpha_blt_dst_type == MSP_YV24) || (m_alpha_blt_dst_type == MSP_AYUV))
+        else if ((m_alpha_blt_dst_type == MSP_YV12) || (m_alpha_blt_dst_type == MSP_IYUV) || (m_alpha_blt_dst_type == MSP_YV16) || (m_alpha_blt_dst_type == MSP_YV24) || (m_alpha_blt_dst_type == MSP_AYUV) || (IsPacked444(m_alpha_blt_dst_type)))
         {
             // nothing to do
         }
@@ -446,7 +396,7 @@ CMemSubPic::~CMemSubPic()
     return S_OK;
 }
 
-[[nodiscard]] HRESULT CMemSubPic::UnlockRGBA_YUV(CAtlList<CRect>* dirtyRectList)
+[[nodiscard]] HRESULT CMemSubPic::UnlockRGBA_YUV(CAtlList<CRect>* const dirtyRectList)
 {
     // debug
     ONCER(SaveRect2File(dirtyRectList->GetHead(), SPD_DUMP_FILE ".rect"));
@@ -464,14 +414,15 @@ CMemSubPic::~CMemSubPic()
     while (pos != nullptr)
     {
         const CRect& cRect{ m_rectListDirty.GetNext(pos) };
-        int w{ cRect.Width() }, h = cRect.Height();
+        const int w{ cRect.Width() };
+        const int h{ cRect.Height() };
         if ((w <= 0) || (h <= 0))
         {
             continue;
         }
 
         BYTE* top{ reinterpret_cast<BYTE*>(m_spd.bits) + m_spd.pitch * cRect.top + cRect.left * 4 };
-        BYTE* bottom{ top + m_spd.pitch * h };
+        BYTE* const bottom{ top + m_spd.pitch * h };
 
         if ((m_alpha_blt_dst_type == MSP_YUY2) ||
             (m_alpha_blt_dst_type == MSP_YV12) ||
@@ -488,14 +439,14 @@ CMemSubPic::~CMemSubPic()
             for (; top < bottom; top += m_spd.pitch)
             {
                 BYTE* s{ top };
-                BYTE* e{ s + w * 4U };
+                BYTE* const e{ s + w * 4U };
                 DWORD last_yuv{ ColorConvTable::PreMulArgb2Ayuv(s[3U], s[2U], s[1U], s[0U]) };
                 for (; s < e; s += 8)
                 { // ARGB ARGB -> AxYU AxYV
                     if ((s[3U] + s[7U] + (last_yuv >> 24)) < 0xff * 3)
                     {
-                        DWORD tmp1{ ColorConvTable::PreMulArgb2Ayuv(s[3U], s[2U], s[1U], s[0U]) };
-                        DWORD tmp2{ ColorConvTable::PreMulArgb2Ayuv(s[7U], s[6U], s[5U], s[4U]) };
+                        const DWORD tmp1{ ColorConvTable::PreMulArgb2Ayuv(s[3U], s[2U], s[1U], s[0U]) };
+                        const DWORD tmp2{ ColorConvTable::PreMulArgb2Ayuv(s[7U], s[6U], s[5U], s[4U]) };
 
                         s[1U] = (tmp1 >> 16) & 0xff;
                         s[5U] = (tmp2 >> 16) & 0xff;
@@ -514,12 +465,12 @@ CMemSubPic::~CMemSubPic()
                 }
             }
         }
-        else if (m_alpha_blt_dst_type == MSP_AYUV)
+        else if ((m_alpha_blt_dst_type == MSP_AYUV) || (IsPacked444(m_alpha_blt_dst_type)))
         {
             for (; top < bottom; top += m_spd.pitch)
             {
                 BYTE* s{ top };
-                BYTE* e{ s + w * 4U };
+                BYTE* const e{ s + w * 4U };
                 for (; s < e; s += 4)
                 { // ARGB -> AYUV
                     if (s[3U] < 0xff)
@@ -543,14 +494,15 @@ CMemSubPic::~CMemSubPic()
 void CMemSubPic::SubsampleAndInterlace(const CRect& cRect, const bool u_first)
 {
     // fix me: check alignment and log error
-    int w{ cRect.Width() }, h = cRect.Height();
-    BYTE* u_plan{ reinterpret_cast<BYTE*>(m_spd.bits) + m_spd.pitch * m_spd.h * 2 };
+    const int w{ cRect.Width() };
+    const int h{ cRect.Height() };
+    BYTE* const u_plan{ reinterpret_cast<BYTE*>(m_spd.bits) + m_spd.pitch * m_spd.h * 2 };
     BYTE* u_start{ u_plan + m_spd.pitch * (cRect.top) + cRect.left };
     BYTE* v_start{ u_start + m_spd.pitch * m_spd.h };
-    BYTE* dst{ u_start };
+    BYTE* const dst{ u_start };
     if (!u_first)
     {
-        BYTE* tmp{ v_start };
+        BYTE* const tmp{ v_start };
         v_start = u_start;
         u_start = tmp;
     }
@@ -571,14 +523,15 @@ void CMemSubPic::SubsampleAndInterlace(const CRect& cRect, const bool u_first)
 void CMemSubPic::SubsampleAndInterlace_422(const CRect& cRect, const bool u_first)
 {
     // fix me: check alignment and log error
-    int w{ cRect.Width() }, h = cRect.Height();
-    BYTE* u_plan{ reinterpret_cast<BYTE*>(m_spd.bits) + m_spd.pitch * m_spd.h * 2 };
+    const int w{ cRect.Width() };
+    const int h{ cRect.Height() };
+    BYTE* const u_plan{ reinterpret_cast<BYTE*>(m_spd.bits) + m_spd.pitch * m_spd.h * 2 };
     BYTE* u_start{ u_plan + m_spd.pitch * (cRect.top) + cRect.left };
     BYTE* v_start{ u_start + m_spd.pitch * m_spd.h };
-    BYTE* dst{ u_start };
+    BYTE* const dst{ u_start };
     if (!u_first)
     {
-        BYTE* tmp{ v_start };
+        BYTE* const tmp{ v_start };
         v_start = u_start;
         u_start = tmp;
     }
@@ -602,8 +555,8 @@ void CMemSubPic::SubsampleAndInterlace_422(const CRect& cRect, const bool u_firs
     {
         return E_POINTER;
     }
-    int src_type{ m_spd.type };
-    int dst_type{ pTarget->type };
+    const int src_type{ m_spd.type };
+    const int dst_type{ pTarget->type };
 
     if (((src_type == MSP_RGBA) && ((dst_type == MSP_RGB32) ||
                                     (dst_type == MSP_RGB24) ||
@@ -664,15 +617,41 @@ void CMemSubPic::SubsampleAndInterlace_422(const CRect& cRect, const bool u_firs
     {
         return AlphaBltAxyuAxyv_P210(pSrc, pDst, pTarget);
     }
+    else if (((src_type == MSP_AYUV) || (src_type == MSP_RGBA)) && (IsPacked444(dst_type)))
+    {
+        const CRect source(*pSrc);
+        CRect dest(*pDst);
+        if (source.Size() != dest.Size())
+        {
+            return E_INVALIDARG;
+        }
+        const BYTE* const srcBits{ reinterpret_cast<const BYTE*>(m_spd.bits) + source.top * m_spd.pitch + source.left * 4 };
+        int dstPitch{ pTarget->pitch };
+        if (pTarget->h < 0)
+        {
+            const int height{ -pTarget->h };
+            dest.bottom = height - dest.bottom;
+            dest.top = height - dest.top;
+        }
+        BYTE* dstBits{ reinterpret_cast<BYTE*>(pTarget->bits) + dest.top * dstPitch + dest.left * (pTarget->bpp >> 3) };
+        if (dest.top > dest.bottom)
+        {
+            dstBits = reinterpret_cast<BYTE*>(pTarget->bits) + dstPitch * (dest.top - 1) + dest.left * (pTarget->bpp >> 3);
+            dstPitch = -dstPitch;
+        }
+        AlphaBlt_Packed444(source.Width(), source.Height(), dstBits, dstPitch, srcBits, m_spd.pitch, dst_type);
+        return S_OK;
+    }
     return E_NOTIMPL;
 }
 
-[[nodiscard]] HRESULT CMemSubPic::AlphaBltOther(const RECT* pSrc, const RECT* pDst, SubPicDesc* pTarget)
+[[nodiscard]] HRESULT CMemSubPic::AlphaBltOther(const RECT* const pSrc, const RECT* const pDst, SubPicDesc* const pTarget)
 {
     const SubPicDesc& src{ m_spd };
     SubPicDesc dst{ *pTarget }; // copy, because we might modify it
 
-    CRect rs(*pSrc), rd(*pDst);
+    const CRect rs(*pSrc);
+    CRect rd(*pDst);
     if (dst.h < 0)
     {
         dst.h = -dst.h;
@@ -683,7 +662,8 @@ void CMemSubPic::SubsampleAndInterlace_422(const CRect& cRect, const bool u_firs
     {
         return E_INVALIDARG;
     }
-    int w{ rs.Width() }, h = rs.Height();
+    const int w{ rs.Width() };
+    const int h{ rs.Height() };
     BYTE* s{ reinterpret_cast<BYTE*>(src.bits) + src.pitch * rs.top + ((rs.left * src.bpp) >> 3) }; // rs.left*4
     BYTE* d{ reinterpret_cast<BYTE*>(dst.bits) + dst.pitch * rd.top + ((rd.left * dst.bpp) >> 3) };
     if (rd.top > rd.bottom)
@@ -709,16 +689,16 @@ void CMemSubPic::SubsampleAndInterlace_422(const CRect& cRect, const bool u_firs
         for (int j{ 0 }; j < h; ++j, s += src.pitch, d += dst.pitch)
         {
             BYTE* s2{ s };
-            BYTE* s2end{ s2 + w * 4U };
+            BYTE* const s2end{ s2 + w * 4U };
             DWORD* d2{ reinterpret_cast<DWORD*>(d) };
             for (; s2 < s2end; s2 += 4, ++d2)
             {
                 if (s2[3U] < 0xff)
                 {
-                    DWORD bd{ 0x00000100 - (static_cast<DWORD>(s2[3U])) };
-                    DWORD B{ ((*(reinterpret_cast<DWORD*>(s2)) & 0x000000ff) << 8) / bd };
-                    DWORD V{ ((*(reinterpret_cast<DWORD*>(s2)) & 0x0000ff00) / bd) << 8 };
-                    DWORD R{ (((*(reinterpret_cast<DWORD*>(s2)) & 0x00ff0000) >> 8) / bd) << 16 };
+                    const DWORD bd{ 0x00000100 - (static_cast<DWORD>(s2[3U])) };
+                    const DWORD B{ ((*(reinterpret_cast<DWORD*>(s2)) & 0x000000ff) << 8) / bd };
+                    const DWORD V{ ((*(reinterpret_cast<DWORD*>(s2)) & 0x0000ff00) / bd) << 8 };
+                    const DWORD R{ (((*(reinterpret_cast<DWORD*>(s2)) & 0x00ff0000) >> 8) / bd) << 16 };
                     *d2 = B | V | R | ((0xff000000 - (*(reinterpret_cast<DWORD*>(s2)) & 0xff000000)) & 0xff000000);
                 }
             }
@@ -728,7 +708,7 @@ void CMemSubPic::SubsampleAndInterlace_422(const CRect& cRect, const bool u_firs
         for (int j{ 0 }; j < h; ++j, s += src.pitch, d += dst.pitch)
         {
             BYTE* s2{ s };
-            BYTE* s2end{ s2 + w * 4U };
+            BYTE* const s2end{ s2 + w * 4U };
             DWORD* d2{ reinterpret_cast<DWORD*>(d) };
             for (; s2 < s2end; s2 += 4, ++d2)
             {
@@ -743,7 +723,7 @@ void CMemSubPic::SubsampleAndInterlace_422(const CRect& cRect, const bool u_firs
         for (int j{ 0 }; j < h; ++j, s += src.pitch, d += dst.pitch)
         {
             BYTE* s2{ s };
-            BYTE* s2end{ s2 + w * 4U };
+            BYTE* const s2end{ s2 + w * 4U };
             DWORD* d2{ reinterpret_cast<DWORD*>(d) };
             for (; s2 < s2end; s2 += 4, ++d2)
             {
@@ -758,7 +738,7 @@ void CMemSubPic::SubsampleAndInterlace_422(const CRect& cRect, const bool u_firs
         for (int j{ 0 }; j < h; ++j, s += src.pitch, d += dst.pitch)
         {
             BYTE* s2{ s };
-            BYTE* s2end{ s2 + w * 4U };
+            BYTE* const s2end{ s2 + w * 4U };
             BYTE* d2{ d };
             for (; s2 < s2end; s2 += 4, d2 += 3)
             {
@@ -775,7 +755,7 @@ void CMemSubPic::SubsampleAndInterlace_422(const CRect& cRect, const bool u_firs
         for (int j{ 0 }; j < h; ++j, s += src.pitch, d += dst.pitch)
         {
             BYTE* s2{ s };
-            BYTE* s2end{ s2 + w * 4U };
+            BYTE* const s2end{ s2 + w * 4U };
             WORD* d2{ reinterpret_cast<WORD*>(d) };
             for (; s2 < s2end; s2 += 4, ++d2)
             {
@@ -794,7 +774,7 @@ void CMemSubPic::SubsampleAndInterlace_422(const CRect& cRect, const bool u_firs
         for (int j{ 0 }; j < h; ++j, s += src.pitch, d += dst.pitch)
         {
             BYTE* s2{ s };
-            BYTE* s2end{ s2 + w * 4U };
+            BYTE* const s2end{ s2 + w * 4U };
             WORD* d2{ reinterpret_cast<WORD*>(d) };
             for (; s2 < s2end; s2 += 4, ++d2)
             {
@@ -815,7 +795,7 @@ void CMemSubPic::SubsampleAndInterlace_422(const CRect& cRect, const bool u_firs
     case MSP_YV12:
     case MSP_IYUV: {
         // dst.pitch = abs(dst.pitch);
-        int h2{ h / 2 };
+        const int h2{ h / 2 };
         if (!dst.pitchUV)
         {
             dst.pitchUV = std::abs(dst.pitch) / 2;
@@ -826,12 +806,12 @@ void CMemSubPic::SubsampleAndInterlace_422(const CRect& cRect, const bool u_firs
             dst.bitsV = dst.bitsU + dst.pitchUV * dst.h / 2;
             if (dst.type == MSP_YV12)
             {
-                BYTE* p{ dst.bitsU };
+                BYTE* const p{ dst.bitsU };
                 dst.bitsU = dst.bitsV;
                 dst.bitsV = p;
             }
         }
-        BYTE* dd[2U];
+        std::array<BYTE*, 2U> dd{};
         dd[0U] = dst.bitsU + dst.pitchUV * rd.top / 2 + rd.left / 2;
         dd[1U] = dst.bitsV + dst.pitchUV * rd.top / 2 + rd.left / 2;
         if (rd.top > rd.bottom)
@@ -841,9 +821,9 @@ void CMemSubPic::SubsampleAndInterlace_422(const CRect& cRect, const bool u_firs
             dst.pitchUV = -dst.pitchUV;
         }
 
-        BYTE* src_origin{ reinterpret_cast<BYTE*>(src.bits) + src.pitch * rs.top + rs.left };
+        BYTE* const src_origin{ reinterpret_cast<BYTE*>(src.bits) + src.pitch * rs.top + rs.left };
 
-        BYTE* ss[2U];
+        std::array<BYTE*, 2U> ss{};
         ss[0U] = src_origin + src.pitch * src.h * 2; // U
         ss[1U] = src_origin + src.pitch * src.h * 3; // V
 
@@ -859,7 +839,7 @@ void CMemSubPic::SubsampleAndInterlace_422(const CRect& cRect, const bool u_firs
     break;
     case MSP_YV16: {
         // dst.pitch = abs(dst.pitch);
-        int h2{ h };
+        const int h2{ h };
         if (!dst.pitchUV)
         {
             dst.pitchUV = std::abs(dst.pitch);
@@ -869,7 +849,7 @@ void CMemSubPic::SubsampleAndInterlace_422(const CRect& cRect, const bool u_firs
             dst.bitsU = reinterpret_cast<BYTE*>(dst.bits) + std::abs(dst.pitch) * dst.h;
             dst.bitsV = dst.bitsU + dst.pitchUV * dst.h;
         }
-        BYTE* dd[2U];
+        std::array<BYTE*, 2U> dd{};
         dd[0U] = dst.bitsU + dst.pitchUV * rd.top + rd.left / 2; // only horiz. subsampling
         dd[1U] = dst.bitsV + dst.pitchUV * rd.top + rd.left / 2;
         if (rd.top > rd.bottom)
@@ -879,9 +859,9 @@ void CMemSubPic::SubsampleAndInterlace_422(const CRect& cRect, const bool u_firs
             dst.pitchUV = -dst.pitchUV;
         }
 
-        BYTE* src_origin{ reinterpret_cast<BYTE*>(src.bits) + src.pitch * rs.top + rs.left };
+        BYTE* const src_origin{ reinterpret_cast<BYTE*>(src.bits) + src.pitch * rs.top + rs.left };
 
-        BYTE* ss[2U];
+        std::array<BYTE*, 2U> ss{};
         ss[0U] = src_origin + src.pitch * src.h * 2; // U
         ss[1U] = src_origin + src.pitch * src.h * 3; // V
 
@@ -897,7 +877,7 @@ void CMemSubPic::SubsampleAndInterlace_422(const CRect& cRect, const bool u_firs
     break;
     case MSP_YV24: {
         // dst.pitch = abs(dst.pitch);
-        int h2{ h };
+        const int h2{ h };
         if (!dst.pitchUV)
         {
             dst.pitchUV = std::abs(dst.pitch);
@@ -907,7 +887,7 @@ void CMemSubPic::SubsampleAndInterlace_422(const CRect& cRect, const bool u_firs
             dst.bitsU = reinterpret_cast<BYTE*>(dst.bits) + std::abs(dst.pitch) * dst.h;
             dst.bitsV = dst.bitsU + dst.pitchUV * dst.h;
         }
-        BYTE* dd[2U];
+        std::array<BYTE*, 2U> dd{};
         dd[0U] = dst.bitsU + dst.pitchUV * rd.top + rd.left; // 4:4:4: no subsampling
         dd[1U] = dst.bitsV + dst.pitchUV * rd.top + rd.left;
         if (rd.top > rd.bottom)
@@ -917,9 +897,9 @@ void CMemSubPic::SubsampleAndInterlace_422(const CRect& cRect, const bool u_firs
             dst.pitchUV = -dst.pitchUV;
         }
 
-        BYTE* src_origin{ reinterpret_cast<BYTE*>(src.bits) + src.pitch * rs.top + rs.left };
+        BYTE* const src_origin{ reinterpret_cast<BYTE*>(src.bits) + src.pitch * rs.top + rs.left };
 
-        BYTE* ss[2U];
+        std::array<BYTE*, 2U> ss{};
         ss[0U] = src_origin + src.pitch * src.h * 2; // U
         ss[1U] = src_origin + src.pitch * src.h * 3; // V
 
@@ -944,12 +924,13 @@ void CMemSubPic::SubsampleAndInterlace_422(const CRect& cRect, const bool u_firs
     return S_OK;
 }
 
-[[nodiscard]] HRESULT CMemSubPic::AlphaBltAxyuAxyv_P010(const RECT* pSrc, const RECT* pDst, SubPicDesc* pTarget)
+[[nodiscard]] HRESULT CMemSubPic::AlphaBltAxyuAxyv_P010(const RECT* const pSrc, const RECT* const pDst, SubPicDesc* const pTarget)
 {
     const SubPicDesc& src{ m_spd };
     SubPicDesc dst{ *pTarget }; // copy, because we might modify it
 
-    CRect rs(*pSrc), rd(*pDst);
+    const CRect rs(*pSrc);
+    CRect rd(*pDst);
 
     if (dst.h < 0)
     {
@@ -963,7 +944,8 @@ void CMemSubPic::SubsampleAndInterlace_422(const CRect& cRect, const bool u_firs
         return E_INVALIDARG;
     }
 
-    int w{ rs.Width() }, h = rs.Height();
+    const int w{ rs.Width() };
+    const int h{ rs.Height() };
 
     // Y
     BYTE* s{ static_cast<BYTE*>(src.bits) + src.pitch * rs.top + ((rs.left * src.bpp) >> 3) };
@@ -979,7 +961,7 @@ void CMemSubPic::SubsampleAndInterlace_422(const CRect& cRect, const bool u_firs
     for (std::ptrdiff_t i{ 0 }; i < h; ++i, s += src.pitch, d += dst.pitch)
     {
         BYTE* s2{ s };
-        BYTE* s2end{ s2 + w * 4U };
+        BYTE* const s2end{ s2 + w * 4U };
         WORD* d2{ reinterpret_cast<WORD*>(d) };
         for (; s2 < s2end; s2 += 4, ++d2)
         {
@@ -991,7 +973,7 @@ void CMemSubPic::SubsampleAndInterlace_422(const CRect& cRect, const bool u_firs
     }
 
     // UV
-    int h2{ h / 2 }; // vertical subsampling: yes
+    const int h2{ h / 2 }; // vertical subsampling: yes
     if (!dst.pitchUV)
     {
         dst.pitchUV = std::abs(dst.pitch);
@@ -1015,11 +997,11 @@ void CMemSubPic::SubsampleAndInterlace_422(const CRect& cRect, const bool u_firs
     {
         BYTE* s2{ s };
         WORD* d2{ reinterpret_cast<WORD*>(d) };
-        WORD* d2_end{ reinterpret_cast<WORD*>(d + 2 * w) };
-        DWORD last_alpha = s2[3U] + s2[3U + src.pitch];
+        WORD* const d2_end{ reinterpret_cast<WORD*>(d + 2 * w) };
+        DWORD last_alpha{ static_cast<DWORD>(s2[3U] + s2[3U + src.pitch]) };
         for (; d2 < d2_end; s2 += 8, d2 += 2)
         {
-            unsigned int ia{ (
+            const unsigned int ia{ (
                 last_alpha +
                 (s2[3U] + s2[3U + src.pitch]) * 2 +
                 s2[3U + 4] + s2[3U + 4 + src.pitch]) };
@@ -1037,12 +1019,13 @@ void CMemSubPic::SubsampleAndInterlace_422(const CRect& cRect, const bool u_firs
     return S_OK;
 }
 
-[[nodiscard]] HRESULT CMemSubPic::AlphaBltAxyuAxyv_P210(const RECT* pSrc, const RECT* pDst, SubPicDesc* pTarget)
+[[nodiscard]] HRESULT CMemSubPic::AlphaBltAxyuAxyv_P210(const RECT* const pSrc, const RECT* const pDst, SubPicDesc* const pTarget)
 {
     const SubPicDesc& src{ m_spd };
     SubPicDesc dst{ *pTarget }; // copy, because we might modify it
 
-    CRect rs(*pSrc), rd(*pDst);
+    const CRect rs(*pSrc);
+    CRect rd(*pDst);
 
     if (dst.h < 0)
     {
@@ -1056,7 +1039,8 @@ void CMemSubPic::SubsampleAndInterlace_422(const CRect& cRect, const bool u_firs
         return E_INVALIDARG;
     }
 
-    int w{ rs.Width() }, h = rs.Height();
+    const int w{ rs.Width() };
+    const int h{ rs.Height() };
 
     // Y
     BYTE* s{ static_cast<BYTE*>(src.bits) + src.pitch * rs.top + ((rs.left * src.bpp) >> 3) };
@@ -1072,7 +1056,7 @@ void CMemSubPic::SubsampleAndInterlace_422(const CRect& cRect, const bool u_firs
     for (std::ptrdiff_t i{ 0 }; i < h; ++i, s += src.pitch, d += dst.pitch)
     {
         BYTE* s2{ s };
-        BYTE* s2end{ s2 + w * 4U };
+        BYTE* const s2end{ s2 + w * 4U };
         WORD* d2{ reinterpret_cast<WORD*>(d) };
         for (; s2 < s2end; s2 += 4, ++d2)
         {
@@ -1091,7 +1075,7 @@ void CMemSubPic::SubsampleAndInterlace_422(const CRect& cRect, const bool u_firs
     // Pitch is common. P010/P210 is upshifted to 16 bits
 
     // UV
-    int h2{ h }; // 4:2:2: no vertical subsampling
+    const int h2{ h }; // 4:2:2: no vertical subsampling
     if (!dst.pitchUV)
     {
         dst.pitchUV = std::abs(dst.pitch);
@@ -1115,11 +1099,11 @@ void CMemSubPic::SubsampleAndInterlace_422(const CRect& cRect, const bool u_firs
     {
         BYTE* s2{ s };
         WORD* d2{ reinterpret_cast<WORD*>(d) };
-        WORD* d2_end{ reinterpret_cast<WORD*>(d + 2 * w) };
+        WORD* const d2_end{ reinterpret_cast<WORD*>(d + 2 * w) };
         DWORD last_alpha{ s2[3U] };
         for (; d2 < d2_end; s2 += 8, d2 += 2)
         {
-            unsigned int ia{ last_alpha + s2[3U] * 2U + s2[3U + 4] };
+            const unsigned int ia{ last_alpha + s2[3U] * 2U + s2[3U + 4] };
             last_alpha = s2[3U + 4];
             // ia is sum of 4 pixels 4
             // magnitude: 4 (bit shift 2)
@@ -1134,12 +1118,13 @@ void CMemSubPic::SubsampleAndInterlace_422(const CRect& cRect, const bool u_firs
     return S_OK;
 }
 
-[[nodiscard]] HRESULT CMemSubPic::AlphaBltAxyuAxyv_Yv12(const RECT* pSrc, const RECT* pDst, SubPicDesc* pTarget)
+[[nodiscard]] HRESULT CMemSubPic::AlphaBltAxyuAxyv_Yv12(const RECT* const pSrc, const RECT* const pDst, SubPicDesc* const pTarget)
 {
     const SubPicDesc& src{ m_spd };
     SubPicDesc dst{ *pTarget }; // copy, because we might modify it
 
-    CRect rs(*pSrc), rd(*pDst);
+    const CRect rs(*pSrc);
+    CRect rd(*pDst);
 
     if (dst.h < 0)
     {
@@ -1153,7 +1138,8 @@ void CMemSubPic::SubsampleAndInterlace_422(const CRect& cRect, const bool u_firs
         return E_INVALIDARG;
     }
 
-    int w{ rs.Width() }, h = rs.Height();
+    const int w{ rs.Width() };
+    const int h{ rs.Height() };
 
     BYTE* s{ reinterpret_cast<BYTE*>(src.bits) + src.pitch * rs.top + ((rs.left * src.bpp) >> 3) };
     BYTE* d{ reinterpret_cast<BYTE*>(dst.bits) + dst.pitch * rd.top + rd.left };
@@ -1168,7 +1154,7 @@ void CMemSubPic::SubsampleAndInterlace_422(const CRect& cRect, const bool u_firs
     for (std::ptrdiff_t j{ 0 }; j < h; ++j, s += src.pitch, d += dst.pitch)
     {
         BYTE* s2{ s };
-        BYTE* s2end{ s2 + w * 4U };
+        BYTE* const s2end{ s2 + w * 4U };
         BYTE* d2{ d };
         for (; s2 < s2end; s2 += 4, ++d2)
         {
@@ -1180,14 +1166,14 @@ void CMemSubPic::SubsampleAndInterlace_422(const CRect& cRect, const bool u_firs
     }
     dst.pitch = std::abs(dst.pitch);
 
-    int h2{ h / 2 }; // vertical subsampling
+    const int h2{ h / 2 }; // vertical subsampling
 
     if (!dst.pitchUV)
     {
         dst.pitchUV = dst.pitch / 2;
     }
 
-    BYTE* ss[2U];
+    std::array<BYTE*, 2U> ss{};
     ss[0U] = reinterpret_cast<BYTE*>(src.bits) + src.pitch * rs.top + rs.left * 4;
     ss[1U] = ss[0U] + 4;
 
@@ -1198,13 +1184,13 @@ void CMemSubPic::SubsampleAndInterlace_422(const CRect& cRect, const bool u_firs
 
         if (dst.type == MSP_YV12)
         {
-            BYTE* p{ dst.bitsU };
+            BYTE* const p{ dst.bitsU };
             dst.bitsU = dst.bitsV;
             dst.bitsV = p;
         }
     }
 
-    BYTE* dd[2U];
+    std::array<BYTE*, 2U> dd{};
     dd[0U] = dst.bitsU + dst.pitchUV * rd.top / 2 + rd.left / 2;
     dd[1U] = dst.bitsV + dst.pitchUV * rd.top / 2 + rd.left / 2;
 
@@ -1223,14 +1209,14 @@ void CMemSubPic::SubsampleAndInterlace_422(const CRect& cRect, const bool u_firs
         for (std::ptrdiff_t j{ 0 }; j < h2; ++j, s += src.pitch * 2, d += dst.pitchUV, a += src.pitch * 2)
         {
             BYTE* s2{ s };
-            BYTE* s2end{ s2 + w * 4U };
+            BYTE* const s2end{ s2 + w * 4U };
             BYTE* d2{ d };
             BYTE* a2{ a };
 
-            DWORD last_alpha = a2[0U] + a2[0U + src.pitch];
+            DWORD last_alpha{ static_cast<DWORD>(a2[0U] + a2[0U + src.pitch]) };
             for (; s2 < s2end; s2 += 8, ++d2, a2 += 8)
             {
-                unsigned int ia{ (last_alpha + 2 * (a2[0U] + a2[0U + src.pitch]) + a2[4U] + a2[4U + src.pitch] + 4) >> 3 };
+                const unsigned int ia{ (last_alpha + 2 * (a2[0U] + a2[0U + src.pitch]) + a2[4U] + a2[4U + src.pitch] + 4) >> 3 };
                 last_alpha = a2[4U] + a2[4U + src.pitch];
                 if (ia < 0xff)
                 {
@@ -1243,12 +1229,13 @@ void CMemSubPic::SubsampleAndInterlace_422(const CRect& cRect, const bool u_firs
     return S_OK;
 }
 
-[[nodiscard]] HRESULT CMemSubPic::AlphaBltAxyuAxyv_Yv16(const RECT* pSrc, const RECT* pDst, SubPicDesc* pTarget)
+[[nodiscard]] HRESULT CMemSubPic::AlphaBltAxyuAxyv_Yv16(const RECT* const pSrc, const RECT* const pDst, SubPicDesc* const pTarget)
 {
     const SubPicDesc& src{ m_spd };
     SubPicDesc dst{ *pTarget }; // copy, because we might modify it
 
-    CRect rs(*pSrc), rd(*pDst);
+    const CRect rs(*pSrc);
+    CRect rd(*pDst);
 
     if (dst.h < 0)
     {
@@ -1262,7 +1249,8 @@ void CMemSubPic::SubsampleAndInterlace_422(const CRect& cRect, const bool u_firs
         return E_INVALIDARG;
     }
 
-    int w{ rs.Width() }, h = rs.Height();
+    const int w{ rs.Width() };
+    const int h{ rs.Height() };
 
     BYTE* s{ reinterpret_cast<BYTE*>(src.bits) + src.pitch * rs.top + ((rs.left * src.bpp) >> 3) };
     BYTE* d{ reinterpret_cast<BYTE*>(dst.bits) + dst.pitch * rd.top + rd.left };
@@ -1277,7 +1265,7 @@ void CMemSubPic::SubsampleAndInterlace_422(const CRect& cRect, const bool u_firs
     for (std::ptrdiff_t j{ 0 }; j < h; ++j, s += src.pitch, d += dst.pitch)
     {
         BYTE* s2{ s };
-        BYTE* s2end{ s2 + w * 4U };
+        BYTE* const s2end{ s2 + w * 4U };
         BYTE* d2{ d };
         for (; s2 < s2end; s2 += 4, ++d2)
         {
@@ -1289,14 +1277,14 @@ void CMemSubPic::SubsampleAndInterlace_422(const CRect& cRect, const bool u_firs
     }
     dst.pitch = std::abs(dst.pitch);
 
-    int h2{ h }; // 4:2:2 no vertical subsampling
+    const int h2{ h }; // 4:2:2 no vertical subsampling
 
     if (!dst.pitchUV)
     {
         dst.pitchUV = dst.pitch;
     }
 
-    BYTE* ss[2U];
+    std::array<BYTE*, 2U> ss{};
     ss[0U] = reinterpret_cast<BYTE*>(src.bits) + src.pitch * rs.top + rs.left * 4;
     ss[1U] = ss[0U] + 4;
 
@@ -1306,7 +1294,7 @@ void CMemSubPic::SubsampleAndInterlace_422(const CRect& cRect, const bool u_firs
         dst.bitsV = dst.bitsU + dst.pitchUV * dst.h;
     }
 
-    BYTE* dd[2U];
+    std::array<BYTE*, 2U> dd{};
     dd[0U] = dst.bitsU + dst.pitchUV * rd.top + rd.left / 2;
     dd[1U] = dst.bitsV + dst.pitchUV * rd.top + rd.left / 2;
 
@@ -1325,14 +1313,14 @@ void CMemSubPic::SubsampleAndInterlace_422(const CRect& cRect, const bool u_firs
         for (std::ptrdiff_t j{ 0 }; j < h2; ++j, s += src.pitch, d += dst.pitchUV, a += src.pitch)
         {
             BYTE* s2{ s };
-            BYTE* s2end{ s2 + w * 4U };
+            BYTE* const s2end{ s2 + w * 4U };
             BYTE* d2{ d };
             BYTE* a2{ a };
 
             DWORD last_alpha{ a2[0U] };
             for (; s2 < s2end; s2 += 8, ++d2, a2 += 8)
             {
-                unsigned int ia{ (last_alpha + 2 * a2[0U] + a2[4U] + 2) >> 2 };
+                const unsigned int ia{ (last_alpha + 2 * a2[0U] + a2[4U] + 2) >> 2 };
                 last_alpha = a2[4U];
                 if (ia < 0xff)
                 {
@@ -1345,12 +1333,13 @@ void CMemSubPic::SubsampleAndInterlace_422(const CRect& cRect, const bool u_firs
     return S_OK;
 }
 
-[[nodiscard]] HRESULT CMemSubPic::AlphaBltAxyuAxyv_Yv24(const RECT* pSrc, const RECT* pDst, SubPicDesc* pTarget)
+[[nodiscard]] HRESULT CMemSubPic::AlphaBltAxyuAxyv_Yv24(const RECT* const pSrc, const RECT* const pDst, SubPicDesc* const pTarget)
 {
     const SubPicDesc& src{ m_spd };
     SubPicDesc dst{ *pTarget }; // copy, because we might modify it
 
-    CRect rs(*pSrc), rd(*pDst);
+    const CRect rs(*pSrc);
+    CRect rd(*pDst);
 
     if (dst.h < 0)
     {
@@ -1364,7 +1353,8 @@ void CMemSubPic::SubsampleAndInterlace_422(const CRect& cRect, const bool u_firs
         return E_INVALIDARG;
     }
 
-    int w{ rs.Width() }, h = rs.Height();
+    const int w{ rs.Width() };
+    const int h{ rs.Height() };
 
     BYTE* s{ reinterpret_cast<BYTE*>(src.bits) + src.pitch * rs.top + ((rs.left * src.bpp) >> 3) };
     BYTE* d{ reinterpret_cast<BYTE*>(dst.bits) + dst.pitch * rd.top + rd.left };
@@ -1379,7 +1369,7 @@ void CMemSubPic::SubsampleAndInterlace_422(const CRect& cRect, const bool u_firs
     for (std::ptrdiff_t j{ 0 }; j < h; ++j, s += src.pitch, d += dst.pitch)
     {
         BYTE* s2{ s };
-        BYTE* s2end{ s2 + w * 4U };
+        BYTE* const s2end{ s2 + w * 4U };
         BYTE* d2{ d };
         for (; s2 < s2end; s2 += 4, ++d2)
         {
@@ -1391,14 +1381,14 @@ void CMemSubPic::SubsampleAndInterlace_422(const CRect& cRect, const bool u_firs
     }
     dst.pitch = std::abs(dst.pitch);
 
-    int h2{ h }; // 4:4:4 no vertical subsampling
+    const int h2{ h }; // 4:4:4 no vertical subsampling
 
     if (!dst.pitchUV)
     {
         dst.pitchUV = dst.pitch;
     }
 
-    BYTE* ss[2U];
+    std::array<BYTE*, 2U> ss{};
     ss[0U] = reinterpret_cast<BYTE*>(src.bits) + src.pitch * rs.top + rs.left * 4;
     ss[1U] = ss[0U] + 4;
 
@@ -1408,7 +1398,7 @@ void CMemSubPic::SubsampleAndInterlace_422(const CRect& cRect, const bool u_firs
         dst.bitsV = dst.bitsU + dst.pitchUV * dst.h;
     }
 
-    BYTE* dd[2U];
+    std::array<BYTE*, 2U> dd{};
     dd[0U] = dst.bitsU + dst.pitchUV * rd.top + rd.left;
     dd[1U] = dst.bitsV + dst.pitchUV * rd.top + rd.left;
 
@@ -1428,14 +1418,14 @@ void CMemSubPic::SubsampleAndInterlace_422(const CRect& cRect, const bool u_firs
         {
             BYTE* s2{ s };
             // PF:I'm not convinced 100% that s1 and a2 indexes are right for 4:4:4
-            BYTE* s2end{ s2 + w * 2U };
+            BYTE* const s2end{ s2 + w * 2U };
             BYTE* d2{ d };
             BYTE* a2{ a };
 
             DWORD last_alpha{ a2[0U] };
             for (; s2 < s2end; s2 += 4, ++d2, a2 += 4)
             {
-                unsigned int ia{ (last_alpha + 2 * a2[0U] + a2[2U] + 2) >> 2 };
+                const unsigned int ia{ (last_alpha + 2 * a2[0U] + a2[2U] + 2) >> 2 };
                 last_alpha = a2[2U];
                 if (ia < 0xff)
                 {
@@ -1448,13 +1438,14 @@ void CMemSubPic::SubsampleAndInterlace_422(const CRect& cRect, const bool u_firs
     return S_OK;
 }
 
-[[nodiscard]] HRESULT CMemSubPic::AlphaBltAxyuAxyv_Nv12(const RECT* pSrc, const RECT* pDst, SubPicDesc* pTarget)
+[[nodiscard]] HRESULT CMemSubPic::AlphaBltAxyuAxyv_Nv12(const RECT* const pSrc, const RECT* const pDst, SubPicDesc* const pTarget)
 {
     ONCER(SaveArgb2File(*pTarget, CRect(CPoint(0, 0), m_size), SPD_DUMP_FILE ".nv12"));
     const SubPicDesc& src{ m_spd };
     SubPicDesc dst{ *pTarget }; // copy, because we might modify it
 
-    CRect rs(*pSrc), rd(*pDst);
+    const CRect rs(*pSrc);
+    CRect rd(*pDst);
 
     if (dst.h < 0)
     {
@@ -1468,7 +1459,8 @@ void CMemSubPic::SubsampleAndInterlace_422(const CRect& cRect, const bool u_firs
         return E_INVALIDARG;
     }
 
-    int w{ rs.Width() }, h = rs.Height();
+    const int w{ rs.Width() };
+    const int h{ rs.Height() };
 
     BYTE* s{ reinterpret_cast<BYTE*>(src.bits) + src.pitch * rs.top + ((rs.left * src.bpp) >> 3) };
     BYTE* d{ reinterpret_cast<BYTE*>(dst.bits) + dst.pitch * rd.top + rd.left };
@@ -1483,7 +1475,7 @@ void CMemSubPic::SubsampleAndInterlace_422(const CRect& cRect, const bool u_firs
     for (std::ptrdiff_t j{ 0 }; j < h; ++j, s += src.pitch, d += dst.pitch)
     {
         BYTE* s2{ s };
-        BYTE* s2end{ s2 + w * 4U };
+        BYTE* const s2end{ s2 + w * 4U };
         BYTE* d2{ d };
         for (; s2 < s2end; s2 += 4, ++d2)
         {
@@ -1495,14 +1487,14 @@ void CMemSubPic::SubsampleAndInterlace_422(const CRect& cRect, const bool u_firs
     }
     dst.pitch = std::abs(dst.pitch);
 
-    int h2{ h / 2 };
+    const int h2{ h / 2 };
 
     if (!dst.pitchUV)
     {
         dst.pitchUV = dst.pitch;
     }
 
-    BYTE* ss[2U];
+    std::array<BYTE*, 2U> ss{};
     ss[0U] = reinterpret_cast<BYTE*>(src.bits) + src.pitch * rs.top + rs.left * 4;
     ss[1U] = ss[0U] + 4;
 
@@ -1513,13 +1505,13 @@ void CMemSubPic::SubsampleAndInterlace_422(const CRect& cRect, const bool u_firs
 
         if (dst.type == MSP_NV21)
         {
-            BYTE* p{ dst.bitsU };
+            BYTE* const p{ dst.bitsU };
             dst.bitsU = dst.bitsV;
             dst.bitsV = p;
         }
     }
 
-    BYTE* dd[2U];
+    std::array<BYTE*, 2U> dd{};
     dd[0U] = dst.bitsU + dst.pitchUV * rd.top / 2 + rd.left;
     dd[1U] = dd[0U] + 1;
 
@@ -1538,13 +1530,13 @@ void CMemSubPic::SubsampleAndInterlace_422(const CRect& cRect, const bool u_firs
         for (std::ptrdiff_t j{ 0 }; j < h2; ++j, s += src.pitch * 2, d += dst.pitchUV, a += src.pitch * 2)
         {
             BYTE* s2{ s };
-            BYTE* s2end{ s2 + w * 4U };
+            BYTE* const s2end{ s2 + w * 4U };
             BYTE* d2{ d };
             BYTE* a2{ a };
-            DWORD last_alpha = a2[0U] + a2[0U + src.pitch];
+            DWORD last_alpha{ static_cast<DWORD>(a2[0U] + a2[0U + src.pitch]) };
             for (; s2 < s2end; s2 += 8, d2 += 2, a2 += 8)
             {
-                unsigned int ia{ (last_alpha + 2 * (a2[0U] + a2[0U + src.pitch]) + a2[4U] + a2[4U + src.pitch] + 4) >> 3 };
+                const unsigned int ia{ (last_alpha + 2 * (a2[0U] + a2[0U + src.pitch]) + a2[4U] + a2[4U + src.pitch] + 4) >> 3 };
                 last_alpha = a2[4U] + a2[4U + src.pitch];
                 if (ia < 0xff)
                 {
@@ -1558,13 +1550,14 @@ void CMemSubPic::SubsampleAndInterlace_422(const CRect& cRect, const bool u_firs
     return S_OK;
 }
 
-[[nodiscard]] HRESULT CMemSubPic::AlphaBltAnv12_P010_P210(const RECT* pSrc, const RECT* pDst, SubPicDesc* pTarget, const bool is422)
+[[nodiscard]] HRESULT CMemSubPic::AlphaBltAnv12_P010_P210(const RECT* const pSrc, const RECT* const pDst, SubPicDesc* const pTarget, const bool is422)
 {
     // fix me: check colorspace and log error
     const SubPicDesc& src{ m_spd };
     SubPicDesc dst{ *pTarget }; // copy, because we might modify it
 
-    CRect rs(*pSrc), rd(*pDst);
+    const CRect rs(*pSrc);
+    CRect rd(*pDst);
     if (dst.h < 0)
     {
         dst.h = -dst.h;
@@ -1575,8 +1568,9 @@ void CMemSubPic::SubsampleAndInterlace_422(const CRect& cRect, const bool u_firs
     {
         return E_INVALIDARG;
     }
-    int w{ rs.Width() }, h = rs.Height();
-    bool bottom_down = rd.top > rd.bottom;
+    const int w{ rs.Width() };
+    const int h{ rs.Height() };
+    const bool bottom_down{ rd.top > rd.bottom };
 
     // P010/P016/P210/P216 format:
     // Single buffer
@@ -1614,9 +1608,9 @@ void CMemSubPic::SubsampleAndInterlace_422(const CRect& cRect, const bool u_firs
     }
     ASSERT(((dst.pitchUV == 0) || (dst.pitchUV == std::abs(dst.pitch))));
 
-    const BYTE* sa{ reinterpret_cast<const BYTE*>(src.bits) + src.pitch * rs.top + rs.left };
-    const BYTE* sy{ sa + src.pitch * src.h };
-    const BYTE* s_uv{ sy + src.pitch * src.h }; // UV
+    const BYTE* const sa{ reinterpret_cast<const BYTE*>(src.bits) + src.pitch * rs.top + rs.left };
+    const BYTE* const sy{ sa + src.pitch * src.h };
+    const BYTE* const s_uv{ sy + src.pitch * src.h }; // UV
     if (is422)
     {
         return AlphaBltAnv12_P210(sa, sy, s_uv, src.pitch, d, dUV, dst.pitch, w, h);
@@ -1627,13 +1621,14 @@ void CMemSubPic::SubsampleAndInterlace_422(const CRect& cRect, const bool u_firs
     }
 }
 
-[[nodiscard]] HRESULT CMemSubPic::AlphaBltAnv12_Nv12(const RECT* pSrc, const RECT* pDst, SubPicDesc* pTarget)
+[[nodiscard]] HRESULT CMemSubPic::AlphaBltAnv12_Nv12(const RECT* const pSrc, const RECT* const pDst, SubPicDesc* const pTarget)
 {
     // fix me: check colorspace and log error
     const SubPicDesc& src{ m_spd };
     SubPicDesc dst{ *pTarget }; // copy, because we might modify it
 
-    CRect rs(*pSrc), rd(*pDst);
+    const CRect rs(*pSrc);
+    CRect rd(*pDst);
     if (dst.h < 0)
     {
         dst.h = -dst.h;
@@ -1644,8 +1639,9 @@ void CMemSubPic::SubsampleAndInterlace_422(const CRect& cRect, const bool u_firs
     {
         return E_INVALIDARG;
     }
-    int w{ rs.Width() }, h = rs.Height();
-    bool bottom_down = rd.top > rd.bottom;
+    const int w{ rs.Width() };
+    const int h{ rs.Height() };
+    const bool bottom_down{ rd.top > rd.bottom };
 
     BYTE* d{ nullptr };
     BYTE* dUV{ nullptr };
@@ -1662,9 +1658,9 @@ void CMemSubPic::SubsampleAndInterlace_422(const CRect& cRect, const bool u_firs
     }
     ASSERT(((dst.pitchUV == 0) || (dst.pitchUV == std::abs(dst.pitch))));
 
-    const BYTE* sa{ reinterpret_cast<const BYTE*>(src.bits) + src.pitch * rs.top + rs.left };
-    const BYTE* sy{ sa + src.pitch * src.h };
-    const BYTE* s_uv{ sy + src.pitch * src.h }; // UV
+    const BYTE* const sa{ reinterpret_cast<const BYTE*>(src.bits) + src.pitch * rs.top + rs.left };
+    const BYTE* const sy{ sa + src.pitch * src.h };
+    const BYTE* const s_uv{ sy + src.pitch * src.h }; // UV
 
     return AlphaBltAnv12_Nv12(sa, sy, s_uv, src.pitch, d, dUV, dst.pitch, w, h);
 }
@@ -1732,15 +1728,15 @@ void CMemSubPic::AlphaBltYv12Luma(byte* dst, const int dst_pitch,
              ((reinterpret_cast<std::intptr_t>(alpha) ^ reinterpret_cast<std::intptr_t>(sub)) | (reinterpret_cast<std::intptr_t>(alpha) ^ reinterpret_cast<std::intptr_t>(dst)) | static_cast<std::intptr_t>(sub_pitch) | static_cast<std::intptr_t>(dst_pitch)) & 15) == 0) &&
         (w > 32))
     {
-        int head{ (16 - (reinterpret_cast<std::intptr_t>(alpha) & 15)) & 15 };
-        int tail{ (w - head) & 15 };
-        int w1{ w - head - tail };
+        const int head{ (16 - (reinterpret_cast<std::intptr_t>(alpha) & 15)) & 15 };
+        const int tail{ (w - head) & 15 };
+        const int w1{ w - head - tail };
         for (int i{ 0 }; i < h; ++i, dst += dst_pitch, alpha += sub_pitch, sub += sub_pitch)
         {
             const BYTE* sa{ alpha };
             const BYTE* s2{ sub };
-            const BYTE* s2end_mod16{ s2 + w1 };
-            const BYTE* s2end{ s2 + w };
+            const BYTE* const s2end_mod16{ s2 + w1 };
+            const BYTE* const s2end{ s2 + w };
             BYTE* d2{ dst };
 
             for (; (reinterpret_cast<std::intptr_t>(s2) & 15) != 0; ++s2, ++sa, ++d2)
@@ -1776,7 +1772,7 @@ void CMemSubPic::AlphaBltYv12LumaC(byte* dst, const int dst_pitch, const int w, 
     {
         const BYTE* sa{ alpha };
         const BYTE* s2{ sub };
-        const BYTE* s2end{ s2 + w };
+        const BYTE* const s2end{ s2 + w };
         BYTE* d2{ dst };
         for (; s2 < s2end; s2 += 1, sa += 1, d2 += 1)
         {
@@ -1797,9 +1793,9 @@ void CMemSubPic::AlphaBltYv12Chroma(byte* dst_uv, const int dst_pitch,
              ((reinterpret_cast<std::intptr_t>(src_a) ^ reinterpret_cast<std::intptr_t>(src_uv)) | (reinterpret_cast<std::intptr_t>(src_a) ^ (2 * reinterpret_cast<std::intptr_t>(dst_uv))) | static_cast<std::intptr_t>(src_pitch) | (2 * static_cast<std::intptr_t>(dst_pitch))) & 15) == 0) &&
         (w > 16))
     {
-        int head{ (16 - (reinterpret_cast<std::intptr_t>(src_a) & 15)) & 15 };
-        int tail{ (w - head) & 15 };
-        int w00{ w - head - tail };
+        const int head{ (16 - (reinterpret_cast<std::intptr_t>(src_a) & 15)) & 15 };
+        const int tail{ (w - head) & 15 };
+        const int w00{ w - head - tail };
 
         for (int j{ 0 }; j < chroma_h; ++j, src_uv += src_pitch * 2, src_a += src_pitch * 2, dst_uv += dst_pitch)
         {
@@ -1831,9 +1827,9 @@ void CMemSubPic::AlphaBltYv16Chroma(byte* dst_uv, const int dst_pitch,
              ((reinterpret_cast<std::intptr_t>(src_a) ^ reinterpret_cast<std::intptr_t>(src_uv)) | (reinterpret_cast<std::intptr_t>(src_a) ^ (2 * reinterpret_cast<std::intptr_t>(dst_uv))) | static_cast<std::intptr_t>(src_pitch) | (2 * static_cast<std::intptr_t>(dst_pitch))) & 15) == 0) &&
         (w > 16))
     {
-        int head{ (16 - (reinterpret_cast<std::intptr_t>(src_a) & 15)) & 15 };
-        int tail{ (w - head) & 15 };
-        int w00{ w - head - tail };
+        const int head{ (16 - (reinterpret_cast<std::intptr_t>(src_a) & 15)) & 15 };
+        const int tail{ (w - head) & 15 };
+        const int w00{ w - head - tail };
 
         for (int j{ 0 }; j < chroma_h; ++j, src_uv += src_pitch, src_a += src_pitch, dst_uv += dst_pitch)
         {
@@ -1858,21 +1854,21 @@ void CMemSubPic::AlphaBltYv16ChromaC(byte* dst, const int dst_pitch, const int w
 }
 
 [[nodiscard]] HRESULT CMemSubPic::AlphaBltAnv12_P010(const BYTE* src_a, const BYTE* src_y, const BYTE* src_uv, const int src_pitch,
-                                                     BYTE* dst_y, BYTE* dst_uv, const int dst_pitch, const int w, const int h)
+                                                     BYTE* dst_y, BYTE* const dst_uv, const int dst_pitch, const int w, const int h)
 {
     const BYTE* sa{ src_a };
     if (((
              ((reinterpret_cast<std::intptr_t>(src_a) ^ reinterpret_cast<std::intptr_t>(src_y)) | (reinterpret_cast<std::intptr_t>(src_a) ^ reinterpret_cast<std::intptr_t>(dst_y)) | static_cast<std::intptr_t>(src_pitch) | static_cast<std::intptr_t>(dst_pitch)) & 15) == 0) &&
         (w > 32))
     {
-        int head{ (16 - reinterpret_cast<std::intptr_t>(src_a) & 15) & 15 };
-        int tail{ (w - head) & 15 };
+        const int head{ (16 - reinterpret_cast<std::intptr_t>(src_a) & 15) & 15 };
+        const int tail{ (w - head) & 15 };
 
         for (int i{ 0 }; i < h; ++i, sa += src_pitch, src_y += src_pitch, dst_y += dst_pitch)
         {
             const BYTE* sa2{ sa };
             const BYTE* s2{ src_y };
-            const BYTE* s2end_mod16{ s2 + (w & ~15) };
+            const BYTE* const s2end_mod16{ s2 + (w & ~15) };
             WORD* d_w{ reinterpret_cast<WORD*>(dst_y) };
 
             switch (head) // important: it is safe since w > 16
@@ -2045,7 +2041,7 @@ void CMemSubPic::AlphaBltYv16ChromaC(byte* dst, const int dst_pitch, const int w
         {
             const BYTE* sa2{ sa };
             const BYTE* s2{ src_y };
-            const BYTE* s2end{ s2 + w };
+            const BYTE* const s2end{ s2 + w };
             WORD* d_w{ reinterpret_cast<WORD*>(dst_y) };
             for (; s2 < s2end; s2 += 1, sa2 += 1, d_w += 1)
             {
@@ -2057,15 +2053,15 @@ void CMemSubPic::AlphaBltYv16ChromaC(byte* dst, const int dst_pitch, const int w
         }
     }
     // UV
-    int h2{ h / 2 }; // 4:2:0 vertical subsampling
+    const int h2{ h / 2 }; // 4:2:0 vertical subsampling
     BYTE* d{ dst_uv };
     if (((
              ((reinterpret_cast<std::intptr_t>(src_a) ^ reinterpret_cast<std::intptr_t>(src_uv)) | (reinterpret_cast<std::intptr_t>(src_a) ^ reinterpret_cast<std::intptr_t>(dst_uv)) | static_cast<std::intptr_t>(src_pitch) | static_cast<std::intptr_t>(dst_pitch)) & 15) == 0) &&
         (w > 16))
     {
-        int head{ (16 - (reinterpret_cast<std::intptr_t>(src_a) & 15)) & 15 };
-        int tail{ (w - head) & 15 };
-        int w00{ w - head - tail };
+        const int head{ (16 - (reinterpret_cast<std::intptr_t>(src_a) & 15)) & 15 };
+        const int tail{ (w - head) & 15 };
+        const int w00{ w - head - tail };
 
         ASSERT(w > 0); // the calls to mix may failed if w==0
         for (int j{ 0 }; j < h2; ++j, src_uv += src_pitch, src_a += src_pitch * 2, d += dst_pitch)
@@ -2090,21 +2086,21 @@ void CMemSubPic::AlphaBltYv16ChromaC(byte* dst, const int dst_pitch, const int w
 }
 
 [[nodiscard]] HRESULT CMemSubPic::AlphaBltAnv12_P210(const BYTE* src_a, const BYTE* src_y, const BYTE* src_uv, const int src_pitch,
-                                                     BYTE* dst_y, BYTE* dst_uv, const int dst_pitch, const int w, const int h)
+                                                     BYTE* dst_y, BYTE* const dst_uv, const int dst_pitch, const int w, const int h)
 {
     const BYTE* sa{ src_a };
     if (((
              ((reinterpret_cast<std::intptr_t>(src_a) ^ reinterpret_cast<std::intptr_t>(src_y)) | (reinterpret_cast<std::intptr_t>(src_a) ^ reinterpret_cast<std::intptr_t>(dst_y)) | static_cast<std::intptr_t>(src_pitch) | static_cast<std::intptr_t>(dst_pitch)) & 15) == 0) &&
         (w > 32))
     {
-        int head{ (16 - reinterpret_cast<std::intptr_t>(src_a) & 15) & 15 };
-        int tail{ (w - head) & 15 };
+        const int head{ (16 - reinterpret_cast<std::intptr_t>(src_a) & 15) & 15 };
+        const int tail{ (w - head) & 15 };
 
         for (int i{ 0 }; i < h; ++i, sa += src_pitch, src_y += src_pitch, dst_y += dst_pitch)
         {
             const BYTE* sa2{ sa };
             const BYTE* s2{ src_y };
-            const BYTE* s2end_mod16{ s2 + (w & ~15) };
+            const BYTE* const s2end_mod16{ s2 + (w & ~15) };
             WORD* d_w{ reinterpret_cast<WORD*>(dst_y) };
 
             switch (head) // important: it is safe since w > 16
@@ -2277,7 +2273,7 @@ void CMemSubPic::AlphaBltYv16ChromaC(byte* dst, const int dst_pitch, const int w
         {
             const BYTE* sa2{ sa };
             const BYTE* s2{ src_y };
-            const BYTE* s2end{ s2 + w };
+            const BYTE* const s2end{ s2 + w };
             WORD* d_w{ reinterpret_cast<WORD*>(dst_y) };
             for (; s2 < s2end; s2 += 1, sa2 += 1, d_w += 1)
             {
@@ -2290,15 +2286,15 @@ void CMemSubPic::AlphaBltYv16ChromaC(byte* dst, const int dst_pitch, const int w
     }
 
     // UV
-    int h2{ h }; // 4:2:2: no vertical subsampling
+    const int h2{ h }; // 4:2:2: no vertical subsampling
     BYTE* d{ dst_uv };
     if (((
              ((reinterpret_cast<std::intptr_t>(src_a) ^ reinterpret_cast<std::intptr_t>(src_uv)) | (reinterpret_cast<std::intptr_t>(src_a) ^ reinterpret_cast<std::intptr_t>(dst_uv)) | static_cast<std::intptr_t>(src_pitch) | static_cast<std::intptr_t>(dst_pitch)) & 15) == 0) &&
         (w > 16))
     {
-        int head{ (16 - (reinterpret_cast<std::intptr_t>(src_a) & 15)) & 15 };
-        int tail{ (w - head) & 15 };
-        int w00{ w - head - tail };
+        const int head{ (16 - (reinterpret_cast<std::intptr_t>(src_a) & 15)) & 15 };
+        const int tail{ (w - head) & 15 };
+        const int w00{ w - head - tail };
 
         ASSERT(w > 0); // the calls to mix may failed if w==0
         for (int j{ 0 }; j < h2; ++j, src_uv += src_pitch, src_a += src_pitch, d += dst_pitch)
@@ -2322,7 +2318,7 @@ void CMemSubPic::AlphaBltYv16ChromaC(byte* dst, const int dst_pitch, const int w
     return S_OK;
 }
 
-[[nodiscard]] HRESULT CMemSubPic::AlphaBltAnv12_P010_C(const BYTE* src_a, const BYTE* src_y, const BYTE* src_uv, const int src_pitch, BYTE* dst_y, BYTE* dst_uv, const int dst_pitch, const int w, const int h)
+[[nodiscard]] HRESULT CMemSubPic::AlphaBltAnv12_P010_C(const BYTE* src_a, const BYTE* src_y, const BYTE* src_uv, const int src_pitch, BYTE* dst_y, BYTE* const dst_uv, const int dst_pitch, const int w, const int h)
 
 {
     const BYTE* sa{ src_a };
@@ -2330,7 +2326,7 @@ void CMemSubPic::AlphaBltYv16ChromaC(byte* dst, const int dst_pitch, const int w
     {
         const BYTE* sa2{ sa };
         const BYTE* s2{ src_y };
-        const BYTE* s2end{ s2 + w };
+        const BYTE* const s2end{ s2 + w };
         WORD* d2{ reinterpret_cast<WORD*>(dst_y) };
         for (; s2 < s2end; s2 += 1, sa2 += 1, d2 += 1)
         {
@@ -2341,7 +2337,7 @@ void CMemSubPic::AlphaBltYv16ChromaC(byte* dst, const int dst_pitch, const int w
         }
     }
     // UV
-    int h2{ h / 2 };
+    const int h2{ h / 2 };
     BYTE* d{ dst_uv };
     for (int j{ 0 }; j < h2; ++j, src_uv += src_pitch, src_a += src_pitch * 2, d += dst_pitch)
     {
@@ -2350,7 +2346,7 @@ void CMemSubPic::AlphaBltYv16ChromaC(byte* dst, const int dst_pitch, const int w
     return S_OK;
 }
 
-[[nodiscard]] HRESULT CMemSubPic::AlphaBltAnv12_P210_C(const BYTE* src_a, const BYTE* src_y, const BYTE* src_uv, const int src_pitch, BYTE* dst_y, BYTE* dst_uv, const int dst_pitch, const int w, const int h)
+[[nodiscard]] HRESULT CMemSubPic::AlphaBltAnv12_P210_C(const BYTE* src_a, const BYTE* src_y, const BYTE* src_uv, const int src_pitch, BYTE* dst_y, BYTE* const dst_uv, const int dst_pitch, const int w, const int h)
 
 {
     const BYTE* sa{ src_a };
@@ -2358,7 +2354,7 @@ void CMemSubPic::AlphaBltYv16ChromaC(byte* dst, const int dst_pitch, const int w
     {
         const BYTE* sa2{ sa };
         const BYTE* s2{ src_y };
-        const BYTE* s2end{ s2 + w };
+        const BYTE* const s2end{ s2 + w };
         WORD* d2{ reinterpret_cast<WORD*>(dst_y) };
         for (; s2 < s2end; s2 += 1, sa2 += 1, d2 += 1)
         {
@@ -2369,7 +2365,7 @@ void CMemSubPic::AlphaBltYv16ChromaC(byte* dst, const int dst_pitch, const int w
         }
     }
     // UV
-    int h2{ h }; // 4:2:2: no vertical subsampling
+    const int h2{ h }; // 4:2:2: no vertical subsampling
     BYTE* d{ dst_uv };
     for (int j{ 0 }; j < h2; ++j, src_uv += src_pitch, src_a += src_pitch, d += dst_pitch)
     {
@@ -2378,21 +2374,21 @@ void CMemSubPic::AlphaBltYv16ChromaC(byte* dst, const int dst_pitch, const int w
     return S_OK;
 }
 
-[[nodiscard]] HRESULT CMemSubPic::AlphaBltAnv12_Nv12(const BYTE* src_a, const BYTE* src_y, const BYTE* src_uv, const int src_pitch,
-                                                     BYTE* dst_y, BYTE* dst_uv, const int dst_pitch, const int w, const int h)
+[[nodiscard]] HRESULT CMemSubPic::AlphaBltAnv12_Nv12(const BYTE* src_a, const BYTE* const src_y, const BYTE* src_uv, const int src_pitch,
+                                                     BYTE* const dst_y, BYTE* const dst_uv, const int dst_pitch, const int w, const int h)
 {
     AlphaBltYv12Luma(dst_y, dst_pitch, w, h, src_y, src_a, src_pitch);
 
-    int h2{ h / 2 };
+    const int h2{ h / 2 };
     if (((
              ((reinterpret_cast<std::intptr_t>(src_a) ^ reinterpret_cast<std::intptr_t>(src_uv)) | (reinterpret_cast<std::intptr_t>(src_a) ^ reinterpret_cast<std::intptr_t>(dst_uv)) | static_cast<std::intptr_t>(src_pitch) | static_cast<std::intptr_t>(dst_pitch)) & 15) == 0) &&
         (w > 16))
     {
         BYTE* d{ dst_uv };
 
-        int head{ (16 - (reinterpret_cast<std::intptr_t>(src_a) & 15)) & 15 };
-        int tail{ (w - head) & 15 };
-        int w00{ w - head - tail };
+        const int head{ (16 - (reinterpret_cast<std::intptr_t>(src_a) & 15)) & 15 };
+        const int tail{ (w - head) & 15 };
+        const int w00{ w - head - tail };
 
         ASSERT(w > 0); // the calls to mix may failed if w==0
         for (int j{ 0 }; j < h2; ++j, src_uv += src_pitch, src_a += src_pitch * 2, d += dst_pitch)
@@ -2417,11 +2413,11 @@ void CMemSubPic::AlphaBltYv16ChromaC(byte* dst, const int dst_pitch, const int w
     return S_OK;
 }
 
-[[nodiscard]] HRESULT CMemSubPic::AlphaBltAnv12_Nv12_C(const BYTE* src_a, const BYTE* src_y, const BYTE* src_uv, const int src_pitch, BYTE* dst_y, BYTE* dst_uv, const int dst_pitch, const int w, const int h)
+[[nodiscard]] HRESULT CMemSubPic::AlphaBltAnv12_Nv12_C(const BYTE* src_a, const BYTE* const src_y, const BYTE* src_uv, const int src_pitch, BYTE* const dst_y, BYTE* const dst_uv, const int dst_pitch, const int w, const int h)
 
 {
     AlphaBltYv12LumaC(dst_y, dst_pitch, w, h, src_y, src_a, src_pitch);
-    int h2{ h / 2 };
+    const int h2{ h / 2 };
     BYTE* d{ dst_uv };
     for (int j{ 0 }; j < h2; ++j, src_uv += src_pitch, src_a += src_pitch * 2, d += dst_pitch)
     {
@@ -2476,13 +2472,97 @@ void CMemSubPic::SubsampleAndInterlace_422_C(BYTE* dst, const BYTE* u, const BYT
     }
 }
 
-void CMemSubPic::AlphaBlt_YUY2(const int w, const int h, BYTE* d, const int dstpitch, const PCUINT8 s, const int srcpitch)
+void CMemSubPic::AlphaBlt_YUY2(const int w, const int h, BYTE* const d, const int dstpitch, const PCUINT8 s, const int srcpitch)
 {
-#ifdef _WIN64
-    AlphaBlt_YUY2_C(w, h, d, dstpitch, s, srcpitch);
-#else
-    AlphaBlt_YUY2_MMX(w, h, d, dstpitch, s, srcpitch);
-#endif
+    if (w < 2)
+    {
+        return;
+    }
+
+    BYTE* dst{ d };
+    PCUINT8 src{ s };
+    for (int y{ 0 }; y < h; ++y, src += srcpitch, dst += dstpitch)
+    {
+        const BYTE* s2{ src };
+        BYTE* d2{ dst };
+        __m128i previous{ _mm_cvtsi32_si128(s2[3U]) };
+        int x{ 0 };
+        for (; x + 8 <= w; x += 8, s2 += 32, d2 += 16)
+        {
+            const __m128i lo{ _mm_loadu_si128(reinterpret_cast<const __m128i*>(s2)) };
+            const __m128i hi{ _mm_loadu_si128(reinterpret_cast<const __m128i*>(s2 + 16)) };
+            const __m128i uvY{ _mm_packs_epi32(_mm_srai_epi32(_mm_slli_epi32(lo, 16), 16),
+                                               _mm_srai_epi32(_mm_slli_epi32(hi, 16), 16)) };
+            const __m128i yUV{ _mm_or_si128(_mm_srli_epi16(uvY, 8), _mm_slli_epi16(uvY, 8)) };
+            const __m128i a{ _mm_packs_epi32(_mm_srli_epi32(lo, 24), _mm_srli_epi32(hi, 24)) };
+            const __m128i odd{ _mm_srli_epi32(a, 16) };
+            const __m128i left{ _mm_or_si128(_mm_slli_si128(odd, 4), previous) };
+            previous = _mm_srli_si128(odd, 12);
+            const __m128i sum{ _mm_add_epi32(left, _mm_madd_epi16(a, _mm_set1_epi32(0x00010002))) };
+            const __m128i uv{ _mm_srli_epi32(sum, 2) };
+            const __m128i pair{ _mm_or_si128(_mm_slli_epi32(uv, 8), _mm_slli_epi32(uv, 24)) };
+            const __m128i alpha{ _mm_or_si128(a, pair) };
+            const __m128i dstv{ _mm_loadu_si128(reinterpret_cast<const __m128i*>(d2)) };
+            const __m128i zero{ _mm_setzero_si128() };
+            const __m128i scaledLo{ _mm_mullo_epi16(_mm_unpacklo_epi8(dstv, zero), _mm_unpacklo_epi8(alpha, zero)) };
+            const __m128i scaledHi{ _mm_mullo_epi16(_mm_unpackhi_epi8(dstv, zero), _mm_unpackhi_epi8(alpha, zero)) };
+            const __m128i scaled{ _mm_packus_epi16(_mm_srli_epi16(scaledLo, 8), _mm_srli_epi16(scaledHi, 8)) };
+            const __m128i mixed{ _mm_adds_epu8(scaled, yUV) };
+            const __m128i transparent{ _mm_cmpeq_epi8(alpha, _mm_set1_epi8(static_cast<char>(-1))) };
+            _mm_storeu_si128(reinterpret_cast<__m128i*>(d2), _mm_or_si128(_mm_and_si128(transparent, dstv), _mm_andnot_si128(transparent, mixed)));
+        }
+        int lastAlpha{ _mm_cvtsi128_si32(previous) };
+        for (; x + 2 <= w; x += 2, s2 += 8, d2 += 4)
+        {
+            const BYTE alpha{ static_cast<BYTE>((lastAlpha + 2 * s2[3U] + s2[7U]) >> 2) };
+            lastAlpha = s2[7U];
+            d2[0U] = MixYuv8(d2[0U], s2[1U], s2[3U]);
+            d2[1U] = MixYuv8(d2[1U], s2[0U], alpha);
+            d2[2U] = MixYuv8(d2[2U], s2[5U], s2[7U]);
+            d2[3U] = MixYuv8(d2[3U], s2[4U], alpha);
+        }
+    }
+}
+
+void CMemSubPic::AlphaBlt_Packed444(const int w, const int h, BYTE* const d, const int dstpitch, const PCUINT8 s, const int srcpitch, const int dst_type)
+{
+    BYTE* dst{ d };
+    PCUINT8 src{ s };
+    for (int y{ 0 }; y < h; ++y, src += srcpitch, dst += dstpitch)
+    {
+        if (dst_type == MSP_Y410)
+        {
+            DWORD* pixel{ reinterpret_cast<DWORD*>(dst) };
+            for (int x{ 0 }; x < w; ++x)
+            {
+                const BYTE* const p{ src + x * 4 };
+                if (p[3U] == 255)
+                {
+                    continue;
+                }
+                const auto blend = [&](const int shift, const BYTE color) {
+                    const WORD channel{ static_cast<WORD>(((pixel[x] >> shift) & 1023U) << 6) };
+                    return static_cast<DWORD>(MixYuv16(channel, color, p[3U]) >> 6) << shift;
+                };
+                pixel[x] = (pixel[x] & 0xc0000000) | blend(0, p[1U]) | blend(10, p[2U]) | blend(20, p[0U]);
+            }
+        }
+        else
+        {
+            WORD* pixel{ reinterpret_cast<WORD*>(dst) };
+            for (int x{ 0 }; x < w; ++x, pixel += 4)
+            {
+                const BYTE* const p{ src + x * 4 };
+                if (p[3U] == 255)
+                {
+                    continue;
+                }
+                pixel[0U] = MixYuv16(pixel[0U], p[1U], p[3U]);
+                pixel[1U] = MixYuv16(pixel[1U], p[2U], p[3U]);
+                pixel[2U] = MixYuv16(pixel[2U], p[0U], p[3U]);
+            }
+        }
+    }
 }
 
 [[nodiscard]] HRESULT CMemSubPic::FlipAlphaValue(const CRect& dirtyRect)
@@ -2490,7 +2570,8 @@ void CMemSubPic::AlphaBlt_YUY2(const int w, const int h, BYTE* d, const int dstp
     ONCER(SaveArgb2File(m_spd, CRect(CPoint(0, 0), m_size), SPD_DUMP_FILE ".argb_f"));
     XY_LOG_TRACE(dirtyRect);
     const CRect& cRect{ dirtyRect };
-    int w{ cRect.Width() }, h = cRect.Height();
+    const int w{ cRect.Width() };
+    const int h{ cRect.Height() };
     if ((w <= 0) || (h <= 0))
     {
         return S_OK;
@@ -2500,7 +2581,7 @@ void CMemSubPic::AlphaBlt_YUY2(const int w, const int h, BYTE* d, const int dstp
     {
         XY_LOG_ERROR("Unexpected color type " << m_spd.type);
     }
-    BYTE* top{ reinterpret_cast<BYTE*>(m_spd.bits) + m_spd.pitch * (cRect.top) + cRect.left * 4 };
+    BYTE* const top{ reinterpret_cast<BYTE*>(m_spd.bits) + m_spd.pitch * (cRect.top) + cRect.left * 4 };
     XyBitmap::FlipAlphaValue(top, w, h, m_spd.pitch);
     return S_OK;
 }
@@ -2509,7 +2590,7 @@ void CMemSubPic::AlphaBlt_YUY2(const int w, const int h, BYTE* d, const int dstp
 // CMemSubPicAllocator
 //
 
-CMemSubPicAllocator::CMemSubPicAllocator(int alpha_blt_dst_type, SIZE maxsize, int type /*=-1*/)
+CMemSubPicAllocator::CMemSubPicAllocator(const int alpha_blt_dst_type, const SIZE maxsize, const int type /*=-1*/)
     : CSubPicExAllocatorImpl(maxsize, false, false), m_type(type), m_alpha_blt_dst_type(alpha_blt_dst_type), m_maxsize(maxsize)
 {
     if (m_type == -1)
@@ -2520,6 +2601,8 @@ CMemSubPicAllocator::CMemSubPicAllocator(int alpha_blt_dst_type, SIZE maxsize, i
             m_type = MSP_XY_AUYV;
             break;
         case MSP_AYUV:
+        case MSP_Y410:
+        case MSP_Y416:
             m_type = MSP_AYUV;
             break;
         case MSP_IYUV:

@@ -26,7 +26,7 @@
 #include "DVBSub.h"
 #include "RenderedHdmvSubtitle.h"
 
-CRenderedHdmvSubtitle::CRenderedHdmvSubtitle(CCritSec* pLock, SUBTITLE_TYPE nType, const CString& name, LCID lcid)
+CRenderedHdmvSubtitle::CRenderedHdmvSubtitle(CCritSec* const pLock, const SUBTITLE_TYPE nType, const CString& name, const LCID lcid)
     : CSubPicProviderImpl(pLock), m_name(name), m_lcid(lcid)
 {
     switch (nType)
@@ -111,7 +111,7 @@ CRenderedHdmvSubtitle::~CRenderedHdmvSubtitle()
 [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP CRenderedHdmvSubtitle::GetTextureSize(POSITION pos, SIZE& MaxTextureSize, SIZE& VideoSize, POINT& VideoTopLeft)
 {
     CAutoLock cAutoLock(&m_csCritSec);
-    HRESULT hr{ m_pSub->GetTextureSize(pos, MaxTextureSize, VideoSize, VideoTopLeft) };
+    const HRESULT hr{ m_pSub->GetTextureSize(pos, MaxTextureSize, VideoSize, VideoTopLeft) };
     return hr;
 }
 

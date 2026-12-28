@@ -23,7 +23,7 @@
 #include "File.h"
 
 #ifndef iswcsym
-#define iswcsym(c) (iswalnum(c) || (c) == '_')
+#define iswcsym(c) (iswalnum(c) || ((c) == '_'))
 #endif
 
 namespace ssf
@@ -36,9 +36,9 @@ namespace ssf
     {
     }
 
-    void File::Parse(InputStream& s, LPCWSTR predef)
+    void File::Parse(InputStream& s, const LPCWSTR predef)
     {
-        Reference* pRef = CreateRootRef();
+        Reference* const pRef{ CreateRootRef() };
 
         SetPredefined(true);
 
@@ -65,11 +65,11 @@ namespace ssf
         }
     }
 
-    void File::ParseDefs(InputStream& s, Reference* pParentRef)
+    void File::ParseDefs(InputStream& s, Reference* const pParentRef)
     {
         while ((s.SkipWhiteSpace(L";") != '}') && (s.PeekChar() != Stream::EOS))
         {
-            NodePriority priority = PNormal;
+            NodePriority priority{ PNormal };
             CAtlList<CStringW> types;
             CStringW name;
 
@@ -103,14 +103,14 @@ namespace ssf
                 types.AddTail(L"?");
             }
 
-            Reference* pRef = pParentRef;
+            Reference* pRef{ pParentRef };
 
             while (types.GetCount() > 1U)
             {
                 pRef = CreateRef(CreateDef(pRef, types.RemoveHead()));
             }
 
-            Definition* pDef = nullptr;
+            Definition* pDef{ nullptr };
 
             if (!types.IsEmpty())
             {
@@ -199,11 +199,11 @@ namespace ssf
         }
     }
 
-    void File::ParseQuotedString(InputStream& s, Definition* pDef)
+    void File::ParseQuotedString(InputStream& s, Definition* const pDef)
     {
         CStringW v;
 
-        int quote{ s.SkipWhiteSpace() };
+        const int quote{ s.SkipWhiteSpace() };
         if ((quote != '"') && (quote != '\''))
         {
             s.ThrowError(_T("expected qouted string"));
@@ -236,11 +236,11 @@ namespace ssf
         s.ThrowError(_T("unterminated quoted string"));
     }
 
-    void File::ParseNumber(InputStream& s, Definition* pDef)
+    void File::ParseNumber(InputStream& s, Definition* const pDef)
     {
         CStringW v, u;
 
-        for (int c{ s.SkipWhiteSpace() }; iswxdigit(static_cast<wint_t>(c)) || std::wcschr(L"+-.x:", c); c = s.PeekChar())
+        for (int c{ s.SkipWhiteSpace() }; iswxdigit(static_cast<wint_t>(c)) || std::wcschr(L"+-.x:", static_cast<wchar_t>(c)); c = s.PeekChar())
         {
             if ((((c == '+') || (c == '-')) && !v.IsEmpty()) || ((c == '.') && (v.IsEmpty() || (v.Find('.') >= 0) || (v.Find('x') >= 0))) || ((c == 'x') && (v != '0')) || ((((c >= 'a') && (c <= 'f')) || ((c >= 'A') && (c <= 'F'))) && (v.Find(L"0x") != 0)) || ((c == ':') && v.IsEmpty()))
             {
@@ -263,11 +263,11 @@ namespace ssf
         pDef->SetAsNumber(v, u);
     }
 
-    void File::ParseBlock(InputStream& s, Definition* pDef)
+    void File::ParseBlock(InputStream& s, Definition* const pDef)
     {
         CStringW v;
 
-        int c = s.SkipWhiteSpace(L":=");
+        const int c{ s.SkipWhiteSpace(L":=") };
         if (c != '{')
         {
             s.ThrowError(_T("expected '{'"));
@@ -307,7 +307,7 @@ namespace ssf
         s.ThrowError(_T("unterminated block"));
     }
 
-    void File::ParseRefs(InputStream& s, Definition* pParentDef, LPCWSTR term)
+    void File::ParseRefs(InputStream& s, Definition* const pParentDef, const LPCWSTR term)
     {
         int c{ s.SkipWhiteSpace() };
 
@@ -330,7 +330,7 @@ namespace ssf
 
                 // TODO: allow spec references: parent.<type>, self.<type>, child.<type>
 
-                Definition* pDef = GetDefByName(str);
+                Definition* const pDef{ GetDefByName(str) };
                 if (!pDef)
                 {
                     s.ThrowError(_T("cannot find definition of '%s'"), str.GetString());

@@ -93,7 +93,7 @@ struct A_Y_UV_TestData
     }
 
     template <typename T>
-    [[nodiscard]] std::stringstream& GetBufString(std::stringstream& os, T* buf)
+    [[nodiscard]] std::stringstream& GetBufString(std::stringstream& os, T* const buf)
     {
         os << std::hex;
         for (int i{ 0 }; i < w; ++i)
@@ -153,7 +153,7 @@ protected:
         std::memset(data1.dst_a, 0, A_Y_UV_TestData::BUF_SIZE * 5);
         return data1;
     }
-    [[nodiscard]] const A_Y_UV_TestData& GetRandomData(int w)
+    [[nodiscard]] const A_Y_UV_TestData& GetRandomData(const int w)
     {
         data1.w = w;
         FillRandByte(data1.dst_a, w);
@@ -164,7 +164,7 @@ protected:
         data1.src_uv = rand() & 0xffff;
         return data1;
     }
-    void FillRandByte(BYTE* buf, const int size)
+    void FillRandByte(BYTE* const buf, const int size)
     {
         for (int i{ 0 }; i < size; ++i)
         {

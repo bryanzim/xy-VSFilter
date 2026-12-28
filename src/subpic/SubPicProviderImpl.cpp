@@ -29,7 +29,7 @@
 // CSubPicProviderImpl
 //
 
-CSubPicProviderImpl::CSubPicProviderImpl(CCritSec* pLock)
+CSubPicProviderImpl::CSubPicProviderImpl(CCritSec* const pLock)
     : CUnknown(NAME("CSubPicProviderImpl"), nullptr), m_pLock(pLock)
 {
 }
@@ -68,7 +68,7 @@ DECLSPEC_NOTHROW STDMETHODIMP_(VOID) CSubPicProviderImpl::GetStartStop(POSITION 
 [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP CSubPicProviderImpl::RenderEx(SubPicDesc& spd, const REFERENCE_TIME rt, const double fps, CAtlList<CRect>& rectList)
 {
     CRect cRect;
-    HRESULT hr{ Render(spd, rt, fps, cRect) };
+    const HRESULT hr{ Render(spd, rt, fps, cRect) };
     if (SUCCEEDED(hr))
     {
         rectList.AddTail(cRect);

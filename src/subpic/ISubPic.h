@@ -46,9 +46,16 @@ enum ColorType
     MSP_P210, // 4:2:2 10 bits
     MSP_P216, // 4:2:2 16 bits
     MSP_YV16, // 4:2:2 8 bits
-    MSP_YV24  // 4:4:4 8 bits
+    MSP_YV24, // 4:4:4 8 bits
+    MSP_Y410, // 4:4:4 10 bits packed
+    MSP_Y416  // 4:4:4 16 bits packed
 
 };
+
+[[nodiscard]] inline constexpr bool IsPacked444(const int type) noexcept
+{
+    return (type == MSP_Y410) || (type == MSP_Y416);
+}
 
 #pragma pack(push, 1)
 struct SubPicDesc

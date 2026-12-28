@@ -19,7 +19,7 @@
  */
 
 #include "stdafx.h"
-#include <stdio.h>
+#include <cstdio>
 #include "StdioFile64.h"
 
 
@@ -30,7 +30,7 @@ ULONGLONG CStdioFile64::GetPosition() const
     ASSERT_VALID(this);
     ASSERT(m_pStream != nullptr);
 
-    long long pos{ _ftelli64(m_pStream) };
+    const long long pos{ _ftelli64(m_pStream) };
     if (pos == -1)
     {
         AfxThrowFileException(CFileException::invalidFile, _doserrno, m_strFileName);
@@ -83,6 +83,6 @@ ULONGLONG CStdioFile64::GetPosition() const
         AfxThrowFileException(CFileException::badSeek, _doserrno, m_strFileName);
     }
 
-    long long pos{ _ftelli64(m_pStream) };
+    const long long pos{ _ftelli64(m_pStream) };
     return pos;
 }

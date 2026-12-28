@@ -25,6 +25,7 @@
 #include "GlyphPath.h"
 #include "FontWrapper.h"
 #include "Rasterizer.h"
+#include <array>
 
 namespace ssf
 {
@@ -34,7 +35,8 @@ namespace ssf
 
         struct SplineCoeffs
         {
-            float cx[4U], cy[4U];
+            std::array<float, 4U> cx{};
+            std::array<float, 4U> cy{};
         };
 
     public:
@@ -59,8 +61,8 @@ namespace ssf
         void Transform(CPoint org, const CRect& subrect);
         void Rasterize();
 
-        float GetBackgroundSize() const;
-        float GetShadowDepth() const;
-        CRect GetClipRect() const;
+        [[nodiscard]] float GetBackgroundSize() const;
+        [[nodiscard]] float GetShadowDepth() const;
+        [[nodiscard]] CRect GetClipRect() const;
     };
 }

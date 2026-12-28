@@ -49,7 +49,7 @@ namespace ssf
             }
         }
 
-        void SetCount(std::size_t nSize, std::size_t nGrowBy = 0U)
+        void SetCount(const std::size_t nSize, const std::size_t nGrowBy = 0U)
         {
             if (nGrowBy > 0U)
             {
@@ -59,39 +59,39 @@ namespace ssf
             if (nSize > m_nMaxSize)
             {
                 m_nMaxSize = nSize + max(m_nGrowBy, m_nSize);
-                std::size_t nBytes{ m_nMaxSize * sizeof(T) };
+                const std::size_t nBytes{ m_nMaxSize * sizeof(T) };
                 m_pData = m_pData ? static_cast<T*>(_aligned_realloc(m_pData, nBytes, 16)) : static_cast<T*>(_aligned_malloc(nBytes, 16));
             }
 
             m_nSize = nSize;
         }
 
-        std::size_t GetCount() const { return m_nSize; }
+        [[nodiscard]] constexpr std::size_t GetCount() const { return m_nSize; }
 
         void RemoveAll() { m_nSize = 0U; }
-        bool IsEmpty() const { return m_nSize == 0U; }
+        [[nodiscard]] constexpr bool IsEmpty() const { return m_nSize == 0U; }
 
-        T* GetData() { return m_pData; }
+        [[nodiscard]] T* GetData() { return m_pData; }
 
         void Add(const T& t)
         {
-            std::size_t nPos{ m_nSize };
+            const std::size_t nPos{ m_nSize };
             SetCount(m_nSize + 1U);
             m_pData[nPos] = t;
         }
 
-        void Append(const Array& a, std::size_t nGrowBy = 0U)
+        void Append(const Array& a, const std::size_t nGrowBy = 0U)
         {
             Append(a.m_pData, a.m_nSize, nGrowBy);
         }
 
-        void Append(const T* ptr, std::size_t nSize, std::size_t nGrowBy = 0U)
+        void Append(const T* const ptr, const std::size_t nSize, const std::size_t nGrowBy = 0U)
         {
             if (!nSize)
             {
                 return;
             }
-            std::size_t nOldSize{ m_nSize };
+            const std::size_t nOldSize{ m_nSize };
             SetCount(nOldSize + nSize);
             std::memcpy(m_pData + nOldSize, ptr, nSize * sizeof(T));
         }
@@ -113,16 +113,16 @@ namespace ssf
 
         void Swap(Array& v)
         {
-            T* pData = m_pData;
+            T* const pData{ m_pData };
             m_pData = v.m_pData;
             v.m_pData = pData;
-            std::size_t nSize{ m_nSize };
+            const std::size_t nSize{ m_nSize };
             m_nSize = v.m_nSize;
             v.m_nSize = nSize;
-            std::size_t nMaxSize{ m_nMaxSize };
+            const std::size_t nMaxSize{ m_nMaxSize };
             m_nMaxSize = v.m_nMaxSize;
             v.m_nMaxSize = nMaxSize;
-            std::size_t nGrowBy{ m_nGrowBy };
+            const std::size_t nGrowBy{ m_nGrowBy };
             m_nGrowBy = v.m_nGrowBy;
             v.m_nGrowBy = nGrowBy;
         }

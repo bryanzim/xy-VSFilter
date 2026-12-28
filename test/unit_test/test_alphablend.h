@@ -10,7 +10,7 @@ TEST_F(AlphaBlendTest, CheckP010LumaSSE2)
 
     for (int i{ 0 }; i < 10000; ++i)
     {
-        int w{ 16 };
+        const int w{ 16 };
         // for (int w=16;w<33*16;w+=16)
         {
             // zero
@@ -57,7 +57,7 @@ TEST_F(AlphaBlendTest, CheckP010ChromaSSE2)
 
     for (int i{ 0 }; i < 10000; ++i)
     {
-        int w{ 16 };
+        const int w{ 16 };
         // for (int w=16;w<33*16;w+=16)
         {
             // zero
@@ -104,7 +104,7 @@ TEST_F(AlphaBlendTest, CheckNvxxChromaSSE2)
 
     for (int i{ 0 }; i < 10000; ++i)
     {
-        int w{ 16 };
+        const int w{ 16 };
         // for (int w=16;w<33*16;w+=16)
         {
             // zero

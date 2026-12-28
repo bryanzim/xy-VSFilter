@@ -1,8 +1,8 @@
 #ifndef __XY_INT_MAP_B96846C2_2500_4AD9_8779_C3469DB75F33_H__
 #define __XY_INT_MAP_B96846C2_2500_4AD9_8779_C3469DB75F33_H__
 
-#include <stdint.h>
-#include <string.h>
+#include <cstdint>
+#include <cstring>
 
 template <typename T>
 class XyIntMap
@@ -56,7 +56,7 @@ public:
             case 2:
                 if (preserve_key_number <= IND0_SIZE * IND1_SIZE)
                 {
-                    void* tmp{ reinterpret_cast<void**>(m_indx)[0U] };
+                    void* const tmp{ reinterpret_cast<void**>(m_indx)[0U] };
                     delete[] reinterpret_cast<T***>(m_indx);
                     m_indx = tmp;
                     --m_cur_level;
@@ -67,7 +67,7 @@ public:
             case 1:
                 if (preserve_key_number <= IND0_SIZE)
                 {
-                    void* tmp{ reinterpret_cast<void**>(m_indx)[0U] };
+                    void* const tmp{ reinterpret_cast<void**>(m_indx)[0U] };
                     delete[] reinterpret_cast<T**>(m_indx);
                     m_indx = tmp;
                     --m_cur_level;
@@ -117,7 +117,7 @@ public:
         case 0:
             if (i >= IND0_SIZE)
             {
-                T** ind1{ new T*[IND1_SIZE] };
+                T** const ind1{ new T*[IND1_SIZE] };
                 if (!ind1)
                 {
                     return 0;
@@ -133,7 +133,7 @@ public:
         case 1:
             if (i >= IND0_SIZE * IND1_SIZE)
             {
-                T*** ind2{ new T**[IND2_SIZE] };
+                T*** const ind2{ new T**[IND2_SIZE] };
                 if (!ind2)
                 {
                     return 0;
@@ -145,7 +145,7 @@ public:
             }
         }
 
-        T**** ind2{ reinterpret_cast<T****>(&m_indx) };
+        T**** const ind2{ reinterpret_cast<T****>(&m_indx) };
         T*** ind1{ reinterpret_cast<T***>(&m_indx) };
         T** ind0{ reinterpret_cast<T**>(&m_indx) };
         switch (m_cur_level)
@@ -197,7 +197,7 @@ public:
     }
 
 private:
-    void ReleaseLevel2Data(T*** p, std::uint32_t preserve)
+    void ReleaseLevel2Data(T*** const p, const std::uint32_t preserve)
     {
         int i{ static_cast<int>(preserve / (IND0_SIZE * IND1_SIZE) + 1) };
         for (; i < IND2_SIZE; ++i)
@@ -216,7 +216,7 @@ private:
             return;
         }
     }
-    void ReleaseLevel1Data(T** p, const std::uint32_t preserve)
+    void ReleaseLevel1Data(T** const p, const std::uint32_t preserve)
 
     {
         if (preserve >= IND0_SIZE * IND1_SIZE)
@@ -239,7 +239,7 @@ private:
             delete[] p;
         }
     }
-    void ReleaseLevel0Data(T* p, const std::uint32_t preserve)
+    void ReleaseLevel0Data(T* const p, const std::uint32_t preserve)
 
     {
         if (preserve >= IND0_SIZE)

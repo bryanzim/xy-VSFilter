@@ -56,11 +56,11 @@ CRealTextParser::~CRealTextParser()
 
             if (oTag.m_szName == L"time")
             {
-                int iStartTimecode{ GetTimecode(oTag.m_mapAttributes[L"begin"]) };
-                int iEndTimecode{ GetTimecode(oTag.m_mapAttributes[L"end"]) };
+                const int iStartTimecode{ GetTimecode(oTag.m_mapAttributes[L"begin"]) };
+                const int iEndTimecode{ GetTimecode(oTag.m_mapAttributes[L"end"]) };
 
                 // FilterReduntantTags(listTags);
-                std::wstring szLine{ RenderTags(listTags) };
+                const std::wstring szLine{ RenderTags(listTags) };
 
                 if (bPrevEndTimeMissing)
                 {
@@ -81,7 +81,7 @@ CRealTextParser::~CRealTextParser()
                 }
                 else if (!vStartTimecodes.empty() && !vEndTimecodes.empty())
                 {
-                    std::pair<int, int> pairTimecodes(vStartTimecodes.back(), vEndTimecodes.back());
+                    const std::pair<int, int> pairTimecodes(vStartTimecodes.back(), vEndTimecodes.back());
 
                     if (!szLine.empty())
                     {
@@ -169,11 +169,11 @@ CRealTextParser::~CRealTextParser()
 
     // Handle final line
     // FilterReduntantTags(listTags);
-    std::wstring szLine{ RenderTags(listTags) };
+    const std::wstring szLine{ RenderTags(listTags) };
 
     if (bPrevEndTimeMissing)
     {
-        std::pair<int, int> pairTimecodes(vStartTimecodes.back(), vStartTimecodes.back() + m_iDefaultSubtitleDurationInMillisecs);
+        const std::pair<int, int> pairTimecodes(vStartTimecodes.back(), vStartTimecodes.back() + m_iDefaultSubtitleDurationInMillisecs);
 
         if (!szLine.empty())
         {
@@ -182,7 +182,7 @@ CRealTextParser::~CRealTextParser()
     }
     else if (!vStartTimecodes.empty() && !vEndTimecodes.empty())
     {
-        std::pair<int, int> pairTimecodes(vStartTimecodes.back(), vEndTimecodes.back());
+        const std::pair<int, int> pairTimecodes(vStartTimecodes.back(), vEndTimecodes.back());
 
         if (!szLine.empty())
         {
@@ -205,7 +205,7 @@ CRealTextParser::~CRealTextParser()
     {
         if (m_bTryToIgnoreErrors)
         {
-            std::size_t iTempPos{ p_rszLine.find_first_of('<') };
+            const std::size_t iTempPos{ p_rszLine.find_first_of('<') };
 
             if (iTempPos != std::wstring::npos)
             {
@@ -299,7 +299,7 @@ CRealTextParser::~CRealTextParser()
     {
         if (m_bTryToIgnoreErrors)
         {
-            std::size_t iTempPos{ p_rszLine.find_first_of('>') };
+            const std::size_t iTempPos{ p_rszLine.find_first_of('>') };
 
             if (iTempPos != std::wstring::npos)
             {
@@ -405,7 +405,7 @@ CRealTextParser::~CRealTextParser()
         {
             if (m_bTryToIgnoreErrors)
             {
-                std::size_t pos{ p_rszLine.find_first_of('=', p_riPos) };
+                const std::size_t pos{ p_rszLine.find_first_of('=', p_riPos) };
                 if (pos == std::wstring::npos)
                 {
                     return false;
@@ -490,7 +490,7 @@ CRealTextParser::~CRealTextParser()
 
     std::wstring szCurrentPart;
 
-    for (std::ptrdiff_t i{ static_cast<ptrdiff_t>(p_crszTimecode.length() - 1) }; i >= 0; --i)
+    for (std::ptrdiff_t i{ static_cast<std::ptrdiff_t>(p_crszTimecode.length() - 1) }; i >= 0; --i)
     {
         if ((p_crszTimecode.at(i) == '.') || (p_crszTimecode.at(i) == ':'))
         {
@@ -534,16 +534,16 @@ CRealTextParser::~CRealTextParser()
 {
     std::wostringstream ossTimecode;
 
-    int iHours{ iTimecode / 1000 / 60 / 60 };
+    const int iHours{ iTimecode / 1000 / 60 / 60 };
 
     ossTimecode << iHours;
 
-    int iMinutes{ (iTimecode / 1000 / 60) % 60 };
+    const int iMinutes{ (iTimecode / 1000 / 60) % 60 };
 
     ossTimecode << p_crszSeparator;
     ossTimecode << iMinutes;
 
-    int iSeconds{ (iTimecode / 1000) % 60 };
+    const int iSeconds{ (iTimecode / 1000) % 60 };
 
     ossTimecode << p_crszSeparator;
     ossTimecode << iSeconds;
@@ -638,7 +638,7 @@ CRealTextParser::~CRealTextParser()
 
                         if ((i->first == L"size") && !i->second.empty() && ::iswdigit(i->second.at(0)))
                         {
-                            int iSize{ ::_wtoi(i->second.c_str()) };
+                            const int iSize{ ::_wtoi(i->second.c_str()) };
 
                             if ((iSize > 0) && (iSize < m_iMinFontSize))
                             {

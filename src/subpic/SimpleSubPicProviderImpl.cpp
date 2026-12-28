@@ -12,7 +12,7 @@
 //
 
 
-SimpleSubPicProvider::SimpleSubPicProvider(int alpha_blt_dst_type, SIZE spd_size, RECT video_rect, IXyOptions* consumer, HRESULT* phr /*=NULL*/)
+SimpleSubPicProvider::SimpleSubPicProvider(const int alpha_blt_dst_type, const SIZE spd_size, const RECT video_rect, IXyOptions* const consumer, HRESULT* phr /*=NULL*/)
     : CUnknown(NAME("CSubPicQueueImpl"), nullptr), m_alpha_blt_dst_type(alpha_blt_dst_type), m_spd_size(spd_size), m_video_rect(video_rect), m_fps(25.0), m_rtNow(0), m_consumer(consumer)
 {
     if (phr)
@@ -40,7 +40,7 @@ SimpleSubPicProvider::~SimpleSubPicProvider()
 {
     if (subpic_provider != nullptr)
     {
-        CComQIPtr<ISubPicProviderEx2> tmp{ subpic_provider };
+        const CComQIPtr<ISubPicProviderEx2> tmp{ subpic_provider };
         if (tmp)
         {
             CAutoLock cAutoLock(&m_csSubPicProvider);
@@ -51,7 +51,7 @@ SimpleSubPicProvider::~SimpleSubPicProvider()
                 POSITION pos{ m_prefered_colortype.GetHeadPosition() };
                 while (pos != nullptr)
                 {
-                    int color_type{ m_prefered_colortype.GetNext(pos) };
+                    const int color_type{ m_prefered_colortype.GetNext(pos) };
                     if (m_pSubPicProviderEx->IsColorTypeSupported(color_type) &&
                         IsSpdColorTypeSupported(color_type))
                     {
@@ -119,8 +119,8 @@ SimpleSubPicProvider::~SimpleSubPicProvider()
     if (output_subpic != nullptr)
     {
         *output_subpic = nullptr;
-        CComPtr<IXySubRenderFrame> temp = nullptr;
-        bool result{ LookupSubPicEx(now, &temp) };
+        CComPtr<IXySubRenderFrame> temp{ nullptr };
+        const bool result{ LookupSubPicEx(now, &temp) };
         if (result && temp)
         {
             (*output_subpic = DEBUG_NEW SimpleSubpic(temp, m_alpha_blt_dst_type))->AddRef();
@@ -181,12 +181,12 @@ SimpleSubPicProvider::~SimpleSubPicProvider()
         CComPtr<ISubPicProviderEx2> pSubPicProvider;
         if (SUCCEEDED(GetSubPicProviderEx(&pSubPicProvider)) && pSubPicProvider && SUCCEEDED(pSubPicProvider->Lock()))
         {
-            double fps{ m_fps };
+            const double fps{ m_fps };
 
-            if (POSITION pos = pSubPicProvider->GetStartPosition(rtNow, fps))
+            if (const POSITION pos{ pSubPicProvider->GetStartPosition(rtNow, fps) })
             {
-                REFERENCE_TIME rtStart{ pSubPicProvider->GetStart(pos, fps) };
-                REFERENCE_TIME rtStop{ pSubPicProvider->GetStop(pos, fps) };
+                const REFERENCE_TIME rtStart{ pSubPicProvider->GetStart(pos, fps) };
+                const REFERENCE_TIME rtStop{ pSubPicProvider->GetStop(pos, fps) };
 
                 if ((rtStart <= rtNow) && (rtNow < rtStop))
                 {
@@ -225,7 +225,7 @@ SimpleSubPicProvider::~SimpleSubPicProvider()
     return !!*pSubPicProviderEx ? S_OK : E_FAIL;
 }
 
-[[nodiscard]] HRESULT SimpleSubPicProvider::RenderTo(IXySubRenderFrame** pSubPic, const REFERENCE_TIME rtStart, const REFERENCE_TIME rtStop, const double fps, const BOOL bIsAnimated)
+[[nodiscard]] HRESULT SimpleSubPicProvider::RenderTo(IXySubRenderFrame** const pSubPic, const REFERENCE_TIME rtStart, const REFERENCE_TIME rtStop, const double fps, const BOOL bIsAnimated)
 {
     HRESULT hr{ E_FAIL };
 
@@ -245,9 +245,6 @@ SimpleSubPicProvider::~SimpleSubPicProvider()
         return hr;
     }
 
-    CAtlList<CRect> rectList;
-
-    CComPtr<IXySubRenderFrame> sub_render_frame;
     SIZE size_render_with;
     ASSERT(m_consumer);
     hr = m_consumer->XyGetSize(DirectVobSubXyOptions::SIZE_LAYOUT_WITH, &size_render_with);
@@ -262,7 +259,7 @@ SimpleSubPicProvider::~SimpleSubPicProvider()
                                      size_render_with,
                                      bIsAnimated ? rtStart : ((rtStart + rtStop) / 2), fps);
 
-    POSITION pos{ pSubPicProviderEx->GetStartPosition(rtStart, fps) };
+    const POSITION pos{ pSubPicProviderEx->GetStartPosition(rtStart, fps) };
 
     if (!pSubPicProviderEx->IsAnimated(pos))
     {
@@ -284,7 +281,7 @@ SimpleSubPicProvider::~SimpleSubPicProvider()
 {
     if ((type == MSP_RGBA) ||
         ((type == MSP_XY_AUYV) && (m_alpha_blt_dst_type == MSP_YUY2)) ||
-        ((type == MSP_AYUV) && (m_alpha_blt_dst_type == MSP_AYUV)) // ToDo: fix me MSP_AYUV
+        ((type == MSP_AYUV) && ((m_alpha_blt_dst_type == MSP_AYUV) || (IsPacked444(m_alpha_blt_dst_type)))) // ToDo: fix me MSP_AYUV
         ||
         ((type == MSP_AYUV_PLANAR) && ((m_alpha_blt_dst_type == MSP_IYUV) ||
                                        (m_alpha_blt_dst_type == MSP_YV12) ||
@@ -307,8 +304,8 @@ SimpleSubPicProvider::~SimpleSubPicProvider()
 // SimpleSubPicProvider2
 //
 
-SimpleSubPicProvider2::SimpleSubPicProvider2(int alpha_blt_dst_type, SIZE max_size, SIZE cur_size, RECT video_rect,
-                                             IXyOptions* consumer, HRESULT* phr /*=NULL*/)
+SimpleSubPicProvider2::SimpleSubPicProvider2(const int alpha_blt_dst_type, const SIZE max_size, const SIZE cur_size, const RECT video_rect,
+                                             IXyOptions* const consumer, HRESULT* phr /*=NULL*/)
     : CUnknown(NAME("SimpleSubPicProvider2"), nullptr), m_alpha_blt_dst_type(alpha_blt_dst_type), m_max_size(max_size), m_cur_size(cur_size), m_video_rect(video_rect), m_fps(25.0), m_now(0), m_consumer(consumer)
 {
     if (phr)
@@ -339,7 +336,7 @@ SimpleSubPicProvider2::~SimpleSubPicProvider2()
     if (subpic_provider != nullptr)
     {
         HRESULT hr;
-        CComQIPtr<ISubPicProviderEx2> tmp{ subpic_provider };
+        const CComQIPtr<ISubPicProviderEx2> tmp{ subpic_provider };
         if (tmp)
         {
             m_cur_provider = nullptr;
@@ -365,8 +362,8 @@ SimpleSubPicProvider2::~SimpleSubPicProvider2()
             m_ex_provider = nullptr;
             if (!m_old_provider)
             {
-                CComPtr<ISubPicExAllocator> pSubPicAllocator = DEBUG_NEW CPooledSubPicAllocator(m_alpha_blt_dst_type,
-                                                                                                m_max_size, MAX_SUBPIC_QUEUE_LENGTH + 1);
+                const CComPtr<ISubPicExAllocator> pSubPicAllocator{ DEBUG_NEW CPooledSubPicAllocator(m_alpha_blt_dst_type,
+                                                                                                m_max_size, MAX_SUBPIC_QUEUE_LENGTH + 1) };
                 ASSERT(pSubPicAllocator);
                 pSubPicAllocator->SetCurSize(m_cur_size);
                 pSubPicAllocator->SetCurVidRect(m_video_rect);

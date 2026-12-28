@@ -21,7 +21,7 @@
 #include "stdafx.h"
 #include "H264Nalu.h"
 
-void CH264Nalu::SetBuffer(BYTE* pBuffer, int nSize, int nNALSize)
+void CH264Nalu::SetBuffer(BYTE* const pBuffer, const int nSize, const int nNALSize)
 {
     m_pBuffer = pBuffer;
     m_nSize = nSize;
@@ -41,7 +41,7 @@ void CH264Nalu::SetBuffer(BYTE* pBuffer, int nSize, int nNALSize)
 [[nodiscard]] bool CH264Nalu::MoveToNextAnnexBStartcode()
 
 {
-    int nBuffEnd{ m_nSize - 4 };
+    const int nBuffEnd{ m_nSize - 4 };
 
     for (int i{ m_nCurPos }; i < nBuffEnd; ++i)
     {

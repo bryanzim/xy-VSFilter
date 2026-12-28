@@ -25,8 +25,9 @@
  */
 #include "StdAfx.h"
 #include "vfr.h"
-#include <stdio.h>
-#include <string.h>
+#include <array>
+#include <cstdio>
+#include <cstring>
 #include <vector>
 
 
@@ -53,12 +54,12 @@ private:
     std::vector<FrameRateSection> sections;
 
 public:
-    virtual double TimeStampFromFrameNumber(int n)
+    virtual double TimeStampFromFrameNumber(const int n)
     {
         // Find correct section
         for (std::size_t i{ 0U }; i < sections.size(); ++i)
         {
-            FrameRateSection& sect{ sections[i] };
+            const FrameRateSection& sect{ sections[i] };
             if ((n >= sect.start_frame) && (n <= sect.end_frame))
             {
                 return sect.start_time + (n - sect.start_frame) * sect.spf;
@@ -72,9 +73,9 @@ public:
         return first_non_section_timestamp + (n - first_non_section_frame) * default_spf;
     }
 
-    explicit TimecodesV1(FILE* vfrfile)
+    explicit TimecodesV1(FILE* const vfrfile)
     {
-        char buf[100U];
+        std::array<char, 100U> buf{};
 
         default_spf = -1;
         double cur_time{ 0.0 };
@@ -85,7 +86,7 @@ public:
         temp_section.start_frame = 0;
         temp_section.end_frame = 0;
 
-        while (std::fgets(buf, 100, vfrfile))
+        while (std::fgets(buf.data(), 100, vfrfile))
         {
             // Comment?
             if (buf[0U] == '#')
@@ -93,9 +94,9 @@ public:
                 continue;
             }
 
-            if ((_strnicmp(buf, "Assume ", 7) == 0) && (default_spf < 0))
+            if ((_strnicmp(buf.data(), "Assume ", 7) == 0) && (default_spf < 0))
             {
-                char* num{ buf + 7 };
+                char* const num{ buf.data() + 7 };
                 default_spf = std::atof(num);
                 if (default_spf > 0)
                 {
@@ -111,7 +112,7 @@ public:
 
             int start_frame, end_frame;
             float fps;
-            if (sscanf_s(buf, "%d,%d,%f", &start_frame, &end_frame, &fps) == 3)
+            if (sscanf_s(buf.data(), "%d,%d,%f", &start_frame, &end_frame, &fps) == 3)
             {
                 // Finish the current temp section
                 temp_section.end_frame = start_frame - 1;
@@ -152,7 +153,7 @@ private:
     double assumed_spf;
 
 public:
-    virtual double TimeStampFromFrameNumber(int n)
+    virtual double TimeStampFromFrameNumber(const int n)
     {
         if ((n < static_cast<int>(timestamps.size())) && (n >= 0))
         {
@@ -165,13 +166,13 @@ public:
         return last_known_timestamp + (n - last_known_frame) * assumed_spf;
     }
 
-    explicit TimecodesV2(FILE* vfrfile)
+    explicit TimecodesV2(FILE* const vfrfile)
     {
-        char buf[50U];
+        std::array<char, 50U> buf{};
 
         timestamps.reserve(8192); // should be enough for most cases
 
-        while (std::fgets(buf, 50, vfrfile))
+        while (std::fgets(buf.data(), 50, vfrfile))
         {
             // Comment?
             if (buf[0U] == '#')
@@ -179,7 +180,7 @@ public:
                 continue;
             }
             // Otherwise assume it's a good timestamp
-            timestamps.push_back(std::atof(buf) / 1000);
+            timestamps.push_back(std::atof(buf.data()) / 1000);
         }
 
         last_known_frame = static_cast<int>(timestamps.size()) - 1;
@@ -189,15 +190,15 @@ public:
 };
 
 
-[[nodiscard]] VFRTranslator* GetVFRTranslator(const char* vfrfile)
+[[nodiscard]] VFRTranslator* GetVFRTranslator(const char* const vfrfile)
 {
-    char buf[32U];
+    std::array<char, 32U> buf{};
     buf[19U] = 0; // In "# timecode format v1" the version number is character index 19
     FILE* f{ nullptr };
-    [[maybe_unused]] int rv{ fopen_s(&f, vfrfile, "r") };
+    [[maybe_unused]] const int rv{ fopen_s(&f, vfrfile, "r") };
     ASSERT(((rv == 0) && f));
     VFRTranslator* res{ 0 };
-    if (std::fgets(buf, 32, f) && (buf[0U] == '#'))
+    if (std::fgets(buf.data(), 32, f) && (buf[0U] == '#'))
     {
         // So do some really shoddy parsing here, assume the file is good
         if (buf[19U] == '1')

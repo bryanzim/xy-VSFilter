@@ -37,7 +37,7 @@
 #endif
 
 
-CHdmvSub::CHdmvSub(void)
+CHdmvSub::CHdmvSub()
     : CBaseSub(ST_HDMV), m_nCurSegment(NO_SEGMENT), m_pSegBuffer(nullptr), m_nTotalSegBuffer(0), m_nSegBufferPos(0), m_nSegSize(0), m_pCurrentPresentationSegment(nullptr)
 {
 }
@@ -50,7 +50,7 @@ CHdmvSub::~CHdmvSub()
 }
 
 
-void CHdmvSub::AllocSegment(int nSize)
+void CHdmvSub::AllocSegment(const int nSize)
 {
     if (nSize > m_nTotalSegBuffer)
     {
@@ -62,12 +62,12 @@ void CHdmvSub::AllocSegment(int nSize)
     m_nSegSize = nSize;
 }
 
-POSITION CHdmvSub::GetStartPosition(REFERENCE_TIME rt, double fps /* = 0*/)
+POSITION CHdmvSub::GetStartPosition(REFERENCE_TIME rt, const double fps /* = 0*/)
 {
     return GetStartPosition(rt, fps, true);
 }
 
-POSITION CHdmvSub::GetStartPosition(REFERENCE_TIME rt, double fps, bool CleanOld)
+POSITION CHdmvSub::GetStartPosition(const REFERENCE_TIME rt, const double fps, const bool CleanOld)
 {
     HDMV_PRESENTATION_SEGMENT* pPresentationSegment;
 
@@ -101,13 +101,13 @@ POSITION CHdmvSub::GetStartPosition(REFERENCE_TIME rt, double fps, bool CleanOld
     //       }
     //   }
 
-    POSITION pos = m_pPresentationSegments.GetHeadPosition();
+    POSITION pos{ m_pPresentationSegments.GetHeadPosition() };
 
     while (pos)
     {
-        HDMV_PRESENTATION_SEGMENT* pPresentationSegment = m_pPresentationSegments.GetAt(pos);
+        pPresentationSegment = m_pPresentationSegments.GetAt(pos);
 
-        if (rt >= pPresentationSegment->rtStart && rt < pPresentationSegment->rtStop)
+        if ((rt >= pPresentationSegment->rtStart) && (rt < pPresentationSegment->rtStop))
         {
             break;
         }
@@ -126,12 +126,12 @@ HRESULT CHdmvSub::ParseSample(IMediaSample* pSample)
 {
     CheckPointer(pSample, E_POINTER);
     HRESULT hr;
-    REFERENCE_TIME rtStart = INVALID_TIME, rtStop = INVALID_TIME;
-    BYTE* pData = nullptr;
+    REFERENCE_TIME rtStart{ INVALID_TIME }, rtStop{ INVALID_TIME };
+    BYTE* pData{ nullptr };
     int lSampleLen;
 
     hr = pSample->GetPointer(&pData);
-    if (FAILED(hr) || pData == nullptr)
+    if (FAILED(hr) || (pData == nullptr))
     {
         return hr;
     }
@@ -142,11 +142,11 @@ HRESULT CHdmvSub::ParseSample(IMediaSample* pSample)
     return ParseSample(pData, lSampleLen, rtStart, rtStop);
 }
 
-HRESULT CHdmvSub::ParseSample(BYTE* pData, int lSampleLen, REFERENCE_TIME rtStart, REFERENCE_TIME rtStop)
+HRESULT CHdmvSub::ParseSample(BYTE* pData, const int lSampleLen, const REFERENCE_TIME rtStart, const REFERENCE_TIME rtStop)
 {
-    HRESULT hr = S_OK;
+    const HRESULT hr{ S_OK };
 
-    if (pData && lSampleLen > 0)
+    if (pData && (lSampleLen > 0))
     {
         CGolombBuffer SampleBuffer(pData, lSampleLen);
 
@@ -158,16 +158,16 @@ HRESULT CHdmvSub::ParseSample(BYTE* pData, int lSampleLen, REFERENCE_TIME rtStar
                 {
                     m_segmentStart = rtStart;
                 }
-                const int count = min(3 - m_headerSize, SampleBuffer.RemainingSize());
-                SampleBuffer.ReadBuffer(m_header + m_headerSize, count);
+                const int count{ min(3 - m_headerSize, SampleBuffer.RemainingSize()) };
+                SampleBuffer.ReadBuffer(m_header.data() + m_headerSize, count);
                 m_headerSize += count;
                 if (m_headerSize < 3)
                 {
                     break;
                 }
                 m_headerSize = 0;
-                HDMV_SEGMENT_TYPE nSegType = (HDMV_SEGMENT_TYPE)m_header[0];
-                const int nUnitSize = (m_header[1] << 8) | m_header[2];
+                const HDMV_SEGMENT_TYPE nSegType{ static_cast<HDMV_SEGMENT_TYPE>(m_header[0]) };
+                const int nUnitSize{ (m_header[1] << 8) | m_header[2] };
 
                 switch (nSegType)
                 {
@@ -191,7 +191,7 @@ HRESULT CHdmvSub::ParseSample(BYTE* pData, int lSampleLen, REFERENCE_TIME rtStar
             {
                 if (m_nSegBufferPos < m_nSegSize)
                 {
-                    int nSize = min(m_nSegSize - m_nSegBufferPos, SampleBuffer.RemainingSize());
+                    const int nSize{ min(m_nSegSize - m_nSegBufferPos, SampleBuffer.RemainingSize()) };
                     SampleBuffer.ReadBuffer(m_pSegBuffer + m_nSegBufferPos, nSize);
                     m_nSegBufferPos += nSize;
                 }
@@ -237,9 +237,9 @@ HRESULT CHdmvSub::ParseSample(BYTE* pData, int lSampleLen, REFERENCE_TIME rtStar
     return hr;
 }
 
-void CHdmvSub::ParsePresentationSegment(REFERENCE_TIME rt, CGolombBuffer* pGBuffer)
+void CHdmvSub::ParsePresentationSegment(const REFERENCE_TIME rt, CGolombBuffer* const pGBuffer)
 {
-    if (rt == INVALID_TIME || pGBuffer->RemainingSize() < 11)
+    if ((rt == INVALID_TIME) || (pGBuffer->RemainingSize() < 11))
     {
         return;
     }
@@ -253,7 +253,7 @@ void CHdmvSub::ParsePresentationSegment(REFERENCE_TIME rt, CGolombBuffer* pGBuff
     ParseCompositionDescriptor(pGBuffer, &segment->composition_descriptor);
     segment->palette_update_flag = !!(pGBuffer->ReadByte() & 0x80);
     segment->CLUT.id = pGBuffer->ReadByte();
-    const int objectCount = pGBuffer->ReadByte();
+    const int objectCount{ pGBuffer->ReadByte() };
 
     TRACE_HDMVSUB((_T("CHdmvSub::ParsePresentationSegment Size = %d, state = %#x, nObjectNumber = %d\n"), pGBuffer->GetSize(),
                    segment->composition_descriptor.bState, objectCount));
@@ -262,7 +262,7 @@ void CHdmvSub::ParsePresentationSegment(REFERENCE_TIME rt, CGolombBuffer* pGBuff
     EnqueuePresentationSegment(rt);
     if (!m_pPresentationSegments.IsEmpty())
     {
-        auto previous = m_pPresentationSegments.GetTail();
+        auto previous{ m_pPresentationSegments.GetTail() };
         previous->rtStop = min(previous->rtStop, rt);
     }
     if (segment->composition_descriptor.bState != 0)
@@ -270,7 +270,7 @@ void CHdmvSub::ParsePresentationSegment(REFERENCE_TIME rt, CGolombBuffer* pGBuff
         ClearEpoch();
     }
     // A complete PCS header ends the previous page even if its new object list is lost.
-    for (int index = 0; index < objectCount; index++)
+    for (int index{ 0 }; index < objectCount; ++index)
     {
         CAutoPtr<CompositionObject> object(DEBUG_NEW CompositionObject());
         if (!ParseCompositionObject(pGBuffer, object))
@@ -282,7 +282,7 @@ void CHdmvSub::ParsePresentationSegment(REFERENCE_TIME rt, CGolombBuffer* pGBuff
     m_pCurrentPresentationSegment = segment.Detach();
 }
 
-void CHdmvSub::EnqueuePresentationSegment(REFERENCE_TIME rt)
+void CHdmvSub::EnqueuePresentationSegment(const REFERENCE_TIME rt)
 {
     CAutoPtr<HDMV_PRESENTATION_SEGMENT> segment(m_pCurrentPresentationSegment);
     m_pCurrentPresentationSegment = nullptr;
@@ -291,12 +291,12 @@ void CHdmvSub::EnqueuePresentationSegment(REFERENCE_TIME rt)
         return;
     }
 
-    POSITION pos = segment->objects.GetHeadPosition();
+    POSITION pos{ segment->objects.GetHeadPosition() };
     while (pos)
     {
-        POSITION current = pos;
-        CompositionObject* object = segment->objects.GetNext(pos);
-        CompositionObject* data = FindObject(object->m_object_id_ref);
+        const POSITION current{ pos };
+        CompositionObject* const object{ segment->objects.GetNext(pos) };
+        CompositionObject* const data{ FindObject(object->m_object_id_ref) };
         if (!data || !data->IsRLEComplete())
         {
             segment->objects.RemoveAt(current);
@@ -317,21 +317,21 @@ void CHdmvSub::EnqueuePresentationSegment(REFERENCE_TIME rt)
     }
 }
 
-void CHdmvSub::ParsePalette(CGolombBuffer* pGBuffer, unsigned short nSize) // #497
+void CHdmvSub::ParsePalette(CGolombBuffer* pGBuffer, const unsigned short nSize) // #497
 {
-    if (nSize < 2 || (nSize - 2) % sizeof(HDMV_PALETTE) != 0 || nSize - 2 > sizeof(m_CLUTs[0].palette))
+    if ((nSize < 2) || ((nSize - 2) % sizeof(HDMV_PALETTE) != 0) || (nSize - 2 > sizeof(m_CLUTs[0].palette)))
     {
         return;
     }
-    BYTE palette_id = pGBuffer->ReadByte();
-    HDMV_CLUT& CLUT = m_CLUTs[palette_id];
+    const BYTE palette_id{ pGBuffer->ReadByte() };
+    HDMV_CLUT& CLUT{ m_CLUTs[palette_id] };
 
     CLUT.id = palette_id;
     CLUT.version_number = pGBuffer->ReadByte();
 
     CLUT.size = (nSize - 2) / sizeof(HDMV_PALETTE);
 
-    for (int i = 0; i < CLUT.size; i++)
+    for (int i{ 0 }; i < CLUT.size; ++i)
     {
         CLUT.palette[i].entry_id = pGBuffer->ReadByte();
 
@@ -342,16 +342,16 @@ void CHdmvSub::ParsePalette(CGolombBuffer* pGBuffer, unsigned short nSize) // #4
     }
 }
 
-void CHdmvSub::ParseObject(CGolombBuffer* pGBuffer, unsigned short nUnitSize) // #498
+void CHdmvSub::ParseObject(CGolombBuffer* pGBuffer, const unsigned short nUnitSize) // #498
 {
     if (nUnitSize < 4)
     {
         return;
     }
-    const WORD id = pGBuffer->ReadShort();
-    const BYTE version = pGBuffer->ReadByte();
-    const BYTE sequence = pGBuffer->ReadByte();
-    CompositionObject* object = FindObject(id);
+    const WORD id{ static_cast<WORD>(pGBuffer->ReadShort()) };
+    const BYTE version{ pGBuffer->ReadByte() };
+    const BYTE sequence{ pGBuffer->ReadByte() };
+    CompositionObject* object{ FindObject(id) };
     if (sequence & 0x80)
     {
         if (object)
@@ -362,17 +362,17 @@ void CHdmvSub::ParseObject(CGolombBuffer* pGBuffer, unsigned short nUnitSize) //
         {
             return;
         }
-        const int object_data_length = (int)pGBuffer->BitRead(24);
-        if (object_data_length <= 4 || nUnitSize - 11 > object_data_length - 4)
+        const int object_data_length{ static_cast<int>(pGBuffer->BitRead(24)) };
+        if ((object_data_length <= 4) || (nUnitSize - 11 > object_data_length - 4))
         {
             return;
         }
         if (!object)
         {
             // Later display sets can still reference any object in this epoch.
-            if (m_objectCount == _countof(m_compositionObjects))
+            if (m_objectCount == m_compositionObjects.size())
             {
-                TRACE_HDMVSUB((_T("CHdmvSub: epoch object limit reached, ignoring ID %u\n"), unsigned(id)));
+                TRACE_HDMVSUB((_T("CHdmvSub: epoch object limit reached, ignoring ID %u\n"), static_cast<unsigned>(id)));
                 return;
             }
             object = &m_compositionObjects[m_objectCount++];
@@ -387,7 +387,7 @@ void CHdmvSub::ParseObject(CGolombBuffer* pGBuffer, unsigned short nUnitSize) //
 
         TRACE_HDMVSUB((_T("CHdmvSub:ParseObject %d (size=%ld, %dx%d)\n"), id, object_data_length, object->m_width, object->m_height));
     }
-    else if (object && object->GetRLEDataSize() && !object->IsRLEComplete() && version == object->m_version_number)
+    else if (object && object->GetRLEDataSize() && !object->IsRLEComplete() && (version == object->m_version_number))
     {
         object->AppendRLEData(pGBuffer->GetBufferPos(), nUnitSize - 4);
     }
@@ -401,7 +401,7 @@ void CHdmvSub::ParseObject(CGolombBuffer* pGBuffer, unsigned short nUnitSize) //
     }
 }
 
-bool CHdmvSub::ParseCompositionObject(CGolombBuffer* pGBuffer, CompositionObject* pCompositionObject)
+bool CHdmvSub::ParseCompositionObject(CGolombBuffer* const pGBuffer, CompositionObject* const pCompositionObject)
 {
     if (pGBuffer->RemainingSize() < 8)
     {
@@ -430,22 +430,22 @@ bool CHdmvSub::ParseCompositionObject(CGolombBuffer* pGBuffer, CompositionObject
     return true;
 }
 
-void CHdmvSub::ParseVideoDescriptor(CGolombBuffer* pGBuffer, VIDEO_DESCRIPTOR* pVideoDescriptor)
+void CHdmvSub::ParseVideoDescriptor(CGolombBuffer* const pGBuffer, VIDEO_DESCRIPTOR* const pVideoDescriptor)
 {
-    pVideoDescriptor->nVideoWidth = pGBuffer->ReadShort();
-    pVideoDescriptor->nVideoHeight = pGBuffer->ReadShort();
+    pVideoDescriptor->nVideoWidth = static_cast<WORD>(pGBuffer->ReadShort());
+    pVideoDescriptor->nVideoHeight = static_cast<WORD>(pGBuffer->ReadShort());
     pVideoDescriptor->bFrameRate = pGBuffer->ReadByte();
 }
 
-void CHdmvSub::ParseCompositionDescriptor(CGolombBuffer* pGBuffer, COMPOSITION_DESCRIPTOR* pCompositionDescriptor)
+void CHdmvSub::ParseCompositionDescriptor(CGolombBuffer* const pGBuffer, COMPOSITION_DESCRIPTOR* const pCompositionDescriptor)
 {
     pCompositionDescriptor->nNumber = pGBuffer->ReadShort();
     pCompositionDescriptor->bState = pGBuffer->ReadByte() >> 6;
 }
 
-void CHdmvSub::Render(SubPicDesc& spd, REFERENCE_TIME rt, RECT& bbox)
+void CHdmvSub::Render(SubPicDesc& spd, const REFERENCE_TIME rt, RECT& bbox)
 {
-    HDMV_PRESENTATION_SEGMENT* pPresentationSegment = FindPresentationSegment(rt);
+    HDMV_PRESENTATION_SEGMENT* const pPresentationSegment{ FindPresentationSegment(rt) };
 
     bbox.left = LONG_MAX;
     bbox.top = LONG_MAX;
@@ -454,23 +454,23 @@ void CHdmvSub::Render(SubPicDesc& spd, REFERENCE_TIME rt, RECT& bbox)
 
     if (pPresentationSegment)
     {
-        POSITION pos = pPresentationSegment->objects.GetHeadPosition();
+        POSITION pos{ pPresentationSegment->objects.GetHeadPosition() };
 
         TRACE_HDMVSUB((_T("CHdmvSub:Render Presentation segment %d --> %lS - %lS\n"), pPresentationSegment->composition_descriptor.nNumber,
                        ReftimeToCString(pPresentationSegment->rtStart), ReftimeToCString(pPresentationSegment->rtStop)));
 
         while (pos)
         {
-            CompositionObject* pObject = pPresentationSegment->objects.GetNext(pos);
+            CompositionObject* const pObject{ pPresentationSegment->objects.GetNext(pos) };
 
-            if (pObject->GetRLEDataSize() && pObject->m_width > 0 && pObject->m_height > 0 && pObject->m_horizontal_position >= 0 && pObject->m_horizontal_position < spd.w && pObject->m_vertical_position >= 0 && pObject->m_vertical_position < spd.h)
+            if (pObject->GetRLEDataSize() && (pObject->m_width > 0) && (pObject->m_height > 0) && (pObject->m_horizontal_position >= 0) && (pObject->m_horizontal_position < spd.w) && (pObject->m_vertical_position >= 0) && (pObject->m_vertical_position < spd.h))
             {
-                CompositionObject::ColorType color_type = m_colorTypeSetting;
+                CompositionObject::ColorType color_type{ m_colorTypeSetting };
                 if (color_type == CompositionObject::NONE)
                 {
                     color_type = pPresentationSegment->video_descriptor.nVideoWidth >= 720 ? CompositionObject::YUV_Rec709 : CompositionObject::YUV_Rec601;
                 }
-                pObject->SetPalette(pPresentationSegment->CLUT.size, pPresentationSegment->CLUT.palette, color_type,
+                pObject->SetPalette(pPresentationSegment->CLUT.size, pPresentationSegment->CLUT.palette.data(), color_type,
                                     m_yuvRangeSetting == CompositionObject::RANGE_NONE ? CompositionObject::RANGE_TV : m_yuvRangeSetting);
 
                 bbox.left = min(pObject->m_horizontal_position, bbox.left);
@@ -499,7 +499,7 @@ void CHdmvSub::Render(SubPicDesc& spd, REFERENCE_TIME rt, RECT& bbox)
 
 HRESULT CHdmvSub::GetTextureSize(POSITION pos, SIZE& MaxTextureSize, SIZE& VideoSize, POINT& VideoTopLeft)
 {
-    HDMV_PRESENTATION_SEGMENT* pPresentationSegment = m_pPresentationSegments.GetAt(pos);
+    HDMV_PRESENTATION_SEGMENT* const pPresentationSegment{ m_pPresentationSegments.GetAt(pos) };
     if (pPresentationSegment)
     {
         MaxTextureSize.cx = VideoSize.cx = pPresentationSegment->video_descriptor.nVideoWidth;
@@ -539,15 +539,15 @@ HRESULT CHdmvSub::SetYuvType(ColorType colorType, YuvRangeType yuvRangeType)
     return S_OK;
 }
 
-CHdmvSub::HDMV_PRESENTATION_SEGMENT* CHdmvSub::FindPresentationSegment(REFERENCE_TIME rt)
+CHdmvSub::HDMV_PRESENTATION_SEGMENT* CHdmvSub::FindPresentationSegment(const REFERENCE_TIME rt)
 {
-    POSITION pos = m_pPresentationSegments.GetHeadPosition();
+    POSITION pos{ m_pPresentationSegments.GetHeadPosition() };
 
     while (pos)
     {
-        HDMV_PRESENTATION_SEGMENT* pPresentationSegment = m_pPresentationSegments.GetNext(pos);
+        HDMV_PRESENTATION_SEGMENT* const pPresentationSegment{ m_pPresentationSegments.GetNext(pos) };
 
-        if (pPresentationSegment->rtStart <= rt && pPresentationSegment->rtStop > rt)
+        if ((pPresentationSegment->rtStart <= rt) && (pPresentationSegment->rtStop > rt))
         {
             return pPresentationSegment;
         }
@@ -556,11 +556,11 @@ CHdmvSub::HDMV_PRESENTATION_SEGMENT* CHdmvSub::FindPresentationSegment(REFERENCE
     return nullptr;
 }
 
-CompositionObject* CHdmvSub::FindObject(WORD id)
+CompositionObject* CHdmvSub::FindObject(const WORD id)
 {
-    for (size_t i = 0; i < m_objectCount; ++i)
+    for (std::size_t i{ 0U }; i < m_objectCount; ++i)
     {
-        if (WORD(m_compositionObjects[i].m_object_id_ref) == id)
+        if (static_cast<WORD>(m_compositionObjects[i].m_object_id_ref) == id)
         {
             return &m_compositionObjects[i];
         }
@@ -570,7 +570,7 @@ CompositionObject* CHdmvSub::FindObject(WORD id)
 
 void CHdmvSub::ClearEpoch()
 {
-    for (size_t i = 0; i < m_objectCount; ++i)
+    for (std::size_t i{ 0U }; i < m_objectCount; ++i)
     {
         m_compositionObjects[i].ClearRLEData();
     }

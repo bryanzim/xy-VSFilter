@@ -8,7 +8,7 @@ class CVobDec
     void ClockLfsr1Forward(int& lfsr1);
     void ClockBackward(int& lfsr0, int& lfsr1);
     void Salt(const BYTE salt[5U], int& lfsr0, int& lfsr1);
-    int FindLfsr(const BYTE* crypt, int offset, const BYTE* plain);
+    [[nodiscard]] int FindLfsr(const BYTE* const crypt, const int offset, const BYTE* const plain);
 
 public:
     explicit CVobDec();
@@ -16,6 +16,6 @@ public:
 
     bool m_fFoundKey;
 
-    bool FindKey(BYTE* buff);
+    [[nodiscard]] bool FindKey(BYTE* buff);
     void Decrypt(BYTE* buff);
 };

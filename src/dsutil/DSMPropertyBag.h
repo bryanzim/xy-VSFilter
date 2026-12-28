@@ -64,7 +64,7 @@ public:
     CAtlArray<BYTE> data;
     explicit CDSMResource();
     CDSMResource(const CDSMResource& r);
-    CDSMResource(LPCWSTR name, LPCWSTR desc, LPCWSTR mime, BYTE* pData, int len, DWORD_PTR tag = 0);
+    CDSMResource(const LPCWSTR name, const LPCWSTR desc, const LPCWSTR mime, BYTE* const pData, const int len, const DWORD_PTR tag = 0);
     virtual ~CDSMResource();
     void operator=(const CDSMResource& r);
 
@@ -116,10 +116,10 @@ public:
     REFERENCE_TIME rt;
     CStringW name;
     explicit CDSMChapter();
-    CDSMChapter(REFERENCE_TIME rt, LPCWSTR name);
+    CDSMChapter(const REFERENCE_TIME rt, const LPCWSTR name);
     CDSMChapter(const CDSMChapter&) = default;
     void operator=(const CDSMChapter& c);
-    [[nodiscard]] static int Compare(const void* a, const void* b);
+    [[nodiscard]] static int Compare(const void* const a, const void* const b);
 };
 
 class IDSMChapterBagImpl : public IDSMChapterBag
@@ -152,7 +152,7 @@ public:
 class CDSMChapterBag : public CUnknown, public IDSMChapterBagImpl
 {
 public:
-    CDSMChapterBag(LPUNKNOWN pUnk, HRESULT* phr);
+    CDSMChapterBag(const LPUNKNOWN pUnk, HRESULT* const phr);
 
     DECLARE_IUNKNOWN
     [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv);
@@ -169,7 +169,7 @@ template <class T>
     while (i < j)
     {
         int mid{ (i + j) >> 1 };
-        REFERENCE_TIME midrt{ array[mid].rt };
+        const REFERENCE_TIME midrt{ array[mid].rt };
         if (rt == midrt)
         {
             ret = mid;

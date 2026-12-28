@@ -25,19 +25,19 @@ public:
     };
 
 public:
-    static void CreatePaintMachines(const SharedPtrCWord& word, const CPointCoor2& shadow_pos, const CPointCoor2& outline_pos, const CPointCoor2& body_pos, const CPointCoor2& org, SharedPtrOverlayPaintMachine* shadow, SharedPtrOverlayPaintMachine* outline, SharedPtrOverlayPaintMachine* body);
+    static void CreatePaintMachines(const SharedPtrCWord& word, const CPointCoor2& shadow_pos, const CPointCoor2& outline_pos, const CPointCoor2& body_pos, const CPointCoor2& org, SharedPtrOverlayPaintMachine* const shadow, SharedPtrOverlayPaintMachine* const outline, SharedPtrOverlayPaintMachine* const body);
 
-    static void PaintBody(const SharedPtrCWord& word, const CPointCoor2& p, const CPointCoor2& org, SharedPtrOverlay* overlay);
+    static void PaintBody(const SharedPtrCWord& word, const CPointCoor2& p, const CPointCoor2& org, SharedPtrOverlay* const overlay);
 
-    void Paint(LAYER layer, SharedPtrOverlay* overlay);
-    [[nodiscard]] const SharedPtrOverlayKey& GetHashKey(LAYER layer);
+    void Paint(const LAYER layer, SharedPtrOverlay* const overlay);
+    [[nodiscard]] const SharedPtrOverlayKey& GetHashKey(const LAYER layer);
 
 private:
     explicit CWordPaintMachine() {}
 
     void PaintBody(const SharedPtrCWord& word, const CPointCoor2& p, SharedPtrOverlay* overlay);
-    void PaintOutline(const SharedPtrCWord& word, const CPointCoor2& p, SharedPtrOverlay* overlay);
-    void PaintShadow(const SharedPtrCWord& word, const CPointCoor2& p, SharedPtrOverlay* overlay);
+    void PaintOutline(const SharedPtrCWord& word, const CPointCoor2& p, SharedPtrOverlay* const overlay);
+    void PaintShadow(const SharedPtrCWord& word, const CPointCoor2& p, SharedPtrOverlay* const overlay);
 
     [[nodiscard]] OverlayKey* CreateBodyOverlayHashKey(const SharedPtrCWord& word, const CPointCoor2& p);
     [[nodiscard]] OverlayKey* CreateOutlineOverlayHashKey(const SharedPtrCWord& word, const CPointCoor2& p);
@@ -55,7 +55,7 @@ using SharedCWordPaintMachine = ::boost::shared_ptr<CWordPaintMachine>;
 class OverlayPaintMachine
 {
 public:
-    OverlayPaintMachine(const SharedCWordPaintMachine& inner_paint_machine, CWordPaintMachine::LAYER layer)
+    OverlayPaintMachine(const SharedCWordPaintMachine& inner_paint_machine, const CWordPaintMachine::LAYER layer)
         : m_inner_paint_machine(inner_paint_machine), m_layer(layer) {}
 
     void Paint(SharedPtrOverlay* overlay);

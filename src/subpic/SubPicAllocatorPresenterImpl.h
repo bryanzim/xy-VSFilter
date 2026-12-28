@@ -51,13 +51,13 @@ protected:
 
     bool m_bDeviceResetRequested;
     bool m_bPendingResetDevice;
-    void AlphaBltSubPic(CSize size, SubPicDesc* pTarget = nullptr);
+    void AlphaBltSubPic(CSize size, SubPicDesc* const pTarget = nullptr);
 
     XForm m_xform;
     void Transform(CRect r, Vector v[4U]);
 
 public:
-    CSubPicAllocatorPresenterImpl(HWND hWnd, HRESULT& hr, CString* _pError);
+    CSubPicAllocatorPresenterImpl(const HWND hWnd, HRESULT& hr, CString* _pError);
     virtual ~CSubPicAllocatorPresenterImpl();
 
     DECLARE_IUNKNOWN

@@ -24,16 +24,16 @@
 
 namespace ssf
 {
-    FontWrapper::FontWrapper(HDC hDC, HFONT hFont, const CStringW& key)
+    FontWrapper::FontWrapper(const HDC hDC, const HFONT hFont, const CStringW& key)
         : m_hFont(hFont), m_key(key)
     {
-        HFONT hFontOld = SelectFont(hDC, hFont);
+        const HFONT hFontOld{ SelectFont(hDC, hFont) };
 
         GetTextMetrics(hDC, &m_tm);
 
-        if (DWORD nNumPairs{ GetKerningPairs(hDC, 0U, nullptr) })
+        if (const DWORD nNumPairs{ GetKerningPairs(hDC, 0U, nullptr) })
         {
-            KERNINGPAIR* kp = new KERNINGPAIR[nNumPairs];
+            KERNINGPAIR* const kp{ new KERNINGPAIR[nNumPairs] };
             GetKerningPairs(hDC, nNumPairs, kp);
             for (DWORD i{ 0U }; i < nNumPairs; ++i)
             {
@@ -50,7 +50,7 @@ namespace ssf
         DeleteFont(m_hFont);
     }
 
-    int FontWrapper::GetKernAmount(WCHAR c1, WCHAR c2)
+    int FontWrapper::GetKernAmount(const WCHAR c1, const WCHAR c2)
     {
         int size{ 0 };
         return m_kerning.Lookup((c1 << 16) | c2, size) ? size : 0;

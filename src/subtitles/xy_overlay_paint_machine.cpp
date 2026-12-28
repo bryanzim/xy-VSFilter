@@ -28,10 +28,10 @@ void OverlayPaintMachine::Paint(SharedPtrOverlay* overlay)
     m_inner_paint_machine->Paint(m_layer, &m_overlay); // fix me: not a decent state machine yet
     if (m_overlay)
     {
-        int x{ m_overlay->mOffsetX };
-        int y{ m_overlay->mOffsetY };
-        int w{ 8 * m_overlay->mOverlayWidth };
-        int h{ 8 * m_overlay->mOverlayHeight };
+        const int x{ m_overlay->mOffsetX };
+        const int y{ m_overlay->mOffsetY };
+        const int w{ 8 * m_overlay->mOverlayWidth };
+        const int h{ 8 * m_overlay->mOverlayHeight };
         return CRect(x, y, x + w, y + h);
     }
     return CRect(0, 0, 0, 0);
@@ -42,7 +42,7 @@ void OverlayPaintMachine::Paint(SharedPtrOverlay* overlay)
     return m_inner_paint_machine->GetHashKey(m_layer);
 }
 
-void CWordPaintMachine::Paint(const LAYER layer, SharedPtrOverlay* overlay)
+void CWordPaintMachine::Paint(const LAYER layer, SharedPtrOverlay* const overlay)
 {
     switch (layer)
     {
@@ -68,21 +68,21 @@ void CWordPaintMachine::PaintBody(const SharedPtrCWord& word, const CPointCoor2&
     do
     {
         CPoint trans_org2{ m_trans_org };
-        bool need_transform{ word->NeedTransform() };
+        const bool need_transform{ word->NeedTransform() };
         if (!need_transform)
         {
             trans_org2.x = 0;
             trans_org2.y = 0;
         }
 
-        CPoint psub_true((p.x & SubpixelPositionControler::EIGHT_X_EIGHT_MASK), (p.y & SubpixelPositionControler::EIGHT_X_EIGHT_MASK));
+        const CPoint psub_true((p.x & SubpixelPositionControler::EIGHT_X_EIGHT_MASK), (p.y & SubpixelPositionControler::EIGHT_X_EIGHT_MASK));
         OverlayKey sub_key(*word, psub_true, trans_org2);
         sub_key.UpdateHashValue();
         if (SubpixelPositionControler::GetGlobalControler().UseBilinearShift())
         {
-            OverlayMruCache* overlay_cache{ CacheManager::GetSubpixelVarianceCache() };
+            OverlayMruCache* const overlay_cache{ CacheManager::GetSubpixelVarianceCache() };
 
-            POSITION pos{ overlay_cache->Lookup(sub_key) };
+            const POSITION pos{ overlay_cache->Lookup(sub_key) };
             if (pos != nullptr)
             {
                 *overlay = overlay_cache->GetAt(pos);
@@ -91,11 +91,11 @@ void CWordPaintMachine::PaintBody(const SharedPtrCWord& word, const CPointCoor2&
         }
         if (!overlay->get())
         {
-            CPoint psub{ SubpixelPositionControler::GetGlobalControler().GetSubpixel(p) };
+            const CPoint psub{ SubpixelPositionControler::GetGlobalControler().GetSubpixel(p) };
             OverlayKey overlay_key(*word, psub, trans_org2);
             overlay_key.UpdateHashValue();
-            OverlayMruCache* overlay_cache{ CacheManager::GetOverlayMruCache() };
-            POSITION pos{ overlay_cache->Lookup(overlay_key) };
+            OverlayMruCache* const overlay_cache{ CacheManager::GetOverlayMruCache() };
+            const POSITION pos{ overlay_cache->Lookup(overlay_key) };
             if (pos == nullptr)
             {
                 if (!word->DoPaint(psub, trans_org2, overlay, overlay_key))
@@ -118,7 +118,7 @@ void CWordPaintMachine::PaintBody(const SharedPtrCWord& word, const CPointCoor2&
     }
 }
 
-void CWordPaintMachine::PaintOutline(const SharedPtrCWord& word, const CPointCoor2& p, SharedPtrOverlay* overlay)
+void CWordPaintMachine::PaintOutline(const SharedPtrCWord& word, const CPointCoor2& p, SharedPtrOverlay* const overlay)
 {
     if (word->m_style.get().borderStyle == 0)
     {
@@ -133,14 +133,14 @@ void CWordPaintMachine::PaintOutline(const SharedPtrCWord& word, const CPointCoo
     }
 }
 
-void CWordPaintMachine::PaintShadow(const SharedPtrCWord& word, const CPointCoor2& p, SharedPtrOverlay* overlay)
+void CWordPaintMachine::PaintShadow(const SharedPtrCWord& word, const CPointCoor2& p, SharedPtrOverlay* const overlay)
 {
     PaintOutline(word, p, overlay);
 }
 
-void CWordPaintMachine::CreatePaintMachines(const SharedPtrCWord& word, const CPointCoor2& shadow_pos, const CPointCoor2& outline_pos, const CPointCoor2& body_pos, const CPointCoor2& org, SharedPtrOverlayPaintMachine* shadow, SharedPtrOverlayPaintMachine* outline, SharedPtrOverlayPaintMachine* body)
+void CWordPaintMachine::CreatePaintMachines(const SharedPtrCWord& word, const CPointCoor2& shadow_pos, const CPointCoor2& outline_pos, const CPointCoor2& body_pos, const CPointCoor2& org, SharedPtrOverlayPaintMachine* const shadow, SharedPtrOverlayPaintMachine* const outline, SharedPtrOverlayPaintMachine* const body)
 {
-    SharedCWordPaintMachine machine(DEBUG_NEW CWordPaintMachine());
+    const SharedCWordPaintMachine machine(DEBUG_NEW CWordPaintMachine());
     machine->m_word = word;
     if (shadow != nullptr)
     {
@@ -176,7 +176,7 @@ void CWordPaintMachine::CreatePaintMachines(const SharedPtrCWord& word, const CP
     }
 }
 
-void CWordPaintMachine::PaintBody(const SharedPtrCWord& word, const CPointCoor2& p, const CPointCoor2& org, SharedPtrOverlay* overlay)
+void CWordPaintMachine::PaintBody(const SharedPtrCWord& word, const CPointCoor2& p, const CPointCoor2& org, SharedPtrOverlay* const overlay)
 {
     CWordPaintMachine machine;
     machine.m_word = word;
@@ -208,14 +208,14 @@ void CWordPaintMachine::PaintBody(const SharedPtrCWord& word, const CPointCoor2&
 [[nodiscard]] OverlayKey* CWordPaintMachine::CreateBodyOverlayHashKey(const SharedPtrCWord& word, const CPointCoor2& p)
 {
     CPoint trans_org2{ m_trans_org };
-    bool need_transform{ word->NeedTransform() };
+    const bool need_transform{ word->NeedTransform() };
     if (!need_transform)
     {
         trans_org2.x = 0;
         trans_org2.y = 0;
     }
-    CPoint psub_true((p.x & SubpixelPositionControler::EIGHT_X_EIGHT_MASK), (p.y & SubpixelPositionControler::EIGHT_X_EIGHT_MASK));
-    OverlayKey* body_overlay_key{ DEBUG_NEW OverlayKey(*word, psub_true, trans_org2) };
+    const CPoint psub_true((p.x & SubpixelPositionControler::EIGHT_X_EIGHT_MASK), (p.y & SubpixelPositionControler::EIGHT_X_EIGHT_MASK));
+    OverlayKey* const body_overlay_key{ DEBUG_NEW OverlayKey(*word, psub_true, trans_org2) };
     body_overlay_key->UpdateHashValue();
     return body_overlay_key;
 }

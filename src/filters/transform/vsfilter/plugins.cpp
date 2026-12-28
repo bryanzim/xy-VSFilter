@@ -42,7 +42,7 @@
 
 #include <emmintrin.h>
 
-UINT_PTR CALLBACK OpenHookProc(HWND hDlg, UINT uiMsg, WPARAM wParam, LPARAM lParam);
+UINT_PTR CALLBACK OpenHookProc(HWND hDlg, const UINT uiMsg, WPARAM wParam, LPARAM lParam);
 
 using namespace DirectVobSubXyOptions;
 
@@ -118,7 +118,7 @@ namespace Plugin
             CAutoLock cAutoLock{ this };
             return m_fn;
         }
-        void SetFileName(CString fn)
+        void SetFileName(const CString fn)
         {
             CAutoLock cAutoLock{ this };
             m_fn = fn;
@@ -234,7 +234,7 @@ namespace Plugin
 
                 SetYuvMatrix(dst);
             }
-            CSize size{ dst.w, dst.h };
+            const CSize size{ dst.w, dst.h };
 
             if (!m_simple_provider)
             {
@@ -254,11 +254,11 @@ namespace Plugin
             {
                 CSize playres{ 0, 0 };
                 CLSID clsid;
-                CComQIPtr<IPersist> tmp{ m_pSubPicProvider };
+                const CComQIPtr<IPersist> tmp{ m_pSubPicProvider };
                 tmp->GetClassID(&clsid);
                 if (clsid == __uuidof(CRenderedTextSubtitle))
                 {
-                    CRenderedTextSubtitle* pRTS{ dynamic_cast<CRenderedTextSubtitle*>(static_cast<ISubPicProvider*>(m_pSubPicProvider)) };
+                    CRenderedTextSubtitle* const pRTS{ dynamic_cast<CRenderedTextSubtitle*>(static_cast<ISubPicProvider*>(m_pSubPicProvider)) };
                     playres = pRTS->m_dstScreenSize;
                 }
                 m_xy_size_opt[SIZE_ASS_PLAY_RESOLUTION] = playres;
@@ -296,7 +296,7 @@ namespace Plugin
 
             while (1)
             {
-                DWORD i{ WaitForMultipleObjects(handles.GetCount(), handles.GetData(), FALSE, 1000) };
+                const DWORD i{ WaitForMultipleObjects(handles.GetCount(), handles.GetData(), FALSE, 1000) };
 
                 if (WAIT_OBJECT_0 == i)
                 {
@@ -315,7 +315,7 @@ namespace Plugin
                         {
                             fs.m_mtime = fs2.m_mtime;
 
-                            if (CComQIPtr<ISubStream> pSubStream{ m_pSubPicProvider })
+                            if (const CComQIPtr<ISubStream> pSubStream{ m_pSubPicProvider })
                             {
                                 CAutoLock cAutoLock(&m_csSubLock);
                                 pSubStream->Reload();
@@ -325,13 +325,13 @@ namespace Plugin
                 }
                 else if (WAIT_TIMEOUT == i)
                 {
-                    CString fn2{ GetFileName() };
+                    const CString fn2{ GetFileName() };
 
                     if (fn != fn2)
                     {
                         CPath p{ fn2 };
                         p.RemoveFileSpec();
-                        HANDLE h{ FindFirstChangeNotification(p, FALSE, FILE_NOTIFY_CHANGE_LAST_WRITE) };
+                        const HANDLE h{ FindFirstChangeNotification(p, FALSE, FILE_NOTIFY_CHANGE_LAST_WRITE) };
                         if (h != INVALID_HANDLE_VALUE)
                         {
                             fn = fn2;
@@ -374,7 +374,7 @@ namespace Plugin
             SetFileName(_T(""));
             m_pSubPicProvider = nullptr;
 
-            if (CVobSubFile* vsf = new CVobSubFile(&m_csSubLock))
+            if (CVobSubFile* vsf{ new CVobSubFile(&m_csSubLock) })
             {
                 m_pSubPicProvider = static_cast<ISubPicProvider*>(vsf);
                 if (vsf->Open(CString(fn)))
@@ -396,7 +396,7 @@ namespace Plugin
         int m_CharSet;
 
     public:
-        explicit CTextSubFilter(CString fn = _T(""), int CharSet = DEFAULT_CHARSET, float fps = -1)
+        explicit CTextSubFilter(CString fn = _T(""), const int CharSet = DEFAULT_CHARSET, const float fps = -1)
             : m_CharSet(CharSet)
         {
             m_fps = fps;
@@ -415,7 +415,7 @@ namespace Plugin
 
             if (!m_pSubPicProvider)
             {
-                if (ssf::CRenderer* ssf = new ssf::CRenderer(&m_csSubLock))
+                if (ssf::CRenderer* ssf{ new ssf::CRenderer(&m_csSubLock) })
                 {
                     m_pSubPicProvider = static_cast<ISubPicProvider*>(ssf);
                     if (ssf->Open(CString(fn)))
@@ -431,7 +431,7 @@ namespace Plugin
 
             if (!m_pSubPicProvider)
             {
-                if (CRenderedTextSubtitle* rts = new CRenderedTextSubtitle(&m_csSubLock))
+                if (CRenderedTextSubtitle* rts{ new CRenderedTextSubtitle(&m_csSubLock) })
                 {
                     rts->SetTextRendererMode(NormalizeTextRendererMode(m_xy_int_opt[INT_TEXT_RENDERER_MODE]));
                     m_pSubPicProvider = static_cast<ISubPicProvider*>(rts);
@@ -453,7 +453,7 @@ namespace Plugin
         }
     };
 
-    static void FormatFilterLabel(char* str, const int maxlen, const CStringA& name, const bool withCharset, const int charset)
+    static void FormatFilterLabel(char* const str, const int maxlen, const CStringA& name, const bool withCharset, const int charset)
     {
         if ((str == nullptr) || (maxlen <= 0))
         {
@@ -511,13 +511,13 @@ namespace Plugin
             }
 
             [[nodiscard]] virtual int ConfigProc(FilterActivation* fa, const FilterFunctions* ff, HWND hwnd) = 0;
-            virtual void FormatLabel(char* str, int maxlen) = 0;
+            virtual void FormatLabel(char* str, const int maxlen) = 0;
             // Hosts older than VirtualDub 1.6 pass no length. Their buffer is 128 bytes.
-            void StringProc(const FilterActivation* fa, const FilterFunctions* ff, char* str)
+            void StringProc(const FilterActivation* const fa, const FilterFunctions* const ff, char* const str)
             {
                 FormatLabel(str, 128);
             }
-            [[nodiscard]] virtual bool FssProc(FilterActivation* fa, const FilterFunctions* ff, char* buf, int buflen) = 0;
+            [[nodiscard]] virtual bool FssProc(FilterActivation* fa, const FilterFunctions* ff, char* buf, const int buflen) = 0;
         };
 
         class CVobSubVirtualDubFilter : public CVobSubFilter, public CVirtualDubFilter
@@ -541,12 +541,12 @@ namespace Plugin
                 return Open(fd.GetPathName()) ? 0 : 1;
             }
 
-            void FormatLabel(char* str, int maxlen) override
+            void FormatLabel(char* str, const int maxlen) override
             {
                 FormatFilterLabel(str, maxlen, CStringA(GetFileName()), false, 0);
             }
 
-            [[nodiscard]] bool FssProc(FilterActivation* fa, const FilterFunctions* ff, char* buf, int buflen) override
+            [[nodiscard]] bool FssProc(FilterActivation* fa, const FilterFunctions* ff, char* buf, const int buflen) override
             {
                 CStringA fn(GetFileName());
                 fn.Replace("\\", "\\\\");
@@ -558,14 +558,14 @@ namespace Plugin
         class CTextSubVirtualDubFilter : public CTextSubFilter, public CVirtualDubFilter
         {
         public:
-            explicit CTextSubVirtualDubFilter(CString fn = _T(""), int CharSet = DEFAULT_CHARSET)
+            explicit CTextSubVirtualDubFilter(CString fn = _T(""), const int CharSet = DEFAULT_CHARSET)
                 : CTextSubFilter(fn, CharSet) {}
 
             [[nodiscard]] int ConfigProc(FilterActivation* fa, const FilterFunctions* ff, HWND hwnd) override
             {
                 AFX_MANAGE_STATE(AfxGetStaticModuleState());
 
-                const TCHAR formats[] = _T("TextSub files (*.sub;*.srt;*.smi;*.ssa;*.ass;*.xss;*.psb;*.txt)|*.sub;*.srt;*.smi;*.ssa;*.ass;*.xss;*.psb;*.txt||");
+                const TCHAR* const formats{ _T("TextSub files (*.sub;*.srt;*.smi;*.ssa;*.ass;*.xss;*.psb;*.txt)|*.sub;*.srt;*.smi;*.ssa;*.ass;*.xss;*.psb;*.txt||") };
                 CFileDialog fd(TRUE, nullptr, GetFileName(), OFN_EXPLORER | OFN_ENABLESIZING | OFN_HIDEREADONLY | OFN_ENABLETEMPLATE | OFN_ENABLEHOOK,
                                formats, CWnd::FromHandle(hwnd), sizeof(OPENFILENAME));
 
@@ -582,12 +582,12 @@ namespace Plugin
                 return Open(fd.GetPathName(), fd.m_pOFN->lCustData) ? 0 : 1;
             }
 
-            void FormatLabel(char* str, int maxlen) override
+            void FormatLabel(char* str, const int maxlen) override
             {
                 FormatFilterLabel(str, maxlen, CStringA(GetFileName()), true, GetCharSet());
             }
 
-            [[nodiscard]] bool FssProc(FilterActivation* fa, const FilterFunctions* ff, char* buf, int buflen) override
+            [[nodiscard]] bool FssProc(FilterActivation* fa, const FilterFunctions* ff, char* buf, const int buflen) override
             {
                 CStringA fn(GetFileName());
                 fn.Replace("\\", "\\\\");
@@ -596,71 +596,71 @@ namespace Plugin
             }
         };
 
-        [[nodiscard]] int vobsubInitProc(FilterActivation* fa, const FilterFunctions* ff)
+        [[nodiscard]] int vobsubInitProc(FilterActivation* const fa, const FilterFunctions* const ff)
         {
             *reinterpret_cast<CVirtualDubFilter**>(fa->filter_data) = DEBUG_NEW CVobSubVirtualDubFilter{};
             return !(*reinterpret_cast<CVirtualDubFilter**>(fa->filter_data));
         }
 
-        [[nodiscard]] int textsubInitProc(FilterActivation* fa, const FilterFunctions* ff)
+        [[nodiscard]] int textsubInitProc(FilterActivation* const fa, const FilterFunctions* const ff)
         {
             *reinterpret_cast<CVirtualDubFilter**>(fa->filter_data) = DEBUG_NEW CTextSubVirtualDubFilter{};
             return !(*reinterpret_cast<CVirtualDubFilter**>(fa->filter_data));
         }
 
-        void baseDeinitProc(FilterActivation* fa, const FilterFunctions* ff)
+        void baseDeinitProc(FilterActivation* const fa, const FilterFunctions* const ff)
 
         {
             CVirtualDubFilter* f{ *reinterpret_cast<CVirtualDubFilter**>(fa->filter_data) };
             SAFE_DELETE(f);
         }
 
-        [[nodiscard]] int baseRunProc(const FilterActivation* fa, const FilterFunctions* ff)
+        [[nodiscard]] int baseRunProc(const FilterActivation* const fa, const FilterFunctions* const ff)
         {
-            CVirtualDubFilter* f{ *reinterpret_cast<CVirtualDubFilter**>(fa->filter_data) };
+            CVirtualDubFilter* const f{ *reinterpret_cast<CVirtualDubFilter**>(fa->filter_data) };
             return f ? f->RunProc(fa, ff) : 1;
         }
 
-        [[nodiscard]] long baseParamProc(FilterActivation* fa, const FilterFunctions* ff)
+        [[nodiscard]] long baseParamProc(FilterActivation* const fa, const FilterFunctions* const ff)
 
         {
-            CVirtualDubFilter* f{ *reinterpret_cast<CVirtualDubFilter**>(fa->filter_data) };
+            CVirtualDubFilter* const f{ *reinterpret_cast<CVirtualDubFilter**>(fa->filter_data) };
             return f ? f->ParamProc(fa, ff) : 1;
         }
 
-        [[nodiscard]] int baseConfigProc(FilterActivation* fa, const FilterFunctions* ff, const HWND hwnd)
+        [[nodiscard]] int baseConfigProc(FilterActivation* const fa, const FilterFunctions* const ff, const HWND hwnd)
         {
-            CVirtualDubFilter* f{ *reinterpret_cast<CVirtualDubFilter**>(fa->filter_data) };
+            CVirtualDubFilter* const f{ *reinterpret_cast<CVirtualDubFilter**>(fa->filter_data) };
             return f ? f->ConfigProc(fa, ff, hwnd) : 1;
         }
 
-        void baseStringProc(const FilterActivation* fa, const FilterFunctions* ff, char* str)
+        void baseStringProc(const FilterActivation* const fa, const FilterFunctions* const ff, char* const str)
         {
-            CVirtualDubFilter* f{ *reinterpret_cast<CVirtualDubFilter**>(fa->filter_data) };
+            CVirtualDubFilter* const f{ *reinterpret_cast<CVirtualDubFilter**>(fa->filter_data) };
             if (f)
             {
                 f->StringProc(fa, ff, str);
             }
         }
 
-        void baseStringProc2(const FilterActivation* fa, const FilterFunctions* ff, char* str, const int maxlen)
+        void baseStringProc2(const FilterActivation* const fa, const FilterFunctions* const ff, char* const str, const int maxlen)
         {
-            CVirtualDubFilter* f{ *reinterpret_cast<CVirtualDubFilter**>(fa->filter_data) };
+            CVirtualDubFilter* const f{ *reinterpret_cast<CVirtualDubFilter**>(fa->filter_data) };
             if (f)
             {
                 f->FormatLabel(str, maxlen);
             }
         }
 
-        [[nodiscard]] bool baseFssProc(FilterActivation* fa, const FilterFunctions* ff, char* buf, const int buflen)
+        [[nodiscard]] bool baseFssProc(FilterActivation* const fa, const FilterFunctions* const ff, char* const buf, const int buflen)
         {
-            CVirtualDubFilter* f{ *reinterpret_cast<CVirtualDubFilter**>(fa->filter_data) };
+            CVirtualDubFilter* const f{ *reinterpret_cast<CVirtualDubFilter**>(fa->filter_data) };
             return f ? f->FssProc(fa, ff, buf, buflen) : false;
         }
 
-        CScriptValue vobsubScriptConfig(IScriptInterpreter* isi, void* lpVoid, CScriptValue* argv, const int argc)
+        CScriptValue vobsubScriptConfig(IScriptInterpreter* const isi, void* const lpVoid, CScriptValue* const argv, const int argc)
         {
-            FilterActivation* fa{ reinterpret_cast<FilterActivation*>(lpVoid) };
+            FilterActivation* const fa{ reinterpret_cast<FilterActivation*>(lpVoid) };
             CVirtualDubFilter* f{ *reinterpret_cast<CVirtualDubFilter**>(fa->filter_data) };
             if (f)
             {
@@ -671,9 +671,9 @@ namespace Plugin
             return {};
         }
 
-        CScriptValue textsubScriptConfig(IScriptInterpreter* isi, void* lpVoid, CScriptValue* argv, const int argc)
+        CScriptValue textsubScriptConfig(IScriptInterpreter* const isi, void* const lpVoid, CScriptValue* const argv, const int argc)
         {
-            FilterActivation* fa{ reinterpret_cast<FilterActivation*>(lpVoid) };
+            FilterActivation* const fa{ reinterpret_cast<FilterActivation*>(lpVoid) };
             CVirtualDubFilter* f{ *reinterpret_cast<CVirtualDubFilter**>(fa->filter_data) };
             if (f)
             {
@@ -689,7 +689,7 @@ namespace Plugin
             {                                            nullptr,                     nullptr,                 nullptr },
         };
 
-        CScriptObject vobsub_obj = {
+        CScriptObject vobsub_obj{
             nullptr, vobsub_func_defs, nullptr
         };
 
@@ -721,7 +721,7 @@ namespace Plugin
             {                                             nullptr,                     nullptr,                  nullptr },
         };
 
-        CScriptObject textsub_obj = {
+        CScriptObject textsub_obj{
             nullptr, textsub_func_defs, nullptr
         };
 
@@ -751,7 +751,7 @@ namespace Plugin
         static FilterDefinition* fd_vobsub;
         static FilterDefinition* fd_textsub;
 
-        extern "C" __declspec(dllexport) int __cdecl VirtualdubFilterModuleInit2(FilterModule* fm, const FilterFunctions* ff, int& vdfd_ver, int& vdfd_compat)
+        extern "C" __declspec(dllexport) int __cdecl VirtualdubFilterModuleInit2(FilterModule* const fm, const FilterFunctions* const ff, int& vdfd_ver, int& vdfd_compat)
         {
             fd_vobsub = ff->addFilter(fm, &filterDef_vobsub, sizeof(FilterDefinition));
             if (!fd_vobsub)
@@ -770,7 +770,7 @@ namespace Plugin
             return 0;
         }
 
-        extern "C" __declspec(dllexport) void __cdecl VirtualdubFilterModuleDeinit(FilterModule* fm, const FilterFunctions* ff)
+        extern "C" __declspec(dllexport) void __cdecl VirtualdubFilterModuleDeinit(FilterModule* const fm, const FilterFunctions* const ff)
         {
             ff->removeFilter(fd_textsub);
             ff->removeFilter(fd_vobsub);
@@ -814,13 +814,13 @@ namespace Plugin
             }
 
             [[nodiscard]] virtual int ConfigProc(VDXFilterActivation* fa, const VDXFilterFunctions* ff, VDXHWND hwnd) = 0;
-            virtual void FormatLabel(char* str, int maxlen) = 0;
+            virtual void FormatLabel(char* str, const int maxlen) = 0;
             // Hosts older than VirtualDub 1.6 pass no length. Their buffer is 128 bytes.
-            void StringProc(const VDXFilterActivation* fa, const VDXFilterFunctions* ff, char* str)
+            void StringProc(const VDXFilterActivation* const fa, const VDXFilterFunctions* const ff, char* const str)
             {
                 FormatLabel(str, 128);
             }
-            [[nodiscard]] virtual bool FssProc(VDXFilterActivation* fa, const VDXFilterFunctions* ff, char* buf, int buflen) = 0;
+            [[nodiscard]] virtual bool FssProc(VDXFilterActivation* fa, const VDXFilterFunctions* ff, char* buf, const int buflen) = 0;
         };
 
         class CVobSubVirtualDubFilter : public CVobSubFilter, public CVirtualDubFilter
@@ -844,12 +844,12 @@ namespace Plugin
                 return Open(fd.GetPathName()) ? 0 : 1;
             }
 
-            void FormatLabel(char* str, int maxlen) override
+            void FormatLabel(char* str, const int maxlen) override
             {
                 FormatFilterLabel(str, maxlen, CStringA(GetFileName()), false, 0);
             }
 
-            [[nodiscard]] bool FssProc(VDXFilterActivation* fa, const VDXFilterFunctions* ff, char* buf, int buflen) override
+            [[nodiscard]] bool FssProc(VDXFilterActivation* fa, const VDXFilterFunctions* ff, char* buf, const int buflen) override
             {
                 CStringA fn(GetFileName());
                 fn.Replace("\\", "\\\\");
@@ -861,7 +861,7 @@ namespace Plugin
         class CTextSubVirtualDubFilter : public CTextSubFilter, public CVirtualDubFilter
         {
         public:
-            explicit CTextSubVirtualDubFilter(CString fn = _T(""), int CharSet = DEFAULT_CHARSET)
+            explicit CTextSubVirtualDubFilter(CString fn = _T(""), const int CharSet = DEFAULT_CHARSET)
                 : CTextSubFilter(fn, CharSet) {}
 
             [[nodiscard]] int ConfigProc(VDXFilterActivation* fa, const VDXFilterFunctions* ff, VDXHWND hwnd) override
@@ -870,7 +870,7 @@ namespace Plugin
 
                 /* off encoding changing */
 #ifndef _DEBUG
-                const TCHAR formats[] = _T("TextSub files (*.sub;*.srt;*.smi;*.ssa;*.ass;*.xss;*.psb;*.txt)|*.sub;*.srt;*.smi;*.ssa;*.ass;*.xss;*.psb;*.txt||");
+                const TCHAR* const formats{ _T("TextSub files (*.sub;*.srt;*.smi;*.ssa;*.ass;*.xss;*.psb;*.txt)|*.sub;*.srt;*.smi;*.ssa;*.ass;*.xss;*.psb;*.txt||") };
                 CFileDialog fd(TRUE, nullptr, GetFileName(), OFN_EXPLORER | OFN_ENABLESIZING | OFN_HIDEREADONLY | OFN_ENABLETEMPLATE | OFN_ENABLEHOOK,
                                formats, CWnd::FromHandle(reinterpret_cast<HWND>(hwnd)), sizeof(OPENFILENAME));
 
@@ -879,7 +879,7 @@ namespace Plugin
                 fd.m_pOFN->lpfnHook = static_cast<LPOFNHOOKPROC>(OpenHookProc);
                 fd.m_pOFN->lCustData = static_cast<LPARAM>(DEFAULT_CHARSET);
 #else
-                const TCHAR formats[] = _T("TextSub files (*.sub;*.srt;*.smi;*.ssa;*.ass;*.xss;*.psb;*.txt)|*.sub;*.srt;*.smi;*.ssa;*.ass;*.xss;*.psb;*.txt||");
+                const TCHAR* const formats{ _T("TextSub files (*.sub;*.srt;*.smi;*.ssa;*.ass;*.xss;*.psb;*.txt)|*.sub;*.srt;*.smi;*.ssa;*.ass;*.xss;*.psb;*.txt||") };
                 CFileDialog fd(TRUE, nullptr, GetFileName(), OFN_ENABLESIZING | OFN_HIDEREADONLY,
                                formats, CWnd::FromHandle(reinterpret_cast<HWND>(hwnd)), sizeof(OPENFILENAME));
 #endif
@@ -891,12 +891,12 @@ namespace Plugin
                 return Open(fd.GetPathName(), fd.m_pOFN->lCustData) ? 0 : 1;
             }
 
-            void FormatLabel(char* str, int maxlen) override
+            void FormatLabel(char* str, const int maxlen) override
             {
                 FormatFilterLabel(str, maxlen, CStringA(GetFileName()), true, GetCharSet());
             }
 
-            [[nodiscard]] bool FssProc(VDXFilterActivation* fa, const VDXFilterFunctions* ff, char* buf, int buflen) override
+            [[nodiscard]] bool FssProc(VDXFilterActivation* fa, const VDXFilterFunctions* ff, char* buf, const int buflen) override
             {
                 CStringA fn(GetFileName());
                 fn.Replace("\\", "\\\\");
@@ -905,69 +905,69 @@ namespace Plugin
             }
         };
 
-        [[nodiscard]] int vobsubInitProc(VDXFilterActivation* fa, const VDXFilterFunctions* ff)
+        [[nodiscard]] int vobsubInitProc(VDXFilterActivation* const fa, const VDXFilterFunctions* const ff)
         {
             return ((*reinterpret_cast<CVirtualDubFilter**>(fa->filter_data) = DEBUG_NEW CVobSubVirtualDubFilter()) == nullptr);
         }
 
-        [[nodiscard]] int textsubInitProc(VDXFilterActivation* fa, const VDXFilterFunctions* ff)
+        [[nodiscard]] int textsubInitProc(VDXFilterActivation* const fa, const VDXFilterFunctions* const ff)
         {
             return ((*reinterpret_cast<CVirtualDubFilter**>(fa->filter_data) = DEBUG_NEW CTextSubVirtualDubFilter()) == nullptr);
         }
 
-        void baseDeinitProc(VDXFilterActivation* fa, const VDXFilterFunctions* ff)
+        void baseDeinitProc(VDXFilterActivation* const fa, const VDXFilterFunctions* const ff)
 
         {
             CVirtualDubFilter* f{ *reinterpret_cast<CVirtualDubFilter**>(fa->filter_data) };
             SAFE_DELETE(f);
         }
 
-        [[nodiscard]] int baseRunProc(const VDXFilterActivation* fa, const VDXFilterFunctions* ff)
+        [[nodiscard]] int baseRunProc(const VDXFilterActivation* const fa, const VDXFilterFunctions* const ff)
         {
-            CVirtualDubFilter* f{ *reinterpret_cast<CVirtualDubFilter**>(fa->filter_data) };
+            CVirtualDubFilter* const f{ *reinterpret_cast<CVirtualDubFilter**>(fa->filter_data) };
             return f ? f->RunProc(fa, ff) : 1;
         }
 
-        [[nodiscard]] long baseParamProc(VDXFilterActivation* fa, const VDXFilterFunctions* ff)
+        [[nodiscard]] long baseParamProc(VDXFilterActivation* const fa, const VDXFilterFunctions* const ff)
 
         {
-            CVirtualDubFilter* f{ *reinterpret_cast<CVirtualDubFilter**>(fa->filter_data) };
+            CVirtualDubFilter* const f{ *reinterpret_cast<CVirtualDubFilter**>(fa->filter_data) };
             return f ? f->ParamProc(fa, ff) : 1;
         }
 
-        [[nodiscard]] int baseConfigProc(VDXFilterActivation* fa, const VDXFilterFunctions* ff, const VDXHWND hwnd)
+        [[nodiscard]] int baseConfigProc(VDXFilterActivation* const fa, const VDXFilterFunctions* const ff, const VDXHWND hwnd)
         {
-            CVirtualDubFilter* f{ *reinterpret_cast<CVirtualDubFilter**>(fa->filter_data) };
+            CVirtualDubFilter* const f{ *reinterpret_cast<CVirtualDubFilter**>(fa->filter_data) };
             return f ? f->ConfigProc(fa, ff, hwnd) : 1;
         }
 
-        void baseStringProc(const VDXFilterActivation* fa, const VDXFilterFunctions* ff, char* str)
+        void baseStringProc(const VDXFilterActivation* const fa, const VDXFilterFunctions* const ff, char* const str)
         {
-            CVirtualDubFilter* f{ *reinterpret_cast<CVirtualDubFilter**>(fa->filter_data) };
+            CVirtualDubFilter* const f{ *reinterpret_cast<CVirtualDubFilter**>(fa->filter_data) };
             if (f)
             {
                 f->StringProc(fa, ff, str);
             }
         }
 
-        void baseStringProc2(const VDXFilterActivation* fa, const VDXFilterFunctions* ff, char* str, const int maxlen)
+        void baseStringProc2(const VDXFilterActivation* const fa, const VDXFilterFunctions* const ff, char* const str, const int maxlen)
         {
-            CVirtualDubFilter* f{ *reinterpret_cast<CVirtualDubFilter**>(fa->filter_data) };
+            CVirtualDubFilter* const f{ *reinterpret_cast<CVirtualDubFilter**>(fa->filter_data) };
             if (f)
             {
                 f->FormatLabel(str, maxlen);
             }
         }
 
-        [[nodiscard]] bool baseFssProc(VDXFilterActivation* fa, const VDXFilterFunctions* ff, char* buf, const int buflen)
+        [[nodiscard]] bool baseFssProc(VDXFilterActivation* const fa, const VDXFilterFunctions* const ff, char* const buf, const int buflen)
         {
-            CVirtualDubFilter* f{ *reinterpret_cast<CVirtualDubFilter**>(fa->filter_data) };
+            CVirtualDubFilter* const f{ *reinterpret_cast<CVirtualDubFilter**>(fa->filter_data) };
             return f ? f->FssProc(fa, ff, buf, buflen) : false;
         }
 
-        VDXScriptValue vobsubScriptConfig(IVDXScriptInterpreter* isi, void* lpVoid, VDXScriptValue* argv, const int argc)
+        VDXScriptValue vobsubScriptConfig(IVDXScriptInterpreter* const isi, void* const lpVoid, VDXScriptValue* const argv, const int argc)
         {
-            VDXFilterActivation* fa{ reinterpret_cast<VDXFilterActivation*>(lpVoid) };
+            VDXFilterActivation* const fa{ reinterpret_cast<VDXFilterActivation*>(lpVoid) };
             CVirtualDubFilter* f{ *reinterpret_cast<CVirtualDubFilter**>(fa->filter_data) };
             if (f)
             {
@@ -978,9 +978,9 @@ namespace Plugin
             return {};
         }
 
-        VDXScriptValue textsubScriptConfig(IVDXScriptInterpreter* isi, void* lpVoid, VDXScriptValue* argv, const int argc)
+        VDXScriptValue textsubScriptConfig(IVDXScriptInterpreter* const isi, void* const lpVoid, VDXScriptValue* const argv, const int argc)
         {
-            VDXFilterActivation* fa{ reinterpret_cast<VDXFilterActivation*>(lpVoid) };
+            VDXFilterActivation* const fa{ reinterpret_cast<VDXFilterActivation*>(lpVoid) };
             CVirtualDubFilter* f{ *reinterpret_cast<CVirtualDubFilter**>(fa->filter_data) };
             if (f)
             {
@@ -996,7 +996,7 @@ namespace Plugin
             {                                                    nullptr,                     nullptr,                 nullptr },
         };
 
-        VDXScriptObject vobsub_obj = {
+        VDXScriptObject vobsub_obj{
             nullptr, vobsub_func_defs, nullptr
         };
 
@@ -1038,7 +1038,7 @@ namespace Plugin
             {                                                     nullptr,                     nullptr,                  nullptr },
         };
 
-        VDXScriptObject textsub_obj = {
+        VDXScriptObject textsub_obj{
             nullptr, textsub_func_defs, nullptr
         };
 
@@ -1078,7 +1078,7 @@ namespace Plugin
         static VDXFilterDefinition* fd_vobsub;
         static VDXFilterDefinition* fd_textsub;
 
-        extern "C" __declspec(dllexport) int __cdecl VirtualdubFilterModuleInit2(VDXFilterModule* fm, const VDXFilterFunctions* ff, int& vdfd_ver, int& vdfd_compat)
+        extern "C" __declspec(dllexport) int __cdecl VirtualdubFilterModuleInit2(VDXFilterModule* const fm, const VDXFilterFunctions* const ff, int& vdfd_ver, int& vdfd_compat)
         {
             if (((fd_vobsub = ff->addFilter(fm, &filterDef_vobsub, sizeof(VDXFilterDefinition))) == nullptr) || ((fd_textsub = ff->addFilter(fm, &filterDef_textsub, sizeof(VDXFilterDefinition))) == nullptr))
             {
@@ -1091,7 +1091,7 @@ namespace Plugin
             return 0;
         }
 
-        extern "C" __declspec(dllexport) void __cdecl VirtualdubFilterModuleDeinit(VDXFilterModule* fm, const VDXFilterFunctions* ff)
+        extern "C" __declspec(dllexport) void __cdecl VirtualdubFilterModuleDeinit(VDXFilterModule* const fm, const VDXFilterFunctions* const ff)
         {
 #if defined(__clang__)
 #pragma clang diagnostic push
@@ -1132,7 +1132,7 @@ namespace Plugin
         public:
             VFRTranslator* vfr;
 
-            CAvisynthFilter(PClip c, IScriptEnvironment* env, bool _useRGBAwhenRGB32, VFRTranslator* _vfr = 0)
+            CAvisynthFilter(const PClip c, IScriptEnvironment* const env, const bool _useRGBAwhenRGB32, VFRTranslator* _vfr = 0)
                 : GenericVideoFilter(c), useRGBAwhenRGB32(_useRGBAwhenRGB32), vfr(_vfr)
             {
                 const bool doYV16asYUY2{ false };         // hey, we have native YV16 now
@@ -1253,7 +1253,7 @@ namespace Plugin
                             u = reinterpret_cast<const ::std::uint16_t*>(srcu)[x];
                             v = reinterpret_cast<const ::std::uint16_t*>(srcv)[x];
                         }
-                        ::std::uint32_t uv = (v << 16) | u;
+                        ::std::uint32_t uv{ static_cast<::std::uint32_t>((v << 16) | u) };
                         reinterpret_cast<::std::uint32_t*>(pdst)[x] = uv;
                     }
                     srcu += pitchUV;
@@ -1297,7 +1297,7 @@ namespace Plugin
                             u = reinterpret_cast<const ::std::uint16_t*>(srcu)[x];
                             v = reinterpret_cast<const ::std::uint16_t*>(srcv)[x];
                         }
-                        ::std::uint32_t uv = (v << 16) | u;
+                        ::std::uint32_t uv{ static_cast<::std::uint32_t>((v << 16) | u) };
                         reinterpret_cast<::std::uint32_t*>(pdst)[x] = uv;
                     }
                     srcu += pitchUV;
@@ -1362,7 +1362,7 @@ namespace Plugin
             }
 
             template <bool shift6, bool hasSSE41>
-            static void prepare_from_interleaved_uv_sse2(::std::uint8_t* pdstu, ::std::uint8_t* pdstv, int pitchUV, const ::std::uint8_t* src, int srcpitch, int width, int height)
+            static void prepare_from_interleaved_uv_sse2(::std::uint8_t* pdstu, ::std::uint8_t* pdstv, const int pitchUV, const ::std::uint8_t* src, const int srcpitch, const int width, const int height)
             {
                 const int modw{ (width / 8) * 8 };
                 auto mask0000FFFF{ _mm_set1_epi32(0x0000FFFF) };
@@ -1500,8 +1500,8 @@ namespace Plugin
                 }
             }
 
-            void convYUY2to422(const ::std::uint8_t* src, ::std::uint8_t* py, ::std::uint8_t* pu,
-                               ::std::uint8_t* pv, const int pitch1, const int pitch2Y, const int pitch2UV, const int width, const int height, const bool useSSE2)
+            void convYUY2to422(const ::std::uint8_t* const src, ::std::uint8_t* const py, ::std::uint8_t* const pu,
+                               ::std::uint8_t* const pv, const int pitch1, const int pitch2Y, const int pitch2UV, const int width, const int height, const bool useSSE2)
             {
                 if (useSSE2)
                 {
@@ -1513,8 +1513,8 @@ namespace Plugin
                 }
             }
 
-            void conv422toYUY2(const ::std::uint8_t* py, const ::std::uint8_t* pu, const ::std::uint8_t* pv,
-                               ::std::uint8_t* dst, const int pitch1Y, const int pitch1UV, const int pitch2, const int width, const int height, const bool useSSE2)
+            void conv422toYUY2(const ::std::uint8_t* const py, const ::std::uint8_t* const pu, const ::std::uint8_t* const pv,
+                               ::std::uint8_t* const dst, const int pitch1Y, const int pitch1UV, const int pitch2, const int width, const int height, const bool useSSE2)
             {
                 if (useSSE2)
                 {
@@ -1526,7 +1526,7 @@ namespace Plugin
                 }
             }
 
-            void ReadAvisynthFrameColor(IScriptEnvironment* env, const PVideoFrame& frame)
+            void ReadAvisynthFrameColor(IScriptEnvironment* const env, const PVideoFrame& frame)
             {
                 m_frame_matrix_valid = false;
                 m_frame_range_valid = false;
@@ -1535,7 +1535,7 @@ namespace Plugin
                     return;
                 }
 
-                const AVSMap* props{ env->getFramePropsRO(frame) };
+                const AVSMap* const props{ env->getFramePropsRO(frame) };
                 if (props == nullptr)
                 {
                     return;
@@ -1605,8 +1605,8 @@ namespace Plugin
 
                 dst.type = msp_type;
 
-                bool semi_packed_p10{ (vi.pixel_type == VideoInfo::CS_YUV420P10) || (vi.pixel_type == VideoInfo::CS_YUV422P10) };
-                bool semi_packed_p16{ (vi.pixel_type == VideoInfo::CS_YUV420P16) || (vi.pixel_type == VideoInfo::CS_YUV422P16) };
+                const bool semi_packed_p10{ (vi.pixel_type == VideoInfo::CS_YUV420P10) || (vi.pixel_type == VideoInfo::CS_YUV422P10) };
+                const bool semi_packed_p16{ (vi.pixel_type == VideoInfo::CS_YUV420P16) || (vi.pixel_type == VideoInfo::CS_YUV422P16) };
 
                 // PF todo: check what to put here for 10 bits? 10 or 16? Now pitch/dst.w would
                 // dst.bpp = dst.pitch / dst.w * 8; //vi.BitsPerPixel();
@@ -1640,8 +1640,8 @@ namespace Plugin
                 if (semi_packed_p10 || semi_packed_p16)
                 {
                     VideoInfo vi2{ vi };
-                    int cheight{ vi.height >> vi.GetPlaneHeightSubsampling(PLANAR_U) };
-                    int cwidth{ vi.width >> vi.GetPlaneWidthSubsampling(PLANAR_U) };
+                    const int cheight{ vi.height >> vi.GetPlaneHeightSubsampling(PLANAR_U) };
+                    const int cwidth{ vi.width >> vi.GetPlaneWidthSubsampling(PLANAR_U) };
                     vi2.height = vi.height + cheight;
                     vi2.pixel_type = semi_packed_p16 ? VideoInfo::CS_Y16 : VideoInfo::CS_Y10;
                     buffer = env->NewVideoFrame(vi2);
@@ -1649,9 +1649,9 @@ namespace Plugin
                     pdst_save = pdst;
 
                     // luma
-                    int pitch{ buffer->GetPitch() };
-                    int srcpitch{ frame->GetPitch() };
-                    const BYTE* src{ frame->GetReadPtr() };
+                    const int pitch{ buffer->GetPitch() };
+                    const int srcpitch{ frame->GetPitch() };
+                    const BYTE* const src{ frame->GetReadPtr() };
                     if (semi_packed_p16)
                     {
                         // no shift, native copy
@@ -1673,9 +1673,9 @@ namespace Plugin
                     pdst += pitch * vi.height;
 
                     // Chroma
-                    int pitchUV{ frame->GetPitch(PLANAR_U) };
-                    const BYTE* srcu{ frame->GetReadPtr(PLANAR_U) };
-                    const BYTE* srcv{ frame->GetReadPtr(PLANAR_V) };
+                    const int pitchUV{ frame->GetPitch(PLANAR_U) };
+                    const BYTE* const srcu{ frame->GetReadPtr(PLANAR_U) };
+                    const BYTE* const srcv{ frame->GetReadPtr(PLANAR_V) };
 
                     if (sse2)
                     {
@@ -1715,11 +1715,11 @@ namespace Plugin
                     vi2.width = vi.width * 2;          // YUYV
                     vi2.pixel_type = VideoInfo::CS_Y8; // single YUY2 buffer
                     buffer = env->NewVideoFrame(vi2);
-                    BYTE* pdst{ buffer->GetWritePtr() };
+                    BYTE* const pdst{ buffer->GetWritePtr() };
                     pdst_save = pdst;
 
                     // luma
-                    int dstpitch{ buffer->GetPitch() };
+                    const int dstpitch{ buffer->GetPitch() };
                     conv422toYUY2(frame->GetReadPtr(PLANAR_Y), frame->GetReadPtr(PLANAR_U), frame->GetReadPtr(PLANAR_V),
                                   buffer->GetWritePtr(),
                                   frame->GetPitch(PLANAR_Y), frame->GetPitch(PLANAR_U), dstpitch,
@@ -1754,7 +1754,7 @@ namespace Plugin
                 }
 
                 // Common part
-                float fps{ m_fps > 0 ? m_fps : static_cast<float>(vi.fps_numerator) / vi.fps_denominator };
+                const float fps{ m_fps > 0 ? m_fps : static_cast<float>(vi.fps_numerator) / vi.fps_denominator };
 
                 REFERENCE_TIME timestamp;
 
@@ -1777,10 +1777,10 @@ namespace Plugin
                 {
                     // convert semi packed formats back to Avisynth YUV420P10 and P16 formats
                     BYTE* src{ pdst_save }; // dst.bits;
-                    PVideoFrame dst_frame{ has_at_least_v8 ? env->NewVideoFrameP(vi, &frame) : env->NewVideoFrame(vi) };
-                    BYTE* pdst{ dst_frame->GetWritePtr() };
+                    const PVideoFrame dst_frame{ has_at_least_v8 ? env->NewVideoFrameP(vi, &frame) : env->NewVideoFrame(vi) };
+                    BYTE* const pdst{ dst_frame->GetWritePtr() };
 
-                    int pitch{ dst_frame->GetPitch() };
+                    const int pitch{ dst_frame->GetPitch() };
 
                     // Luma
                     if (semi_packed_p16)
@@ -1802,11 +1802,11 @@ namespace Plugin
                     src += dst.pitch * vi.height;
 
                     // Chroma
-                    int cheight{ vi.height >> vi.GetPlaneHeightSubsampling(PLANAR_U) };
-                    int cwidth{ vi.width >> vi.GetPlaneWidthSubsampling(PLANAR_U) };
-                    int pitchUV{ dst_frame->GetPitch(PLANAR_U) };
-                    BYTE* pdstu{ dst_frame->GetWritePtr(PLANAR_U) };
-                    BYTE* pdstv{ dst_frame->GetWritePtr(PLANAR_V) };
+                    const int cheight{ vi.height >> vi.GetPlaneHeightSubsampling(PLANAR_U) };
+                    const int cwidth{ vi.width >> vi.GetPlaneWidthSubsampling(PLANAR_U) };
+                    const int pitchUV{ dst_frame->GetPitch(PLANAR_U) };
+                    BYTE* const pdstu{ dst_frame->GetWritePtr(PLANAR_U) };
+                    BYTE* const pdstv{ dst_frame->GetWritePtr(PLANAR_V) };
                     if (sse41)
                     {
                         if (semi_packed_p16)
@@ -1845,7 +1845,7 @@ namespace Plugin
                 else if (YV16asYUY2)
                 {
                     // YV16 was handled as YUY2 buffer internally, convert back
-                    PVideoFrame dst_frame{ has_at_least_v8 ? env->NewVideoFrameP(vi, &frame) : env->NewVideoFrame(vi) };
+                    const PVideoFrame dst_frame{ has_at_least_v8 ? env->NewVideoFrameP(vi, &frame) : env->NewVideoFrame(vi) };
                     convYUY2to422(buffer->GetReadPtr(), dst_frame->GetWritePtr(PLANAR_Y), dst_frame->GetWritePtr(PLANAR_U), dst_frame->GetWritePtr(PLANAR_V),
                                   buffer->GetPitch(), dst_frame->GetPitch(PLANAR_Y), dst_frame->GetPitch(PLANAR_U),
                                   vi.width, vi.height, sse2);
@@ -1862,7 +1862,7 @@ namespace Plugin
         class CVobSubAvisynthFilter : public CVobSubFilter, public CAvisynthFilter
         {
         public:
-            CVobSubAvisynthFilter(PClip c, const char* fn, bool useRGBAwhenRGB32, IScriptEnvironment* env)
+            CVobSubAvisynthFilter(const PClip c, const char* const fn, const bool useRGBAwhenRGB32, IScriptEnvironment* const env)
                 : CVobSubFilter(CString(fn)), CAvisynthFilter(c, env, useRGBAwhenRGB32)
             {
                 if (!m_pSubPicProvider)
@@ -1872,7 +1872,7 @@ namespace Plugin
             }
         };
 
-        [[nodiscard]] AVSValue __cdecl VobSubCreateS(const AVSValue args, void* user_data, IScriptEnvironment* env)
+        [[nodiscard]] AVSValue __cdecl VobSubCreateS(const AVSValue args, void* const user_data, IScriptEnvironment* const env)
         {
             const bool useRGBAwhenRGB32{ false }; // ex-"RGBA" variable
             return (DEBUG_NEW CVobSubAvisynthFilter(args[0U].AsClip(), args[1U].AsString(), useRGBAwhenRGB32, env));
@@ -1881,7 +1881,7 @@ namespace Plugin
         class CTextSubAvisynthFilter : public CTextSubFilter, public CAvisynthFilter
         {
         public:
-            CTextSubAvisynthFilter(PClip c, IScriptEnvironment* env, const char* fn, bool useRGBAwhenRGB32, int CharSet = DEFAULT_CHARSET, float fps = -1, VFRTranslator* vfr = 0) // vfr patch
+            CTextSubAvisynthFilter(PClip c, IScriptEnvironment* env, const char* fn, const bool useRGBAwhenRGB32, const int CharSet = DEFAULT_CHARSET, const float fps = -1, VFRTranslator* vfr = 0) // vfr patch
                 : CTextSubFilter(CString(fn), CharSet, fps), CAvisynthFilter(c, env, useRGBAwhenRGB32, vfr)
             {
                 if (!m_pSubPicProvider)
@@ -1891,7 +1891,7 @@ namespace Plugin
             }
         };
 
-        [[nodiscard]] AVSValue __cdecl TextSubCreateGeneral(const AVSValue args, void* user_data, IScriptEnvironment* env)
+        [[nodiscard]] AVSValue __cdecl TextSubCreateGeneral(const AVSValue args, void* const user_data, IScriptEnvironment* const env)
         {
             if (!args[1U].Defined())
             {
@@ -1915,7 +1915,7 @@ namespace Plugin
                 vfr));
         }
 
-        [[nodiscard]] AVSValue __cdecl TextSubSwapUV(const AVSValue args, void* user_data, IScriptEnvironment* env)
+        [[nodiscard]] AVSValue __cdecl TextSubSwapUV(const AVSValue args, void* const user_data, IScriptEnvironment* const env)
         {
             s_fSwapUV = args[0U].AsBool(false);
             return AVSValue();
@@ -1938,7 +1938,7 @@ namespace Plugin
             }
 
             // well, its a source filter
-            AVSValue fps(args[3U].AsFloat(25));
+            const AVSValue fps(args[3U].AsFloat(25));
             AVSValue tab[5U] = {
                 args[1U],
                 args[2U],
@@ -1946,7 +1946,7 @@ namespace Plugin
                 args[4U],
                 args[7U].AsString("RGB32") // PF 180224 new! pixel_type parameter defaulting to RGB32
             };
-            AVSValue value{ tab, 5 };
+            const AVSValue value{ tab, 5 };
             const char* nom[5U] = {
                 "width",
                 "height",
@@ -1954,7 +1954,7 @@ namespace Plugin
                 "length",
                 "pixel_type"
             };
-            AVSValue clip(env->Invoke("Blackness", value, nom));
+            const AVSValue clip(env->Invoke("Blackness", value, nom));
             const bool useRGBAwhenRGB32{ true };
             // return (DNew CTextSubAvisynthFilter(clip.AsClip(), env, args[0].AsString()));
             return (DEBUG_NEW CTextSubAvisynthFilter(
@@ -1973,7 +1973,7 @@ namespace Plugin
 
         /* New 2.6 requirement!!! */
         // DLL entry point called from LoadPlugin() to setup a user plugin.
-        extern "C" __declspec(dllexport) const char* __stdcall AvisynthPluginInit3(IScriptEnvironment* env, const AVS_Linkage* const vectors)
+        extern "C" __declspec(dllexport) const char* __stdcall AvisynthPluginInit3(IScriptEnvironment* const env, const AVS_Linkage* const vectors)
         {
 
             /* New 2.6 requirement!!! */
@@ -1989,12 +1989,12 @@ namespace Plugin
 }
 
 
-UINT_PTR CALLBACK OpenHookProc(HWND hDlg, UINT uiMsg, WPARAM wParam, LPARAM lParam)
+UINT_PTR CALLBACK OpenHookProc(HWND hDlg, const UINT uiMsg, WPARAM wParam, LPARAM lParam)
 {
     switch (uiMsg)
     {
     case WM_NOTIFY: {
-        OPENFILENAME* ofn{ (reinterpret_cast<OFNOTIFY*>(lParam))->lpOFN };
+        OPENFILENAME* const ofn{ (reinterpret_cast<OFNOTIFY*>(lParam))->lpOFN };
 
         if ((reinterpret_cast<NMHDR*>(lParam))->code == CDN_FILEOK)
         {

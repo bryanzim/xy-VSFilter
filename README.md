@@ -1,4 +1,4 @@
-# xy-VSFilter v4.0.0.2 (20261218)
+# xy-VSFilter v4.0.0.3 (20261228)
 https://github.com/bryanzim/xy-VSFilter/
 
 Active branch: master
@@ -6,7 +6,7 @@ Active branch: master
 Pulled from:
 
 - [pinterf/xy-VSFilter](https://github.com/pinterf/xy-VSFilter/): pfmod, including the Avisynth filters
-- [Masaiki/xy-VSFilter](https://github.com/Masaiki/xy-VSFilter/): classic-renderer fixes for font fallback, HDR side data, color conversion, SUP seeking, SAMI, PGS, DVB, VobSub, playback rate, and PotPlayer pins
+- [Masaiki/xy-VSFilter](https://github.com/Masaiki/xy-VSFilter/): classic-renderer fixes for font fallback, HDR side data, color conversion, SUP seeking, SAMI, PGS, DVB, VobSub, playback rate, PotPlayer pins, Y410/Y416, SRT/ASS text, blur, and subtitle reload
 
 Official upstream:
 
@@ -53,6 +53,18 @@ Python files are checked with Ruff 0.17.8. The `develop` and `master` branches r
     ruff format --check .
 
 # Change log:
+
+## v4.0.0.3 (20261228)
+
+* Enhancement: DirectVobSub and the XySubFilter consumer accept Y410 and Y416. High-depth P210, P216, Y410, and Y416 layouts are checked before rows are copied, and VideoInfo2 color data can update after connect. (Masaiki/xy-VSFilter)
+* Fix: YUY2 subtitle blending uses the replacement SSE2 and scalar path, and mixed 8-bit and 16-bit samples are saturated. Packed AYUV, Y410, and Y416 blending flips a bottom-up destination. (Masaiki/xy-VSFilter)
+* Fix: Blur uses half-to-even rounding. Overlay size and blur allocations are checked before drawing, and an incomplete overlay is rejected before blur. SSE2 alpha fills stay inside the destination. (Masaiki/xy-VSFilter)
+* Fix: UTF-8 subtitle text is validated. An embedded text pin accepts a UTF-8 BOM, the last line is kept when the file has no trailing newline, and a failed UTF-8 read is retried with the default encoding. (Masaiki/xy-VSFilter)
+* Fix: SRT timing accepts more timestamp forms. Nested HTML font tags restore the previous face, size, and color, and karaoke clips stay in range. (Masaiki/xy-VSFilter)
+* Fix: External subtitle search matches an extensionless media name and trims the load-extension list. DirectVobSub and XySubFilter watch the media folder, including when the subtitle file is missing at start. (Masaiki/xy-VSFilter)
+* Fix: Subtitle parse failures are written to the log instead of a message box. XySubFilter disconnects the consumer without taking the graph lock in the reverse order. (Masaiki/xy-VSFilter)
+* Fix: DVB and HDMV sizes are read as unsigned values, and an HDMV output size must be greater than zero. VobSub RAR extraction skips directories, a truncated VobSub row stops at the last complete row, forced-only rendering skips a non-forced embedded picture, and an empty text sample is ignored. (Masaiki/xy-VSFilter)
+* Enhancement: First-party MSVC and Clang builds treat warnings as errors. MSVC also uses conforming mode, and Clang enables `-Wall` and `-Wextra`.
 
 ## v4.0.0.2 (20261218)
 

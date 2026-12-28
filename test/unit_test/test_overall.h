@@ -3,9 +3,9 @@
 
 #include <gtest/gtest.h>
 
-void OpenTestScript(const char* filename);
-void OverallTest(float fps = 25, int width = 1280, int height = 720,
-                 double start = 0, double end = 60);
+void OpenTestScript(const char* const filename);
+void OverallTest(const float fps = 25, const int width = 1280, const int height = 720,
+                 const double start = 0, const double end = 60);
 
 TEST(OverallTest, xxx)
 {

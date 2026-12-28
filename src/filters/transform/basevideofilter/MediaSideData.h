@@ -22,10 +22,10 @@ class CMediaSample;
 interface IMediaSample;
 
 [[nodiscard]] CMediaSample* CreateMediaSampleWithSideData(
-    TCHAR* name,
-    CBaseAllocator* allocator,
-    HRESULT* result,
-    LPBYTE buffer,
-    LONG length);
+    TCHAR* const name,
+    CBaseAllocator* const allocator,
+    HRESULT* const result,
+    const LPBYTE buffer,
+    const LONG length);
 
-[[nodiscard]] HRESULT CopyHDRMediaSideData(IMediaSample* source, IMediaSample* destination);
+[[nodiscard]] HRESULT CopyHDRMediaSideData(IMediaSample* const source, IMediaSample* const destination);

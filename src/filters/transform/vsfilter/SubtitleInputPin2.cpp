@@ -9,7 +9,7 @@
 class CHdmvInputPinHepler2 : public CSubtitleInputPinHelperImpl
 {
 public:
-    CHdmvInputPinHepler2(HdmvSubtitleProvider* pHdmvSubtitle, const CMediaType& mt);
+    CHdmvInputPinHepler2(HdmvSubtitleProvider* const pHdmvSubtitle, const CMediaType& mt);
 
     [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP NewSegment(REFERENCE_TIME tStart, REFERENCE_TIME tStop, double dRate);
     [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP Receive(IMediaSample* pSample);
@@ -19,12 +19,12 @@ private:
     HdmvSubtitleProvider* m_pHdmvSubtitle;
 };
 
-CHdmvInputPinHepler2::CHdmvInputPinHepler2(HdmvSubtitleProvider* pHdmvSubtitle, [[maybe_unused]] const CMediaType& mt)
+CHdmvInputPinHepler2::CHdmvInputPinHepler2(HdmvSubtitleProvider* const pHdmvSubtitle, [[maybe_unused]] const CMediaType& mt)
     : CSubtitleInputPinHelperImpl(pHdmvSubtitle), m_pHdmvSubtitle(pHdmvSubtitle)
 {
 }
 
-[[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP CHdmvInputPinHepler2::NewSegment(const REFERENCE_TIME tStart, const REFERENCE_TIME tStop, const double dRate)
+[[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP CHdmvInputPinHepler2::NewSegment(REFERENCE_TIME tStart, REFERENCE_TIME tStop, double dRate)
 {
     return m_pHdmvSubtitle->NewSegment(tStart, tStop, dRate);
 }
@@ -42,7 +42,7 @@ CHdmvInputPinHepler2::CHdmvInputPinHepler2(HdmvSubtitleProvider* pHdmvSubtitle, 
 //
 // SubtitleInputPin2
 //
-SubtitleInputPin2::SubtitleInputPin2(XySubFilter* pFilter, CCritSec* pLock, CCritSec* pSubLock, HRESULT* phr)
+SubtitleInputPin2::SubtitleInputPin2(XySubFilter* const pFilter, CCritSec* const pLock, CCritSec* const pSubLock, HRESULT* const phr)
     : CSubtitleInputPin(pFilter, pLock, pSubLock, phr), xy_sub_filter(pFilter)
 {
     ASSERT(pFilter);
@@ -68,7 +68,7 @@ void SubtitleInputPin2::InvalidateSubtitle(const REFERENCE_TIME rtStart, ISubStr
     if (IsHdmvSub(&mt))
     {
         XY_LOG_INFO("Create CHdmvInputPinHepler2");
-        SUBTITLEINFO* psi{ reinterpret_cast<SUBTITLEINFO*>(mt.pbFormat) };
+        SUBTITLEINFO* const psi{ reinterpret_cast<SUBTITLEINFO*>(mt.pbFormat) };
         CString name;
         LCID lcid{ 0 };
 
@@ -87,7 +87,7 @@ void SubtitleInputPin2::InvalidateSubtitle(const REFERENCE_TIME rtStart, ISubStr
             }
         }
 
-        HdmvSubtitleProvider* hdmv_sub{ DEBUG_NEW HdmvSubtitleProvider(m_pSubLock,
+        HdmvSubtitleProvider* const hdmv_sub{ DEBUG_NEW HdmvSubtitleProvider(m_pSubLock,
                                                                        (mt.subtype == MEDIASUBTYPE_DVB_SUBTITLES) ? ST_DVB : ST_HDMV, name, lcid) };
         return DEBUG_NEW CHdmvInputPinHepler2{ hdmv_sub, m_mt };
     }
@@ -100,7 +100,7 @@ void SubtitleInputPin2::InvalidateSubtitle(const REFERENCE_TIME rtStart, ISubStr
 
 [[nodiscard]] HRESULT SubtitleInputPin2::CheckMediaType(const CMediaType* pmt)
 {
-    HRESULT hr{ xy_sub_filter->CheckInputType(pmt) };
+    const HRESULT hr{ xy_sub_filter->CheckInputType(pmt) };
     if (FAILED(hr))
     {
         return hr;

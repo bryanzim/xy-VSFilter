@@ -6,12 +6,12 @@
 // SimpleSubPicWrapper
 //
 
-SimpleSubPicWrapper::SimpleSubPicWrapper(ISubPicEx* inner_obj)
+SimpleSubPicWrapper::SimpleSubPicWrapper(ISubPicEx* const inner_obj)
     : CUnknown(NAME("SimpleSubPicWrapper"), nullptr), m_inner_obj(inner_obj)
 {
 }
 
-SimpleSubPicWrapper::SimpleSubPicWrapper(ISubPic* inner_obj)
+SimpleSubPicWrapper::SimpleSubPicWrapper(ISubPic* const inner_obj)
     : CUnknown(NAME("SimpleSubPicWrapper"), nullptr), m_inner_obj2(inner_obj)
 {
 }

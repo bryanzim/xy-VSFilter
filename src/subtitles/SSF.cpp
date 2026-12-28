@@ -30,7 +30,7 @@
 
 namespace ssf
 {
-    CRenderer::CRenderer(CCritSec* pLock)
+    CRenderer::CRenderer(CCritSec* const pLock)
         : CSubPicProviderImpl(pLock)
     {
     }
@@ -140,8 +140,8 @@ namespace ssf
 
     [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP_(REFERENCE_TIME) CRenderer::GetStart(POSITION pos, const double fps)
     {
-        std::size_t k{ reinterpret_cast<std::size_t>(pos) - 1 };
-        const SubtitleFile::Segment* s{ m_file ? m_file->m_segments.GetSegment(k) : nullptr };
+        const std::size_t k{ reinterpret_cast<std::size_t>(pos) - 1 };
+        const SubtitleFile::Segment* const s{ m_file ? m_file->m_segments.GetSegment(k) : nullptr };
         return s ? static_cast<REFERENCE_TIME>(s->m_start * 10000000) : 0;
     }
 
@@ -149,8 +149,8 @@ namespace ssf
     {
         CheckPointer(m_file, 0);
 
-        std::size_t k{ reinterpret_cast<std::size_t>(pos) - 1 };
-        const SubtitleFile::Segment* s{ m_file ? m_file->m_segments.GetSegment(k) : nullptr };
+        const std::size_t k{ reinterpret_cast<std::size_t>(pos) - 1 };
+        const SubtitleFile::Segment* const s{ m_file ? m_file->m_segments.GetSegment(k) : nullptr };
         return s ? static_cast<REFERENCE_TIME>(s->m_stop * 10000000) : 0;
     }
 
@@ -182,8 +182,8 @@ namespace ssf
         POSITION pos{ subs.GetHeadPosition() };
         while (pos)
         {
-            const Subtitle* s{ subs.GetNext(pos) };
-            const RenderedSubtitle* rs{ m_renderer->Lookup(s, CSize(spd.w, spd.h), spd.vidrect) };
+            const Subtitle* const s{ subs.GetNext(pos) };
+            const RenderedSubtitle* const rs{ m_renderer->Lookup(s, CSize(spd.w, spd.h), spd.vidrect) };
             if (rs)
             {
                 bbox2 |= rs->Draw(spd);

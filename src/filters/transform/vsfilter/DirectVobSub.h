@@ -26,6 +26,7 @@
 #include "..\..\..\..\include\IFilterVersion.h"
 #include "version.h"
 #include "XyOptionsImpl.h"
+#include <array>
 
 class DirectVobSubImpl : public IDirectVobSub2, public XyOptionsImpl, public IFilterVersion
 {
@@ -68,12 +69,12 @@ public:
     };
 
 protected:
-    DirectVobSubImpl(const Option* options, CCritSec* pLock);
+    DirectVobSubImpl(const Option* const options, CCritSec* const pLock);
     virtual ~DirectVobSubImpl();
 
     [[nodiscard]] bool is_compatible();
-    [[nodiscard]] UINT GetCompatibleProfileInt(LPCTSTR lpszSection, LPCTSTR lpszEntry, int nDefault);
-    [[nodiscard]] CString GetCompatibleProfileString(LPCTSTR lpszSection, LPCTSTR lpszEntry, LPCTSTR lpszDefault);
+    [[nodiscard]] UINT GetCompatibleProfileInt(const LPCTSTR lpszSection, const LPCTSTR lpszEntry, const int nDefault);
+    [[nodiscard]] CString GetCompatibleProfileString(const LPCTSTR lpszSection, const LPCTSTR lpszEntry, const LPCTSTR lpszDefault);
 
     [[nodiscard]] virtual HRESULT GetCurStyles(SubStyle sub_style[], const int count) { return E_NOTIMPL; }
     [[nodiscard]] virtual HRESULT SetCurStyles(const SubStyle sub_style[], const int count) { return E_NOTIMPL; }
@@ -83,9 +84,9 @@ protected:
 
     int m_bt601Width, m_bt601Height; // for AUTO_GUESS
 
-    static int const MAX_COLOR_SPACE{ 256 };
-    ColorSpaceOpt m_outputColorSpace[MAX_COLOR_SPACE];
-    ColorSpaceOpt m_inputColorSpace[MAX_COLOR_SPACE];
+    static const int MAX_COLOR_SPACE{ 256 };
+    std::array<ColorSpaceOpt, MAX_COLOR_SPACE> m_outputColorSpace{};
+    std::array<ColorSpaceOpt, MAX_COLOR_SPACE> m_inputColorSpace{};
 
     STSStyle m_defStyle;
 
@@ -108,20 +109,20 @@ protected:
     CComPtr<ISubClock> m_pSubClock;
 
 public:
-    static void LoadKnownSourceFilters(CAtlArray<CStringW>* filter_guid,
-                                       CAtlArray<CStringW>* filter_name);
+    static void LoadKnownSourceFilters(CAtlArray<CStringW>* const filter_guid,
+                                       CAtlArray<CStringW>* const filter_name);
     static void SaveKnownSourceFilters(const CAtlArray<CStringW>& filter_guid,
                                        const CAtlArray<CStringW>& filter_name);
 
-    static bool IsPotPlayerProcess();
-    static bool IsSubtitleOutputPin(IPin* pPin);
-    static bool HasSubtitleOutputPin(IFilterGraph* pGraph);
-    bool IsEmbeddedLoadEnabled();
+    [[nodiscard]] static bool IsPotPlayerProcess();
+    [[nodiscard]] static bool IsSubtitleOutputPin(IPin* const pPin);
+    [[nodiscard]] static bool HasSubtitleOutputPin(IFilterGraph* const pGraph);
+    [[nodiscard]] bool IsEmbeddedLoadEnabled();
 
 public:
     // XyOptionsImpl
     HRESULT DoGetField(unsigned field, void* value);
-    [[nodiscard]] HRESULT DoSetField(unsigned field, void const* value);
+    [[nodiscard]] HRESULT DoSetField(unsigned field, const void* value);
 
     // IXyOptions
     [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP XyGetBin(unsigned field, LPVOID* value, int* size);
@@ -223,7 +224,7 @@ public:
 class CDirectVobSub : public DirectVobSubImpl
 {
 public:
-    CDirectVobSub(const Option* options, CCritSec* pLock);
+    CDirectVobSub(const Option* const options, CCritSec* const pLock);
 
 protected:
     DECLSPEC_NOTHROW STDMETHODIMP UpdateRegistry();
@@ -233,7 +234,7 @@ protected:
 class CDVS4XySubFilter : public DirectVobSubImpl
 {
 public:
-    CDVS4XySubFilter(const Option* options, CCritSec* pLock);
+    CDVS4XySubFilter(const Option* const options, CCritSec* const pLock);
 
 protected:
     DECLSPEC_NOTHROW STDMETHODIMP UpdateRegistry();

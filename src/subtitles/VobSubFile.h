@@ -30,7 +30,7 @@
 #define VOBSUBIDXVER 7
 
 // MSVC packs a two-character literal with the last character in the low byte.
-#define TwoCc(a, b) (static_cast<unsigned short>((((unsigned char)(a) << 8) | (unsigned char)(b))))
+#define TwoCc(a, b) (static_cast<unsigned short>(((static_cast<unsigned char>((a)) << 8) | static_cast<unsigned char>((b)))))
 
 #define ReadBEb(var) \
     f.Read(&(reinterpret_cast<BYTE*>(&var))[0U], 1);
@@ -45,7 +45,7 @@
     f.Read(&(reinterpret_cast<BYTE*>(&var))[1U], 1); \
     f.Read(&(reinterpret_cast<BYTE*>(&var))[0U], 1);
 
-extern CString FindLangFromId(WORD id);
+[[nodiscard]] extern CString FindLangFromId(const WORD id);
 
 struct VobSubOptions
 {
@@ -62,7 +62,8 @@ struct VobSubOptions
     bool m_fOnlyShowForcedSubs;
     bool m_fCustomPal;
     int m_tridx;
-    RGBQUAD m_orgpal[16], m_cuspal[4];
+    std::array<RGBQUAD, 16U> m_orgpal{};
+    std::array<RGBQUAD, 4U> m_cuspal{};
 };
 
 class CVobSubSettings : public VobSubOptions
@@ -73,16 +74,16 @@ protected:
 public:
     CVobSubImage m_img;
 
-    CVobSubSettings() { InitSettings(); }
+    explicit CVobSubSettings() { InitSettings(); }
     void InitSettings();
 
-    bool GetCustomPal(RGBQUAD* cuspal, int& tridx);
-    void SetCustomPal(const RGBQUAD* cuspal, int tridx);
+    [[nodiscard]] bool GetCustomPal(RGBQUAD* const cuspal, int& tridx);
+    void SetCustomPal(const RGBQUAD* const cuspal, const int tridx);
 
     void GetDestrect(CRect& r);               // destrect of m_img, considering the current alignment mode
-    void GetDestrect(CRect& r, int w, int h); // this will scale it to the frame size of (w, h)
+    void GetDestrect(CRect& r, const int w, const int h); // this will scale it to the frame size of (w, h)
 
-    void SetAlignment(bool fAlign, int x, int y, int hor = 1, int ver = 1);
+    void SetAlignment(const bool fAlign, const int x, const int y, const int hor = 1, const int ver = 1);
 };
 
 class __declspec(uuid("998D4C9A-460F-4de6-BDCD-35AB24F94ADF"))
@@ -96,7 +97,7 @@ public:
         __int64 filepos;
         __int64 start; // Packet time, also used when writing an IDX file.
         __int64 stop;
-        int displayOffset = 0;
+        int displayOffset{ 0 };
         __int64 DisplayStart() const { return start + displayOffset; }
         bool fForced;
         bool fAnimated;
@@ -117,27 +118,27 @@ protected:
     CString m_title;
 
     void TrimExtension(CString& fn);
-    bool ReadIdx(CString fn, int& ver), ReadSub(CString fn), ReadRar(CString fn), ReadIfo(CString fn);
-    bool WriteIdx(CString fn, int delay), WriteSub(CString fn);
+    bool ReadIdx(CString fn, int& ver), ReadSub(CString fn), ReadRar(CString fn), ReadIfo(const CString fn);
+    bool WriteIdx(CString fn, const int delay), WriteSub(const CString fn);
 
     CMemFile m_sub;
 
-    BYTE* GetPacket(size_t idx, size_t& packetSize, size_t& dataSize, size_t nLang, CMemFile* sectorCopy = nullptr);
-    const SubPos* GetFrameInfo(size_t idx) const;
-    bool GetFrame(size_t idx, REFERENCE_TIME rt = -1);
-    bool GetFrameByTimeStamp(__int64 time);
-    size_t GetFrameIdxByTimeStamp(__int64 time);
+    [[nodiscard]] BYTE* GetPacket(const std::size_t idx, std::size_t& packetSize, std::size_t& dataSize, const std::size_t nLang, CMemFile* const sectorCopy = nullptr);
+    [[nodiscard]] const SubPos* GetFrameInfo(const std::size_t idx) const;
+    [[nodiscard]] bool GetFrame(const std::size_t idx, const REFERENCE_TIME rt = -1);
+    [[nodiscard]] bool GetFrameByTimeStamp(const __int64 time);
+    [[nodiscard]] std::size_t GetFrameIdxByTimeStamp(const __int64 time);
 
-    bool SaveVobSub(CString fn, int delay);
-    bool SaveWinSubMux(CString fn, int delay);
-    bool SaveScenarist(CString fn, int delay);
-    bool SaveMaestro(CString fn, int delay);
+    bool SaveVobSub(const CString fn, const int delay);
+    bool SaveWinSubMux(CString fn, const int delay);
+    bool SaveScenarist(CString fn, const int delay);
+    bool SaveMaestro(CString fn, const int delay);
 
 public:
-    size_t m_iLang;
+    std::size_t m_iLang;
     std::array<SubLang, 32> m_langs;
 
-    CVobSubFile(CCritSec* pLock);
+    explicit CVobSubFile(CCritSec* const pLock);
     virtual ~CVobSubFile();
 
     bool Copy(CVobSubFile& vsf);
@@ -152,10 +153,10 @@ public:
     };
 
     bool Open(CString fn);
-    bool Save(CString fn, int delay = 0, SubFormat sf = VobSub);
+    bool Save(CString fn, const int delay = 0, SubFormat sf = VobSub);
     void Close();
 
-    CString GetTitle() { return m_title; }
+    [[nodiscard]] CString GetTitle() { return m_title; }
 
     DECLARE_IUNKNOWN
     [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv);
@@ -196,12 +197,12 @@ CVobSubStream : public CVobSubSettings,
     CAutoPtrList<SubPic> m_subpics;
 
 public:
-    CVobSubStream(CCritSec* pLock);
+    explicit CVobSubStream(CCritSec* const pLock);
     virtual ~CVobSubStream();
 
-    void Open(CString name, BYTE* pData, int len);
+    void Open(CString name, BYTE* pData, const int len);
 
-    void Add(REFERENCE_TIME tStart, REFERENCE_TIME tStop, BYTE* pData, int len);
+    void Add(const REFERENCE_TIME tStart, const REFERENCE_TIME tStop, BYTE* const pData, const int len);
     void RemoveAll();
 
     DECLARE_IUNKNOWN

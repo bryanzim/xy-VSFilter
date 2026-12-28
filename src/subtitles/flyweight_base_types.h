@@ -5,6 +5,7 @@
 #include <boost/flyweight/no_tracking.hpp>
 #include <boost/flyweight/no_locking.hpp>
 #include <boost/smart_ptr.hpp>
+#include <functional>
 #include <afx.h>
 
 #include "mru_cache.h"
@@ -60,10 +61,10 @@ public:
     // v will be assigned to a shared pointer
     explicit XyFlyWeight(const V* v) : _v(v)
     {
-        Cacher* cacher{ GetCacher() };
+        Cacher* const cacher{ GetCacher() };
         ASSERT(cacher);
         bool new_item_added{ false };
-        POSITION pos{ cacher->AddHeadIfNotExists(_v, INVALID_ID, &new_item_added) };
+        const POSITION pos{ cacher->AddHeadIfNotExists(_v, INVALID_ID, &new_item_added) };
         if (!new_item_added)
         {
             static_cast<void>(cacher->UpdateCache(pos));
@@ -77,7 +78,7 @@ public:
         }
     }
     [[nodiscard]] inline const V& Get() const { return *_v; }
-    [[nodiscard]] inline IdType GetId() const { return _id; }
+    [[nodiscard]] constexpr IdType GetId() const { return _id; }
 
     [[nodiscard]] static inline Cacher* GetCacher();
 
@@ -115,13 +116,8 @@ using XyFwStringW = XyFlyWeight<CStringW, 16 * 1024, CStringElementTraits<CStrin
 
 [[nodiscard]] static inline std::size_t hash_value(const double& d)
 {
-    std::size_t hash{ 515U };
-    const std::int32_t* tmp{ reinterpret_cast<const std::int32_t*>(&d) };
-    hash += (hash << 5);
-    hash += *(tmp++);
-    hash += (hash << 5);
-    hash += *(tmp++);
-    return hash;
+    // Style equality treats +0 and -0 alike. They must share a flyweight.
+    return std::hash<double>{}(d);
 }
 
 [[nodiscard]] static inline std::size_t hash_value(const CStringW& s)

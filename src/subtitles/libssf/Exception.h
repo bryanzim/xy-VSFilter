@@ -28,7 +28,7 @@ namespace ssf
         CString m_msg;
 
     public:
-        explicit Exception(LPCTSTR fmt, ...);
+        explicit Exception(const LPCTSTR fmt, ...);
 
         CString ToString() { return m_msg; }
     };

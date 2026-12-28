@@ -1,19 +1,20 @@
 #include "stdafx.h"
 #include ".\FontInstaller.h"
+#include <array>
 
 CFontInstaller::CFontInstaller()
 {
-    if (HMODULE hGdi = GetModuleHandle(_T("gdi32.dll")))
+    if (const HMODULE hGdi{ GetModuleHandle(_T("gdi32.dll")) })
     {
-        pAddFontMemResourceEx = (HANDLE(WINAPI*)(PVOID, DWORD, PVOID, DWORD*))GetProcAddress(hGdi, "AddFontMemResourceEx");
-        pAddFontResourceEx = (int(WINAPI*)(LPCTSTR, DWORD, PVOID))GetProcAddress(hGdi, "AddFontResourceExA");
-        pRemoveFontMemResourceEx = (BOOL(WINAPI*)(HANDLE))GetProcAddress(hGdi, "RemoveFontMemResourceEx");
-        pRemoveFontResourceEx = (BOOL(WINAPI*)(LPCTSTR, DWORD, PVOID))GetProcAddress(hGdi, "RemoveFontResourceExA");
+        pAddFontMemResourceEx = reinterpret_cast<HANDLE(WINAPI*)(PVOID, DWORD, PVOID, DWORD*)>(GetProcAddress(hGdi, "AddFontMemResourceEx"));
+        pAddFontResourceEx = reinterpret_cast<int(WINAPI*)(LPCTSTR, DWORD, PVOID)>(GetProcAddress(hGdi, "AddFontResourceExA"));
+        pRemoveFontMemResourceEx = reinterpret_cast<BOOL(WINAPI*)(HANDLE)>(GetProcAddress(hGdi, "RemoveFontMemResourceEx"));
+        pRemoveFontResourceEx = reinterpret_cast<BOOL(WINAPI*)(LPCTSTR, DWORD, PVOID)>(GetProcAddress(hGdi, "RemoveFontResourceExA"));
     }
 
-    if (HMODULE hGdi = GetModuleHandle(_T("kernel32.dll")))
+    if (const HMODULE hGdi{ GetModuleHandle(_T("kernel32.dll")) })
     {
-        pMoveFileEx = (BOOL(WINAPI*)(LPCTSTR, LPCTSTR, DWORD))GetProcAddress(hGdi, "MoveFileExA");
+        pMoveFileEx = reinterpret_cast<BOOL(WINAPI*)(LPCTSTR, LPCTSTR, DWORD)>(GetProcAddress(hGdi, "MoveFileExA"));
     }
 }
 
@@ -27,7 +28,7 @@ CFontInstaller::~CFontInstaller()
     return InstallFont(data.GetData(), data.GetCount());
 }
 
-[[nodiscard]] bool CFontInstaller::InstallFont(const void* pData, const UINT len)
+[[nodiscard]] bool CFontInstaller::InstallFont(const void* const pData, const UINT len)
 {
     return InstallFontFile(pData, len) || InstallFontMemory(pData, len);
 }
@@ -49,7 +50,7 @@ void CFontInstaller::UninstallFonts()
         POSITION pos{ m_files.GetHeadPosition() };
         while (pos)
         {
-            CString fn{ m_files.GetNext(pos) };
+            const CString fn{ m_files.GetNext(pos) };
             pRemoveFontResourceEx(fn, FR_PRIVATE, 0);
             if (!DeleteFile(fn) && pMoveFileEx)
             {
@@ -61,7 +62,7 @@ void CFontInstaller::UninstallFonts()
     }
 }
 
-[[nodiscard]] bool CFontInstaller::InstallFontMemory(const void* pData, const UINT len)
+[[nodiscard]] bool CFontInstaller::InstallFontMemory(const void* const pData, const UINT len)
 {
     if (!pAddFontMemResourceEx)
     {
@@ -69,7 +70,7 @@ void CFontInstaller::UninstallFonts()
     }
 
     DWORD nFonts{ 0U };
-    HANDLE hFont{ pAddFontMemResourceEx(const_cast<PVOID>(pData), len, nullptr, &nFonts) };
+    const HANDLE hFont{ pAddFontMemResourceEx(const_cast<PVOID>(pData), len, nullptr, &nFonts) };
     if (hFont && (nFonts > 0))
     {
         m_fonts.AddTail(hFont);
@@ -77,7 +78,7 @@ void CFontInstaller::UninstallFonts()
     return hFont && (nFonts > 0);
 }
 
-[[nodiscard]] bool CFontInstaller::InstallFontFile(const void* pData, const UINT len)
+[[nodiscard]] bool CFontInstaller::InstallFontFile(const void* const pData, const UINT len)
 {
     if (!pAddFontResourceEx)
     {
@@ -85,24 +86,25 @@ void CFontInstaller::UninstallFonts()
     }
 
     CFile f;
-    TCHAR path[MAX_PATH], fn[MAX_PATH];
-    if (!GetTempPath(MAX_PATH, path) || !GetTempFileName(path, _T("g_font"), 0, fn))
+    std::array<TCHAR, MAX_PATH> path{};
+    std::array<TCHAR, MAX_PATH> fn{};
+    if (!GetTempPath(MAX_PATH, path.data()) || !GetTempFileName(path.data(), _T("g_font"), 0, fn.data()))
     {
         return false;
     }
 
-    if (f.Open(fn, CFile::modeWrite))
+    if (f.Open(fn.data(), CFile::modeWrite))
     {
         f.Write(pData, len);
         f.Close();
 
-        if (pAddFontResourceEx(fn, FR_PRIVATE, 0) > 0)
+        if (pAddFontResourceEx(fn.data(), FR_PRIVATE, 0) > 0)
         {
-            m_files.AddTail(fn);
+            m_files.AddTail(fn.data());
             return true;
         }
     }
 
-    DeleteFile(fn);
+    DeleteFile(fn.data());
     return false;
 }

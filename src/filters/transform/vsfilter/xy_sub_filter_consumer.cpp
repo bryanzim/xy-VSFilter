@@ -20,8 +20,8 @@
  */
 
 #include "StdAfx.h"
-#include <math.h>
-#include <time.h>
+#include <cmath>
+#include <ctime>
 #include "xy_sub_filter_consumer.h"
 #include "DirectVobSubPropPage.h"
 #include "VSFilter.h"
@@ -35,6 +35,7 @@
 #include "..\..\..\..\include\moreuuids.h"
 #include "../../../subtitles/xy_bitmap.h"
 #include "../../../subpic/alpha_blender.h"
+#include <array>
 
 #if ENABLE_XY_LOG_RENDERER_REQUEST
 #define TRACE_RENDERER_REQUEST(msg) XY_LOG_TRACE(msg)
@@ -54,7 +55,7 @@ EXTERN_C IMAGE_DOS_HEADER __ImageBase;
 
 using namespace DirectVobSubXyOptions;
 
-const SubRenderOptionsImpl::OptionMap options[] = {
+const std::array<SubRenderOptionsImpl::OptionMap, 10U> options{{
     {                "name",    SubRenderOptionsImpl::OPTION_TYPE_STRING,            STRING_NAME },
     {             "version",    SubRenderOptionsImpl::OPTION_TYPE_STRING,         STRING_VERSION },
     {   "originalVideoSize",      SubRenderOptionsImpl::OPTION_TYPE_SIZE,    SIZE_ORIGINAL_VIDEO },
@@ -65,7 +66,7 @@ const SubRenderOptionsImpl::OptionMap options[] = {
     {         "refreshRate",    SubRenderOptionsImpl::OPTION_TYPE_DOUBLE,    DOUBLE_REFRESH_RATE },
     {           "yuvMatrix",    SubRenderOptionsImpl::OPTION_TYPE_STRING,      STRING_YUV_MATRIX },
     {               nullptr,      SubRenderOptionsImpl::OPTION_TYPE_BOOL,                      0 }
-};
+}};
 
 const REFERENCE_TIME DEFAULT_FRAME_RATE{ static_cast<REFERENCE_TIME>(10000000.0 / 25) };
 
@@ -78,8 +79,8 @@ const REFERENCE_TIME DEFAULT_FRAME_RATE{ static_cast<REFERENCE_TIME>(10000000.0 
 // Constructor
 //
 
-XySubFilterConsumer::XySubFilterConsumer(LPUNKNOWN punk, HRESULT* phr, const GUID& clsid)
-    : CBaseVideoFilter(NAME("XySubFilterConsumer"), punk, phr, clsid), CDirectVobSub(XyConsumerVobFilterOptions, &m_csSubLock), SubRenderOptionsImpl(::options, this), m_fMSMpeg4Fix(false)
+XySubFilterConsumer::XySubFilterConsumer(const LPUNKNOWN punk, HRESULT* const phr, const GUID& clsid)
+    : CBaseVideoFilter(NAME("XySubFilterConsumer"), punk, phr, clsid), CDirectVobSub(XyConsumerVobFilterOptions, &m_csSubLock), SubRenderOptionsImpl(::options.data(), this), m_fMSMpeg4Fix(false)
 {
     XY_LOG_INFO("Construct XySubFilterConsumer");
     m_xy_str_opt[STRING_NAME] = L"XySubFilterConsumer";
@@ -159,7 +160,7 @@ void XySubFilterConsumer::GetOutputSize(int& w, int& h, int& arx, int& ary)
     }
 }
 
-[[nodiscard]] HRESULT XySubFilterConsumer::TryNotCopy(IMediaSample* pIn, const CMediaType& mt, const BITMAPINFOHEADER& bihIn)
+[[nodiscard]] HRESULT XySubFilterConsumer::TryNotCopy(IMediaSample* const pIn, const CMediaType& mt, const BITMAPINFOHEADER& bihIn)
 {
     CSize sub{ m_w, m_h };
     CSize in{ bihIn.biWidth, bihIn.biHeight };
@@ -175,17 +176,20 @@ void XySubFilterConsumer::GetOutputSize(int& w, int& h, int& arx, int& ary)
     else
     {
         m_spd.bits = static_cast<BYTE*>(m_pTempPicBuff);
-        bool fYV12{ ((mt.subtype == MEDIASUBTYPE_YV12) || (mt.subtype == MEDIASUBTYPE_I420) || (mt.subtype == MEDIASUBTYPE_IYUV)) };
-        bool fYV16{ (mt.subtype == MEDIASUBTYPE_YV16) };
-        bool fYV24{ (mt.subtype == MEDIASUBTYPE_YV24) };
-        bool fNV12{ ((mt.subtype == MEDIASUBTYPE_NV12) || (mt.subtype == MEDIASUBTYPE_NV21)) };
-        bool fP010{ ((mt.subtype == MEDIASUBTYPE_P010) || (mt.subtype == MEDIASUBTYPE_P016)) };
-        bool fP210{ ((mt.subtype == MEDIASUBTYPE_P210) || (mt.subtype == MEDIASUBTYPE_P216)) };
+        const bool fYV12{ ((mt.subtype == MEDIASUBTYPE_YV12) || (mt.subtype == MEDIASUBTYPE_I420) || (mt.subtype == MEDIASUBTYPE_IYUV)) };
+        const bool fYV16{ (mt.subtype == MEDIASUBTYPE_YV16) };
+        const bool fYV24{ (mt.subtype == MEDIASUBTYPE_YV24) };
+        const bool fNV12{ ((mt.subtype == MEDIASUBTYPE_NV12) || (mt.subtype == MEDIASUBTYPE_NV21)) };
+        const bool fP010{ ((mt.subtype == MEDIASUBTYPE_P010) || (mt.subtype == MEDIASUBTYPE_P016)) };
+        const bool fP210{ ((mt.subtype == MEDIASUBTYPE_P210) || (mt.subtype == MEDIASUBTYPE_P216)) };
+        const bool fPacked444{ ((mt.subtype == MEDIASUBTYPE_Y410) || (mt.subtype == MEDIASUBTYPE_Y416)) };
 
-        int bpp{ fP010 || fP210 ? 16 : (fYV24 || fYV16 || fYV12 || fNV12) ? 8
+        const int bpp{ fP010 || fP210 ? 16 : (fYV24 || fYV16 || fYV12 || fNV12) ? 8
                                                                           : bihIn.biBitCount };
-        DWORD black{ fP010 || fP210 ? 0x10001000 : (fYV24 || fYV16 || fYV12 || fNV12) ? 0x10101010
+        const DWORD black{ fP010 || fP210 ? 0x10001000 : (fYV24 || fYV16 || fYV12 || fNV12) ? 0x10101010
                                                : (bihIn.biCompression == '2YUY')      ? 0x80108010
+                                               : (mt.subtype == MEDIASUBTYPE_Y410)    ? 0xe0010200
+                                               : fPacked444                           ? 0x10008000
                                                                                       : 0 };
 
 
@@ -196,14 +200,14 @@ void XySubFilterConsumer::GetOutputSize(int& w, int& h, int& arx, int& ary)
 
         if (fYV12)
         {
-            BYTE* pSubV{ static_cast<BYTE*>(m_pTempPicBuff) + (sub.cx * bpp >> 3) * sub.cy };
-            BYTE* pInV{ pDataIn + (in.cx * bpp >> 3) * in.cy };
+            BYTE* const pSubV{ static_cast<BYTE*>(m_pTempPicBuff) + (sub.cx * bpp >> 3) * sub.cy };
+            BYTE* const pInV{ pDataIn + (in.cx * bpp >> 3) * in.cy };
             sub.cx >>= 1;
             sub.cy >>= 1;
             in.cx >>= 1;
             in.cy >>= 1;
-            BYTE* pSubU{ pSubV + (sub.cx * bpp >> 3) * sub.cy };
-            BYTE* pInU{ pInV + (in.cx * bpp >> 3) * in.cy };
+            BYTE* const pSubU{ pSubV + (sub.cx * bpp >> 3) * sub.cy };
+            BYTE* const pInU{ pInV + (in.cx * bpp >> 3) * in.cy };
             if (FAILED(Copy(pSubV, pInV, sub, in, bpp, mt.subtype, 0x80808080)))
             {
                 return E_FAIL;
@@ -215,13 +219,13 @@ void XySubFilterConsumer::GetOutputSize(int& w, int& h, int& arx, int& ary)
         }
         else if (fYV16)
         {
-            BYTE* pSubV{ static_cast<BYTE*>(m_pTempPicBuff) + (sub.cx * bpp >> 3) * sub.cy };
-            BYTE* pInV{ pDataIn + (in.cx * bpp >> 3) * in.cy };
+            BYTE* const pSubV{ static_cast<BYTE*>(m_pTempPicBuff) + (sub.cx * bpp >> 3) * sub.cy };
+            BYTE* const pInV{ pDataIn + (in.cx * bpp >> 3) * in.cy };
             // no vertical subsampling
             sub.cx >>= 1; /*sub.cy >>= 1;*/
             in.cx >>= 1;  /*in.cy >>= 1;*/
-            BYTE* pSubU{ pSubV + (sub.cx * bpp >> 3) * sub.cy };
-            BYTE* pInU{ pInV + (in.cx * bpp >> 3) * in.cy };
+            BYTE* const pSubU{ pSubV + (sub.cx * bpp >> 3) * sub.cy };
+            BYTE* const pInU{ pInV + (in.cx * bpp >> 3) * in.cy };
             if (FAILED(Copy(pSubV, pInV, sub, in, bpp, mt.subtype, 0x80808080)))
             {
                 return E_FAIL;
@@ -233,11 +237,11 @@ void XySubFilterConsumer::GetOutputSize(int& w, int& h, int& arx, int& ary)
         }
         else if (fYV24)
         {
-            BYTE* pSubV{ static_cast<BYTE*>(m_pTempPicBuff) + (sub.cx * bpp >> 3) * sub.cy };
-            BYTE* pInV{ pDataIn + (in.cx * bpp >> 3) * in.cy };
+            BYTE* const pSubV{ static_cast<BYTE*>(m_pTempPicBuff) + (sub.cx * bpp >> 3) * sub.cy };
+            BYTE* const pInV{ pDataIn + (in.cx * bpp >> 3) * in.cy };
             // no subsampling. sub.cx >>= 1; sub.cy >>= 1; in.cx >>= 1; in.cy >>= 1;
-            BYTE* pSubU{ pSubV + (sub.cx * bpp >> 3) * sub.cy };
-            BYTE* pInU{ pInV + (in.cx * bpp >> 3) * in.cy };
+            BYTE* const pSubU{ pSubV + (sub.cx * bpp >> 3) * sub.cy };
+            BYTE* const pInU{ pInV + (in.cx * bpp >> 3) * in.cy };
             if (FAILED(Copy(pSubV, pInV, sub, in, bpp, mt.subtype, 0x80808080)))
             {
                 return E_FAIL;
@@ -249,8 +253,8 @@ void XySubFilterConsumer::GetOutputSize(int& w, int& h, int& arx, int& ary)
         }
         else if (fP010)
         {
-            BYTE* pSubUV{ static_cast<BYTE*>(m_pTempPicBuff) + (sub.cx * bpp >> 3) * sub.cy };
-            BYTE* pInUV{ pDataIn + (in.cx * bpp >> 3) * in.cy };
+            BYTE* const pSubUV{ static_cast<BYTE*>(m_pTempPicBuff) + (sub.cx * bpp >> 3) * sub.cy };
+            BYTE* const pInUV{ pDataIn + (in.cx * bpp >> 3) * in.cy };
             // no sub.cx >>= 1 because P010 is word sized
             sub.cy >>= 1;
             in.cy >>= 1;
@@ -261,8 +265,8 @@ void XySubFilterConsumer::GetOutputSize(int& w, int& h, int& arx, int& ary)
         }
         else if (fP210)
         {
-            BYTE* pSubUV{ static_cast<BYTE*>(m_pTempPicBuff) + (sub.cx * bpp >> 3) * sub.cy };
-            BYTE* pInUV{ pDataIn + (in.cx * bpp >> 3) * in.cy };
+            BYTE* const pSubUV{ static_cast<BYTE*>(m_pTempPicBuff) + (sub.cx * bpp >> 3) * sub.cy };
+            BYTE* const pInUV{ pDataIn + (in.cx * bpp >> 3) * in.cy };
             // no sub.cx >>= 1 because P010 is word sized
             // no V subsampling // sub.cy >>= 1; in.cy >>= 1;
             if (FAILED(Copy(pSubUV, pInUV, sub, in, bpp, mt.subtype, 0x80008000)))
@@ -272,8 +276,8 @@ void XySubFilterConsumer::GetOutputSize(int& w, int& h, int& arx, int& ary)
         }
         else if (fNV12)
         {
-            BYTE* pSubUV{ static_cast<BYTE*>(m_pTempPicBuff) + (sub.cx * bpp >> 3) * sub.cy };
-            BYTE* pInUV{ pDataIn + (in.cx * bpp >> 3) * in.cy };
+            BYTE* const pSubUV{ static_cast<BYTE*>(m_pTempPicBuff) + (sub.cx * bpp >> 3) * sub.cy };
+            BYTE* const pInUV{ pDataIn + (in.cx * bpp >> 3) * in.cy };
             sub.cy >>= 1;
             in.cy >>= 1;
             if (FAILED(Copy(pSubUV, pInUV, sub, in, bpp, mt.subtype, 0x80808080)))
@@ -292,12 +296,12 @@ void XySubFilterConsumer::GetOutputSize(int& w, int& h, int& arx, int& ary)
     REFERENCE_TIME rtStart, rtStop;
     if (SUCCEEDED(pIn->GetTime(&rtStart, &rtStop)))
     {
-        double dRate{ m_pInput->CurrentRate() };
+        const double dRate{ m_pInput->CurrentRate() };
 
         m_tPrev = m_pInput->CurrentStartTime() + dRate * rtStart;
 
         REFERENCE_TIME rtAvgTimePerFrame{ rtStop - rtStart };
-        if (CComQIPtr<ISubClock2> pSC2{ m_pSubClock })
+        if (const CComQIPtr<ISubClock2> pSC2{ m_pSubClock })
         {
             REFERENCE_TIME rt;
             if (S_OK == pSC2->GetAvgTimePerFrame(&rt))
@@ -351,7 +355,7 @@ void XySubFilterConsumer::GetOutputSize(int& w, int& h, int& arx, int& ary)
     pOut->SetPreroll(pIn->IsPreroll() == S_OK);
     //
 
-    bool fInputFlipped{ (bihIn.biHeight >= 0) && (bihIn.biCompression <= 3) };
+    const bool fInputFlipped{ (bihIn.biHeight >= 0) && (bihIn.biCompression <= 3) };
 
     // CopyBuffer orients the rows for the output itself; fFlip only describes the source.
     bool fFlip{ fInputFlipped };
@@ -364,7 +368,7 @@ void XySubFilterConsumer::GetOutputSize(int& w, int& h, int& arx, int& ary)
         fFlip = !fFlip;
     }
 
-    bool fFlipSub{ m_xy_bool_opt[BOOL_FLIP_SUBTITLE] };
+    const bool fFlipSub{ m_xy_bool_opt[BOOL_FLIP_SUBTITLE] };
 
     //
 
@@ -396,7 +400,7 @@ void XySubFilterConsumer::GetOutputSize(int& w, int& h, int& arx, int& ary)
 [[nodiscard]] HRESULT XySubFilterConsumer::AlphaBlt(SubPicDesc& spd)
 {
     HRESULT hr{ NOERROR };
-    XySubPicPlan dst = { spd.w, spd.h, spd.pitch, spd.bits };
+    const XySubPicPlan dst{ spd.w, spd.h, spd.pitch, spd.bits };
     ASSERT(m_sub_render_frame);
 
     int count{ 0 };
@@ -438,7 +442,7 @@ void XySubFilterConsumer::GetOutputSize(int& w, int& h, int& arx, int& ary)
 
         if (!theApp.GetProfileInt(ResStr(IDS_R_GENERAL), ResStr(IDS_RG_SEENDIVXWARNING), 0))
         {
-            unsigned __int64 ver{ GetFileVersion(_T("divx_c32.ax")) };
+            const unsigned __int64 ver{ GetFileVersion(_T("divx_c32.ax")) };
             if ((((ver >> 48) & 0xffff) == 4) && (((ver >> 32) & 0xffff) == 2))
             {
                 if (IsWindowsVersionOrGreater(5, 0, 0))
@@ -486,7 +490,7 @@ void XySubFilterConsumer::GetOutputSize(int& w, int& h, int& arx, int& ary)
 [[nodiscard]] HRESULT XySubFilterConsumer::SetMediaType(const PIN_DIRECTION dir, const CMediaType* pmt)
 {
     XY_LOG_INFO(XY_LOG_VAR_2_STR(dir) << XY_LOG_VAR_2_STR(pmt));
-    HRESULT hr{ __super::SetMediaType(dir, pmt) };
+    const HRESULT hr{ __super::SetMediaType(dir, pmt) };
     if (FAILED(hr))
     {
         return hr;
@@ -496,7 +500,7 @@ void XySubFilterConsumer::GetOutputSize(int& w, int& h, int& arx, int& ary)
     {
         CAutoLock cAutoLock(&m_csReceive);
 
-        REFERENCE_TIME atpf{ pmt->formattype == FORMAT_VideoInfo ? (reinterpret_cast<VIDEOINFOHEADER*>(pmt->Format()))->AvgTimePerFrame : pmt->formattype == FORMAT_VideoInfo2 ? (reinterpret_cast<VIDEOINFOHEADER2*>(pmt->Format()))->AvgTimePerFrame
+        const REFERENCE_TIME atpf{ pmt->formattype == FORMAT_VideoInfo ? (reinterpret_cast<VIDEOINFOHEADER*>(pmt->Format()))->AvgTimePerFrame : pmt->formattype == FORMAT_VideoInfo2 ? (reinterpret_cast<VIDEOINFOHEADER2*>(pmt->Format()))->AvgTimePerFrame
                                                                                                                                                                                : 0 };
 
         m_xy_ulonglong_opt[ULONGLOG_FRAME_RATE] = atpf ? atpf : DEFAULT_FRAME_RATE;
@@ -551,14 +555,14 @@ void XySubFilterConsumer::GetOutputSize(int& w, int& h, int& arx, int& ary)
     else if (dir == PINDIR_OUTPUT)
     {
         DumpGraph(m_pGraph, 0);
-        const CMediaType* mtIn{ &(m_pInput->CurrentMediaType()) };
-        const CMediaType* mtOut{ &(m_pOutput->CurrentMediaType()) };
+        const CMediaType* const mtIn{ &(m_pInput->CurrentMediaType()) };
+        const CMediaType* const mtOut{ &(m_pOutput->CurrentMediaType()) };
         CMediaType desiredMt;
         int position{ 0 };
         HRESULT hr;
 
         bool can_reconnect{ false };
-        bool can_transform{ (CheckTransform(mtIn, mtOut) == S_OK) };
+        const bool can_transform{ (CheckTransform(mtIn, mtOut) == S_OK) };
         if (mtIn->subtype != mtOut->subtype)
         {
             position = GetOutputSubtypePosition(mtOut->subtype);
@@ -635,7 +639,7 @@ void XySubFilterConsumer::GetOutputSize(int& w, int& h, int& arx, int& ary)
         m_pInput->SetMediaType(&m_pInput->CurrentMediaType());
     }
 
-    HRESULT hr{ __super::CompleteConnect(dir, pReceivePin) };
+    const HRESULT hr{ __super::CompleteConnect(dir, pReceivePin) };
     XY_LOG_INFO(_T("Connection fininshed!") << XY_LOG_VAR_2_STR(hr));
     DumpGraph(m_pGraph, 0);
     return hr;
@@ -690,7 +694,7 @@ void XySubFilterConsumer::GetOutputSize(int& w, int& h, int& arx, int& ary)
 
 [[nodiscard]] REFERENCE_TIME XySubFilterConsumer::CalcCurrentTime()
 {
-    REFERENCE_TIME rt{ m_pSubClock ? static_cast<REFERENCE_TIME>(m_pSubClock->GetTime()) : static_cast<REFERENCE_TIME>(m_tPrev) };
+    const REFERENCE_TIME rt{ m_pSubClock ? static_cast<REFERENCE_TIME>(m_pSubClock->GetTime()) : static_cast<REFERENCE_TIME>(m_tPrev) };
     // no, it won't overflow even without normalizing if we use normal parameters
     // (__int64 is enough for about 2000 hours if we multiply it by the max: 65536 as m_SubtitleSpeedMul)
     // anyway, m_SubtitleSpeed and m_SubtitleSpeedDiv parameters are normalized upon read
@@ -774,6 +778,14 @@ void XySubFilterConsumer::InitConsumerFields()
     {
         m_spd.type = MSP_P216;
     }
+    else if (subtype == MEDIASUBTYPE_Y410)
+    {
+        m_spd.type = MSP_Y410;
+    }
+    else if (subtype == MEDIASUBTYPE_Y416)
+    {
+        m_spd.type = MSP_Y416;
+    }
 
     m_spd.w = m_w;
     m_spd.h = m_h;
@@ -800,7 +812,7 @@ void XySubFilterConsumer::InitConsumerFields()
     }
     m_spd.bits = static_cast<BYTE*>(m_pTempPicBuff);
 
-    CSize video{ bihIn.biWidth, bihIn.biHeight };
+    const CSize video{ bihIn.biWidth, bihIn.biHeight };
 
     m_xy_size_opt[SIZE_ORIGINAL_VIDEO].SetSize(m_w, m_h);
     m_xy_size_opt[SIZE_AR_ADJUSTED_VIDEO].SetSize(m_w, m_h); // fix me: important! AR adjusted video size not filled properly
@@ -815,7 +827,7 @@ void XySubFilterConsumer::InitConsumerFields()
     int horizontal, vertical, resx2, resx2minw, resx2minh;
     static_cast<void>(get_ExtendPicture(&horizontal, &vertical, &resx2, &resx2minw, &resx2minh));
 
-    bool fRet{ (resx2 == 1) || ((resx2 == 2) && (s.cx * s.cy <= resx2minw * resx2minh)) };
+    const bool fRet{ (resx2 == 1) || ((resx2 == 2) && (s.cx * s.cy <= resx2minw * resx2minh)) };
 
     if (fRet)
     {
@@ -1011,7 +1023,7 @@ void XySubFilterConsumer::GetOutputColorspaces(ColorSpaceId* preferredOrder, UIN
         ASSERT(m_provider);
         if (m_provider)
         {
-            HRESULT hr{ m_provider->Disconnect() };
+            const HRESULT hr{ m_provider->Disconnect() };
             if (FAILED(hr))
             {
                 XY_LOG_WARN("Failed to disconnect with provider!");
@@ -1135,7 +1147,7 @@ void XySubFilterConsumer::SetYuvMatrix()
 [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP XySubFilterConsumer::XySetInt(const unsigned field, const int value)
 {
     CAutoLock cAutolock(&m_csSubLock);
-    HRESULT hr{ CDirectVobSub::XySetInt(field, value) };
+    const HRESULT hr{ CDirectVobSub::XySetInt(field, value) };
     if (hr != NOERROR)
     {
         return hr;
@@ -1170,7 +1182,7 @@ void XySubFilterConsumer::ZeroObj4OSD()
         lf.lfOutPrecision = OUT_CHARACTER_PRECIS;
         lf.lfClipPrecision = CLIP_DEFAULT_PRECIS;
         lf.lfQuality = ANTIALIASED_QUALITY;
-        HDC hdc{ GetDC(nullptr) };
+        const HDC hdc{ GetDC(nullptr) };
         lf.lfHeight = 16;
         // MulDiv(20, GetDeviceCaps(hdc, LOGPIXELSY), 54);
         ReleaseDC(nullptr, hdc);
@@ -1234,14 +1246,14 @@ void XySubFilterConsumer::InitObj4OSD()
     std::memset(bm.bmBits, 0, bm.bmHeight * bm.bmWidthBytes);
 }
 
-void BltLineRGB32(DWORD* d, BYTE* sub, const int w, const GUID& subtype)
+void BltLineRGB32(DWORD* const d, BYTE* sub, const int w, const GUID& subtype)
 
 {
     if ((subtype == MEDIASUBTYPE_YV12) || (subtype == MEDIASUBTYPE_I420) || (subtype == MEDIASUBTYPE_IYUV) || (subtype == MEDIASUBTYPE_NV12) || (subtype == MEDIASUBTYPE_NV21) || (subtype == MEDIASUBTYPE_YV16) || (subtype == MEDIASUBTYPE_YV24))
     {
         // TODO: Fix ME!
         BYTE* db{ reinterpret_cast<BYTE*>(d) };
-        BYTE* dbtend{ db + w };
+        BYTE* const dbtend{ db + w };
 
         for (; db < dbtend; ++sub, ++db)
         {
@@ -1252,17 +1264,34 @@ void BltLineRGB32(DWORD* d, BYTE* sub, const int w, const GUID& subtype)
     {
         // TODO: Fix ME!
         WORD* db{ reinterpret_cast<WORD*>(d) };
-        WORD* dbtend{ db + w };
+        WORD* const dbtend{ db + w };
 
         for (; db < dbtend; ++sub, ++db)
         {
             *db = (*db + (*sub << 8)) >> 1;
         }
     }
+    else if (subtype == MEDIASUBTYPE_Y410)
+    {
+        DWORD* pixel{ d };
+        for (int x{ 0 }; x < w; ++x, ++sub, ++pixel)
+        {
+            const DWORD y{ (((*pixel >> 10) & 1023U) + (static_cast<DWORD>(*sub) << 2)) / 2U };
+            *pixel = (*pixel & ~(1023U << 10)) | (y << 10);
+        }
+    }
+    else if (subtype == MEDIASUBTYPE_Y416)
+    {
+        WORD* pixel{ reinterpret_cast<WORD*>(d) };
+        for (int x{ 0 }; x < w; ++x, ++sub, pixel += 4)
+        {
+            pixel[1U] = static_cast<WORD>((pixel[1U] + (static_cast<WORD>(*sub) << 8)) / 2);
+        }
+    }
     else if (subtype == MEDIASUBTYPE_YUY2)
     {
         BYTE* ds{ reinterpret_cast<BYTE*>(d) };
-        BYTE* dstend{ ds + w * 2U };
+        BYTE* const dstend{ ds + w * 2U };
 
         for (; ds < dstend; ++sub, ds += 2)
         {
@@ -1272,7 +1301,7 @@ void BltLineRGB32(DWORD* d, BYTE* sub, const int w, const GUID& subtype)
     else if (subtype == MEDIASUBTYPE_AYUV)
     {
         BYTE* db{ reinterpret_cast<BYTE*>(d) };
-        BYTE* dbtend{ db + w * 4U };
+        BYTE* const dbtend{ db + w * 4U };
 
         for (; db < dbtend; ++sub, db += 4)
         {
@@ -1282,12 +1311,12 @@ void BltLineRGB32(DWORD* d, BYTE* sub, const int w, const GUID& subtype)
     else if (subtype == MEDIASUBTYPE_RGB555)
     {
         WORD* ds{ reinterpret_cast<WORD*>(d) };
-        WORD* dstend{ ds + w };
+        WORD* const dstend{ ds + w };
 
         for (; ds < dstend; ++sub, ++ds)
         {
-            DWORD tmp{ *ds };
-            WORD tmpsub{ *sub };
+            const DWORD tmp{ *ds };
+            const WORD tmpsub{ *sub };
             *ds = ((tmp >> 10) + tmpsub) >> 1 << 10;
             *ds |= (((tmp >> 5) & 0x001f) + tmpsub) >> 1 << 5;
             *ds |= ((tmp & 0x001f) + tmpsub) >> 1;
@@ -1296,11 +1325,11 @@ void BltLineRGB32(DWORD* d, BYTE* sub, const int w, const GUID& subtype)
     else if (subtype == MEDIASUBTYPE_RGB565)
     {
         WORD* ds{ reinterpret_cast<WORD*>(d) };
-        WORD* dstend{ ds + w };
+        WORD* const dstend{ ds + w };
 
         for (; ds < dstend; ++sub, ++ds)
         {
-            WORD tmp{ *ds };
+            const WORD tmp{ *ds };
             *ds = ((tmp >> 11) + (*sub >> 3)) >> 1 << 11;
             *ds |= (((tmp >> 5) & 0x003f) + (*sub >> 2)) >> 1 << 5;
             *ds |= ((tmp & 0x001f) + (*sub >> 3)) >> 1;
@@ -1309,7 +1338,7 @@ void BltLineRGB32(DWORD* d, BYTE* sub, const int w, const GUID& subtype)
     else if (subtype == MEDIASUBTYPE_RGB24)
     {
         BYTE* dt{ reinterpret_cast<BYTE*>(d) };
-        BYTE* dstend{ dt + w * 3U };
+        BYTE* const dstend{ dt + w * 3U };
 
         for (; dt < dstend; ++sub, dt += 3)
         {
@@ -1321,7 +1350,7 @@ void BltLineRGB32(DWORD* d, BYTE* sub, const int w, const GUID& subtype)
     else if ((subtype == MEDIASUBTYPE_RGB32) || (subtype == MEDIASUBTYPE_ARGB32))
     {
         BYTE* dt{ reinterpret_cast<BYTE*>(d) };
-        BYTE* dstend{ dt + w * 4U };
+        BYTE* const dstend{ dt + w * 4U };
 
         for (; dt < dstend; ++sub, dt += 4)
         {
@@ -1335,23 +1364,44 @@ void BltLineRGB32(DWORD* d, BYTE* sub, const int w, const GUID& subtype)
 [[nodiscard]] HRESULT Copy(BYTE* pSub, BYTE* pIn, CSize sub, CSize in, const int bpp, const GUID& subtype, const DWORD black)
 {
     int wIn{ in.cx }, hIn{ in.cy }, pitchIn{ wIn * bpp >> 3 };
-    int wSub{ sub.cx }, hSub{ sub.cy }, pitchSub{ wSub * bpp >> 3 };
-    bool fScale2x{ wIn * 2 <= wSub };
+    const int wSub{ sub.cx };
+    const int hSub{ sub.cy };
+    const int pitchSub{ wSub * bpp >> 3 };
+    const bool fScale2x{ wIn * 2 <= wSub };
 
     if (fScale2x)
     {
         wIn <<= 1, hIn <<= 1;
     }
 
-    int left{ ((wSub - wIn) >> 1) & ~1 };
-    int mid{ wIn };
-    int right{ left + ((wSub - wIn) & 1) };
+    const int left{ ((wSub - wIn) >> 1) & ~1 };
+    const int mid{ wIn };
+    const int right{ left + ((wSub - wIn) & 1) };
 
-    int dpLeft{ left * bpp >> 3 };
-    int dpMid{ mid * bpp >> 3 };
-    int dpRight{ right * bpp >> 3 };
+    const int dpLeft{ left * bpp >> 3 };
+    const int dpMid{ mid * bpp >> 3 };
+    const int dpRight{ right * bpp >> 3 };
 
     ASSERT(wSub >= wIn);
+
+    const auto fillBlack = [subtype, black](BYTE* const dst, const int nbytes) {
+        if (subtype == MEDIASUBTYPE_Y416)
+        {
+            WORD* pixel{ reinterpret_cast<WORD*>(dst) };
+            const int pixels{ nbytes / 8 };
+            for (int i{ 0 }; i < pixels; ++i, pixel += 4)
+            {
+                pixel[0U] = 0x8000;
+                pixel[1U] = 0x1000;
+                pixel[2U] = 0x8000;
+                pixel[3U] = 0xffff;
+            }
+        }
+        else
+        {
+            memsetd(dst, black, nbytes);
+        }
+    };
 
     {
         int i{ 0 }, j{ 0 };
@@ -1360,7 +1410,7 @@ void BltLineRGB32(DWORD* d, BYTE* sub, const int w, const GUID& subtype)
 
         for (; i < j; ++i, pSub += pitchSub)
         {
-            memsetd(pSub, black, dpLeft + dpMid + dpRight);
+            fillBlack(pSub, dpLeft + dpMid + dpRight);
         }
 
         j += hIn;
@@ -1377,11 +1427,11 @@ void BltLineRGB32(DWORD* d, BYTE* sub, const int w, const GUID& subtype)
         }
         else
         {
-            for (int k{ min(j, hSub) }; i < k; ++i, pIn += pitchIn, pSub += pitchSub)
+            for (const int k{ min(j, hSub) }; i < k; ++i, pIn += pitchIn, pSub += pitchSub)
             {
-                memsetd(pSub, black, dpLeft);
+                fillBlack(pSub, dpLeft);
                 std::memcpy(pSub + dpLeft, pIn, dpMid);
-                memsetd(pSub + dpLeft + dpMid, black, dpRight);
+                fillBlack(pSub + dpLeft + dpMid, dpRight);
             }
         }
 
@@ -1389,7 +1439,7 @@ void BltLineRGB32(DWORD* d, BYTE* sub, const int w, const GUID& subtype)
 
         for (; i < j; ++i, pSub += pitchSub)
         {
-            memsetd(pSub, black, dpLeft + dpMid + dpRight);
+            fillBlack(pSub, dpLeft + dpMid + dpRight);
         }
     }
 
@@ -1458,7 +1508,7 @@ void XySubFilterConsumer::PrintMessages(BYTE* pOut)
                                                                                                                                                        : _T("Forced"));
         msg += tmp;
 #endif
-        CComQIPtr<IXyOptions> provider{ m_provider };
+        const CComQIPtr<IXyOptions> provider{ m_provider };
         if (provider)
         {
             // print cache info
@@ -1515,8 +1565,8 @@ void XySubFilterConsumer::PrintMessages(BYTE* pOut)
         return;
     }
 
-    HANDLE hOldBitmap{ SelectObject(m_hdc, m_hbm) };
-    HANDLE hOldFont{ SelectObject(m_hdc, m_hfont) };
+    const HANDLE hOldBitmap{ SelectObject(m_hdc, m_hbm) };
+    const HANDLE hOldFont{ SelectObject(m_hdc, m_hfont) };
 
     SetTextColor(m_hdc, 0xffffff);
     SetBkMode(m_hdc, TRANSPARENT);
@@ -1535,7 +1585,7 @@ void XySubFilterConsumer::PrintMessages(BYTE* pOut)
 
     BYTE* pIn{ reinterpret_cast<BYTE*>(bm.bmBits) };
 
-    int pitchIn{ bm.bmWidthBytes };
+    const int pitchIn{ bm.bmWidthBytes };
 
     int pitchOut{ bihOut.biWidth * bihOut.biBitCount >> 3 };
 
@@ -1558,7 +1608,8 @@ void XySubFilterConsumer::PrintMessages(BYTE* pOut)
         pitchOut = -pitchOut;
     }
 
-    for (int w{ min(r.right + MARGIN, m_w) }, h = min(r.bottom, std::abs(m_h)); h--; pIn += pitchIn, pOut += pitchOut)
+    const int w{ min(r.right + MARGIN, m_w) };
+    for (int h{ min(r.bottom, std::abs(m_h)) }; h > 0; --h, pIn += pitchIn, pOut += pitchOut)
     {
         BltLineRGB32(reinterpret_cast<DWORD*>(pOut), pIn, w, subtype);
         std::memset(pIn + r.left, 0, r.Width());

@@ -9,7 +9,7 @@
 #include "log4cplus/configurator.h"
 #include "timing_logger.h"
 #include "once_logger.h"
-#include <stdio.h>
+#include <cstdio>
 #include <ostream>
 
 #if ENABLE_XY_LOG
@@ -114,13 +114,13 @@ namespace xy_logger
     bool doConfigure(log4cplus::tistream& property_stream);
     [[nodiscard]] bool doConfigure(const log4cplus::tstring& configFilename);
 
-    void write_file(const char* filename, const void* buff, int size);
+    void write_file(const char* const filename, const void* const buff, const int size);
 
-    void DumpPackBitmap2File(POINT pos, SIZE size, LPCVOID pixels, int pitch, const char* filename);
+    void DumpPackBitmap2File(POINT pos, SIZE size, const LPCVOID pixels, const int pitch, const char* const filename);
 
-    void XyDisplayType(LPTSTR label, const AM_MEDIA_TYPE* pmtIn);
+    void XyDisplayType(const LPTSTR label, const AM_MEDIA_TYPE* pmtIn);
 
-    void XyDumpGraph(IFilterGraph* pGraph, DWORD dwLevel);
+    void XyDumpGraph(IFilterGraph* const pGraph, const DWORD dwLevel);
 
 } // namespace xy
 

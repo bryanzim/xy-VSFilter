@@ -25,7 +25,7 @@ class __declspec(uuid("2dfcb782-ec20-4a7c-b530-4577adb33f21")) XySubFilter
 public:
     friend class SubtitleInputPin2;
 
-    XySubFilter(LPUNKNOWN punk, HRESULT* phr, const GUID& clsid = __uuidof(XySubFilter));
+    XySubFilter(const LPUNKNOWN punk, HRESULT* const phr, const GUID& clsid = __uuidof(XySubFilter));
     virtual ~XySubFilter();
 
     DECLARE_IUNKNOWN
@@ -82,31 +82,31 @@ private:
     void SetRgbOutputLevel();
     [[nodiscard]] bool Open();
 
-    void UpdateSubtitle(bool fApplyDefStyle = true);
-    void SetSubtitle(ISubStream* pSubStream, bool fApplyDefStyle = true);
-    void InvalidateSubtitle(REFERENCE_TIME rtInvalidate = -1, DWORD_PTR nSubtitleId = -1);
+    void UpdateSubtitle(const bool fApplyDefStyle = true);
+    void SetSubtitle(ISubStream* const pSubStream, const bool fApplyDefStyle = true);
+    void InvalidateSubtitle(const REFERENCE_TIME rtInvalidate = -1, const DWORD_PTR nSubtitleId = -1);
 
-    [[nodiscard]] HRESULT UpdateParamFromConsumer(bool getNameAndVersion = false);
+    [[nodiscard]] HRESULT UpdateParamFromConsumer(const bool getNameAndVersion = false);
 
-    [[nodiscard]] int FindPreferedLanguage(bool fHideToo = true);
-    void UpdatePreferedLanguages(CString l);
+    [[nodiscard]] int FindPreferedLanguage(const bool fHideToo = true);
+    void UpdatePreferedLanguages(const CString l);
 
     // the text input pin is using these
     void AddSubStream(ISubStream* pSubStream);
     void RemoveSubStream(ISubStream* pSubStream);
     [[nodiscard]] HRESULT CheckInputType(const CMediaType* pmt);
 
-    [[nodiscard]] HRESULT GetIsEmbeddedSubStream(int iSelected, bool* fIsEmbedded);
+    [[nodiscard]] HRESULT GetIsEmbeddedSubStream(const int iSelected, bool* fIsEmbedded);
 
-    [[nodiscard]] bool LoadExternalSubtitle(IFilterGraph* pGraph);
+    [[nodiscard]] bool LoadExternalSubtitle(IFilterGraph* const pGraph);
 
-    HRESULT GetRidOfVSFilter();
+    [[nodiscard]] HRESULT GetRidOfVSFilter();
     HRESULT StartStreaming();
     void UpdateSegment();
 
-    [[nodiscard]] HRESULT FindAndConnectConsumer(IFilterGraph* pGraph);
+    [[nodiscard]] HRESULT FindAndConnectConsumer(IFilterGraph* const pGraph);
     void ConnectPotPlayerSubtitlePins();
-    void ConnectPotPlayerSubtitlePin(IPin* output);
+    void ConnectPotPlayerSubtitlePin(IPin* const output);
 
     void UpdateLanguageCount();
 

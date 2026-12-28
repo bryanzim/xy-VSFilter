@@ -23,6 +23,7 @@
 
 #include <atlcoll.h>
 #include "STS.h"
+#include <array>
 
 // metadata
 using author_t = struct
@@ -40,13 +41,16 @@ using metadata_t = struct
     language_t language, languageext;
 };
 // style
-using posattriblist_t = struct
+using posattriblist_t = struct posattriblist_t
 {
-    CStringW alignment, relativeto, horizontal_margin, vertical_margin, rotate[3U];
+    CStringW alignment, relativeto, horizontal_margin, vertical_margin;
+    std::array<CStringW, 3U> rotate{};
 };
-using fontstyle_t = struct
+using fontstyle_t = struct fontstyle_t
 {
-    CStringW face, size, color[4U], weight, italic, underline, alpha, outline, shadow, wrap;
+    CStringW face, size;
+    std::array<CStringW, 4U> color{};
+    CStringW weight, italic, underline, alpha, outline, shadow, wrap;
 };
 using style_t = struct
 {
@@ -76,22 +80,22 @@ using text_t = struct
 
 class CUSFSubtitles
 {
-    [[nodiscard]] bool ParseUSFSubtitles(CComPtr<IXMLDOMNode> pNode);
-    void ParseMetadata(CComPtr<IXMLDOMNode> pNode, metadata_t& m);
-    void ParseStyle(CComPtr<IXMLDOMNode> pNode, style_t* s);
-    void ParseFontstyle(CComPtr<IXMLDOMNode> pNode, fontstyle_t& fs);
-    void ParsePal(CComPtr<IXMLDOMNode> pNode, posattriblist_t& pal);
-    void ParseEffect(CComPtr<IXMLDOMNode> pNode, effect_t* e);
-    void ParseKeyframe(CComPtr<IXMLDOMNode> pNode, keyframe_t* k);
-    void ParseSubtitle(CComPtr<IXMLDOMNode> pNode, int start, int stop);
+    [[nodiscard]] bool ParseUSFSubtitles(const CComPtr<IXMLDOMNode> pNode);
+    void ParseMetadata(const CComPtr<IXMLDOMNode> pNode, metadata_t& m);
+    void ParseStyle(const CComPtr<IXMLDOMNode> pNode, style_t* const s);
+    void ParseFontstyle(const CComPtr<IXMLDOMNode> pNode, fontstyle_t& fs);
+    void ParsePal(const CComPtr<IXMLDOMNode> pNode, posattriblist_t& pal);
+    void ParseEffect(const CComPtr<IXMLDOMNode> pNode, effect_t* const e);
+    void ParseKeyframe(const CComPtr<IXMLDOMNode> pNode, keyframe_t* const k);
+    void ParseSubtitle(const CComPtr<IXMLDOMNode> pNode, const int start, const int stop);
     void ParseText(CComPtr<IXMLDOMNode> pNode, CStringW& assstr);
-    void ParseShape(CComPtr<IXMLDOMNode> pNode);
+    void ParseShape(const CComPtr<IXMLDOMNode> pNode);
 
 public:
     explicit CUSFSubtitles();
     virtual ~CUSFSubtitles();
 
-    [[nodiscard]] bool Read(LPCTSTR fn);
+    [[nodiscard]] bool Read(const LPCTSTR fn);
     //	bool Write(LPCTSTR fn); // TODO
 
     metadata_t metadata;

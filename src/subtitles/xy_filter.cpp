@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "../dsutil/vd.h"
+#include <array>
 
 using CUINT8 = const UINT8;
 using PCUINT8 = const UINT8*;
@@ -28,7 +29,7 @@ using PCUINT = const UINT*;
         bInt = 0x80000000 - bInt;
     }
 
-    int intDiff{ std::abs(aInt - bInt) };
+    const int intDiff{ std::abs(aInt - bInt) };
     if (intDiff <= maxUlps)
     {
         return true;
@@ -40,14 +41,14 @@ using PCUINT = const UINT*;
 /****
  * See @xy_filter_c
  **/
-__forceinline void xy_filter_one_line_c(float* dst, const int width, const float* filter, const int filter_width)
+__forceinline void xy_filter_one_line_c(float* const dst, const int width, const float* const filter, const int filter_width)
 {
     const float* filter_start{ filter };
-    int xx_fix{ width > filter_width ? 0 : filter_width - width };
+    const int xx_fix{ width > filter_width ? 0 : filter_width - width };
     float* dst2{ dst - filter_width };
-    float* dst_endr{ dst + width };
-    float* dst_end0{ dst_endr - filter_width };
-    float* dst_endl{ dst - xx_fix };
+    float* const dst_endr{ dst + width };
+    float* const dst_end0{ dst_endr - filter_width };
+    float* const dst_endl{ dst - xx_fix };
     ASSERT(((xx_fix == 0) || (dst_end0 == dst_endl)));
 
     ASSERT(filter_start == filter);
@@ -111,10 +112,10 @@ __forceinline void xy_filter_one_line_c(float* dst, const int width, const float
  * |- when input            -|-                             -|
  * |---------------------------------------------------------|
  **/
-void xy_filter_c(float* dst, const int width, const int height, const int stride, const float* filter, const int filter_width)
+void xy_filter_c(float* const dst, const int width, const int height, const int stride, const float* const filter, const int filter_width)
 {
     ASSERT(stride >= 4 * (width + filter_width));
-    BYTE* end{ reinterpret_cast<BYTE*>(dst) + height * stride };
+    BYTE* const end{ reinterpret_cast<BYTE*>(dst) + height * stride };
     BYTE* dst_byte{ reinterpret_cast<BYTE*>(dst) };
     for (; dst_byte < end; dst_byte += stride)
     {
@@ -131,10 +132,10 @@ void xy_filter_c(float* dst, const int width, const int height, const int stride
  * @src4: undefined
  **/
 #define XY_FILTER_4(src4, src_5_8, f4, sum)                                              \
-    __m128 f4_1 = _mm_shuffle_ps(f4, f4, _MM_SHUFFLE(0, 0, 0, 0));                       \
+    __m128 f4_1{ _mm_shuffle_ps(f4, f4, _MM_SHUFFLE(0, 0, 0, 0)) };                       \
     f4_1 = _mm_mul_ps(f4_1, src4);                                                       \
     sum = _mm_add_ps(sum, f4_1);                                                         \
-    __m128 src_3_6 = _mm_shuffle_ps(src4, src_5_8, _MM_SHUFFLE(1, 0, 3, 2)); /*3 4 5 6*/ \
+    __m128 src_3_6{ _mm_shuffle_ps(src4, src_5_8, _MM_SHUFFLE(1, 0, 3, 2)) }; /*3 4 5 6*/ \
     f4_1 = _mm_shuffle_ps(f4, f4, _MM_SHUFFLE(2, 2, 2, 2));                              \
     f4_1 = _mm_mul_ps(f4_1, src_3_6);                                                    \
     sum = _mm_add_ps(sum, f4_1);                                                         \
@@ -157,14 +158,14 @@ void xy_filter_c(float* dst, const int width, const int height, const int stride
     src4 = _mm_mul_ps(src4, f4_1);     \
     sum = _mm_add_ps(sum, src4);
 
-__forceinline void xy_filter_one_line_sse_v6(float* dst, const int width, const float* filter, const int filter_width)
+__forceinline void xy_filter_one_line_sse_v6(float* const dst, const int width, const float* const filter, const int filter_width)
 {
-    int xx_fix{ width > filter_width ? 0 : filter_width - width };
+    const int xx_fix{ width > filter_width ? 0 : filter_width - width };
     const float* filter_start{ filter };
     float* dst2{ dst - filter_width };
-    float* dst_endr{ dst + width };
-    float* dst_end0{ dst_endr - filter_width - 4 };
-    float* dst_endl{ dst - xx_fix };
+    float* const dst_endr{ dst + width };
+    float* const dst_end0{ dst_endr - filter_width - 4 };
+    float* const dst_endl{ dst - xx_fix };
     ASSERT(((xx_fix == 0) || (dst_end0 == dst_endl - 4)));
 
     ASSERT(filter_start == filter);
@@ -318,13 +319,13 @@ __forceinline void xy_filter_one_line_sse_v6(float* dst, const int width, const 
 /****
  * See @xy_filter_c
  **/
-void xy_filter_sse_v6(float* dst, const int width, const int height, const int stride, const float* filter, const int filter_width)
+void xy_filter_sse_v6(float* const dst, const int width, const int height, const int stride, const float* const filter, const int filter_width)
 {
     ASSERT(stride >= 4 * (width + filter_width));
     ASSERT(((stride | (4 * width) | (4 * filter_width) | reinterpret_cast<std::intptr_t>(dst) | reinterpret_cast<std::intptr_t>(filter)) & 15) == 0);
 
     BYTE* dst_byte{ reinterpret_cast<BYTE*>(dst) };
-    BYTE* end{ dst_byte + height * stride };
+    BYTE* const end{ dst_byte + height * stride };
     for (; dst_byte < end; dst_byte += stride)
     {
         xy_filter_one_line_sse_v6(reinterpret_cast<float*>(dst_byte), width, filter, filter_width);
@@ -347,18 +348,18 @@ struct M128s
         return next.template GetAt<Index - 4>();
     }
     template <>
-    __forceinline __m128& GetAt<0>()
+    [[nodiscard]] __forceinline __m128& GetAt<0>()
     {
         return x;
     }
 
     template <int Start, int Offset>
-    __forceinline __m128& GetAt()
+    [[nodiscard]] __forceinline __m128& GetAt()
     {
         return GetAt<Start + Offset>();
     }
 
-    __forceinline void Load(const float* src)
+    __forceinline void Load(const float* const src)
     {
         x = _mm_load_ps(src);
         next.Load(src + 4);
@@ -392,7 +393,7 @@ struct M128s<0>
 template <int FILTER_LENGTH, int START, int LENGTH>
 struct Filter4
 {
-    static __forceinline void do_cal(__m128& src0_128, const float* src4, M128s<FILTER_LENGTH>& filter128s, __m128& sum)
+    static __forceinline void do_cal(__m128& src0_128, const float* const src4, M128s<FILTER_LENGTH>& filter128s, __m128& sum)
     {
         __m128 src4_128{ _mm_load_ps(src4) };
         {
@@ -406,7 +407,7 @@ struct Filter4
 template <int FILTER_LENGTH, int START>
 struct Filter4<FILTER_LENGTH, START, 1>
 {
-    static __forceinline void do_cal(__m128& src0_128, const float* src4, M128s<FILTER_LENGTH>& filter128s, __m128& sum)
+    static __forceinline void do_cal(__m128& src0_128, const float* const src4, M128s<FILTER_LENGTH>& filter128s, __m128& sum)
     {
         cal_tail<FILTER_LENGTH - START>(src0_128, src4, filter128s, sum);
     }
@@ -424,7 +425,7 @@ struct Filter4<FILTER_LENGTH, START, 1>
 template <int FILTER_LENGTH, int START>
 struct Filter4<FILTER_LENGTH, START, 0>
 {
-    static __forceinline void do_cal(__m128& src0_128, const float* src4, M128s<FILTER_LENGTH>& filter128s, __m128& sum)
+    static __forceinline void do_cal(__m128& src0_128, const float* const src4, M128s<FILTER_LENGTH>& filter128s, __m128& sum)
     {
     }
 };
@@ -432,13 +433,13 @@ struct Filter4<FILTER_LENGTH, START, 0>
 template <int FILTER_LENGTH, int MARGIN_LENGTH>
 struct FilterAllLeftMargin
 {
-    static __forceinline void cal(float* src, M128s<FILTER_LENGTH>& filter128s)
+    static __forceinline void cal(float* const src, M128s<FILTER_LENGTH>& filter128s)
 
     {
         do_cal<FILTER_LENGTH % 4>(src, filter128s);
     }
     template <int FILTER_TAIL>
-    static __forceinline void do_cal(float* src, M128s<FILTER_LENGTH>& filter128s)
+    static __forceinline void do_cal(float* const src, M128s<FILTER_LENGTH>& filter128s)
     {
         // filter 4
         __m128 src0{ _mm_setzero_ps() };
@@ -461,13 +462,13 @@ struct FilterAllLeftMargin
 template <int FILTER_LENGTH, int MARGIN_LENGTH>
 struct FilterAllRightMargin
 {
-    static __forceinline void cal(float* src, M128s<FILTER_LENGTH>& filter128s)
+    static __forceinline void cal(float* const src, M128s<FILTER_LENGTH>& filter128s)
 
     {
         do_cal<FILTER_LENGTH % 4>(src, filter128s);
     }
     template <int FILTER_TAIL>
-    static __forceinline void do_cal(float* src, M128s<FILTER_LENGTH>& filter128s)
+    static __forceinline void do_cal(float* const src, M128s<FILTER_LENGTH>& filter128s)
     {
         // filter 4
         {
@@ -506,7 +507,7 @@ template <int FILTER_LENGTH>
 struct FilterAllLeftMargin<FILTER_LENGTH, 0>
 {
     template <int FILTER_TAIL>
-    static __forceinline void do_cal(float* src, M128s<FILTER_LENGTH>& filter128s)
+    static __forceinline void do_cal(float* const src, M128s<FILTER_LENGTH>& filter128s)
     {
     }
 };
@@ -515,7 +516,7 @@ template <int FILTER_LENGTH>
 struct FilterAllRightMargin<FILTER_LENGTH, 0>
 {
     template <int FILTER_TAIL>
-    static __forceinline void do_cal(float* src, M128s<FILTER_LENGTH>& filter128s)
+    static __forceinline void do_cal(float* const src, M128s<FILTER_LENGTH>& filter128s)
     {
     }
 };
@@ -528,7 +529,7 @@ struct FilterAllRightMargin<FILTER_LENGTH, 0>
  *   FILTER_LENGTH<=width && width%4==0
  **/
 template <int FILTER_LENGTH>
-void xy_filter_sse_template(float* dst, const int width, const int height, const int stride, const float* filter)
+void xy_filter_sse_template(float* const dst, const int width, const int height, const int stride, const float* const filter)
 {
     ASSERT(stride >= 4 * (width + FILTER_LENGTH));
     ASSERT(((stride | (4 * width) | reinterpret_cast<std::intptr_t>(dst) | reinterpret_cast<std::intptr_t>(filter)) & 15) == 0);
@@ -537,15 +538,15 @@ void xy_filter_sse_template(float* dst, const int width, const int height, const
     filter128s.Load(filter);
 
     BYTE* dst_byte{ reinterpret_cast<BYTE*>(dst) };
-    BYTE* end{ dst_byte + height * stride };
+    BYTE* const end{ dst_byte + height * stride };
     for (; dst_byte < end; dst_byte += stride)
     {
         float* dst2{ reinterpret_cast<float*>(dst_byte) };
 
         // left margin
         FilterAllLeftMargin<FILTER_LENGTH, ((FILTER_LENGTH + 3) & ~3)>::cal(dst2, filter128s);
-        float* dst_end1{ dst2 + width };
-        float* dst_end0{ dst_end1 - ((FILTER_LENGTH + 3) & ~3) };
+        float* const dst_end1{ dst2 + width };
+        float* const dst_end0{ dst_end1 - ((FILTER_LENGTH + 3) & ~3) };
         for (; dst2 < dst_end0; dst2 += 4)
         {
             const float* src{ dst2 };
@@ -569,11 +570,11 @@ void xy_filter_sse_template(float* dst, const int width, const int height, const
  * @sum: output
  **/
 #define XY_3_TAG_SYMMETRIC_FILTER_4(src4, src_5_8, f3_1, f3_2, sum)                      \
-    __m128 src_3_6 = _mm_shuffle_ps(src4, src_5_8, _MM_SHUFFLE(1, 0, 3, 2)); /*3 4 5 6*/ \
-    __m128 src_2_5 = _mm_shuffle_ps(src4, src_3_6, _MM_SHUFFLE(2, 1, 2, 1)); /*2 3 4 5*/ \
+    __m128 src_3_6{ _mm_shuffle_ps(src4, src_5_8, _MM_SHUFFLE(1, 0, 3, 2)) }; /*3 4 5 6*/ \
+    __m128 src_2_5{ _mm_shuffle_ps(src4, src_3_6, _MM_SHUFFLE(2, 1, 2, 1)) }; /*2 3 4 5*/ \
     sum = _mm_mul_ps(f3_1, src4);                                                        \
-    __m128 mul2 = _mm_mul_ps(f3_2, src_2_5);                                             \
-    __m128 mul3 = _mm_mul_ps(f3_1, src_3_6);                                             \
+    __m128 mul2{ _mm_mul_ps(f3_2, src_2_5) };                                             \
+    __m128 mul3{ _mm_mul_ps(f3_1, src_3_6) };                                             \
     sum = _mm_add_ps(sum, mul2);                                                         \
     sum = _mm_add_ps(sum, mul3);
 
@@ -584,7 +585,7 @@ void xy_filter_sse_template(float* dst, const int width, const int height, const
  * Constrain:
  *   filter[3] == 0 && filter[0] == filter[2] (symmetric) (&& sum(filter)==1)
  **/
-void xy_3_tag_symmetric_filter_sse(float* dst, const int width, const int height, const int stride, const float* filter)
+void xy_3_tag_symmetric_filter_sse(float* const dst, const int width, const int height, const int stride, const float* const filter)
 {
     [[maybe_unused]] const int filter_width{ 4 };
     ASSERT(stride >= 4 * (width + filter_width));
@@ -596,13 +597,13 @@ void xy_3_tag_symmetric_filter_sse(float* dst, const int width, const int height
     __m128 f3_2{ _mm_set1_ps(filter[1U]) };
 
     BYTE* dst_byte{ reinterpret_cast<BYTE*>(dst) };
-    BYTE* end{ dst_byte + height * stride };
+    BYTE* const end{ dst_byte + height * stride };
     for (; dst_byte < end; dst_byte += stride)
     {
-        float* dst_f{ reinterpret_cast<float*>(dst_byte) };
+        float* const dst_f{ reinterpret_cast<float*>(dst_byte) };
         float* dst2{ dst_f };
 
-        float* dst_end0{ dst_f + width - 4 };
+        float* const dst_end0{ dst_f + width - 4 };
         // filter 4
         __m128 src4{ _mm_load_ps(dst2) }; /*1 2 3 4*/
         {
@@ -641,10 +642,10 @@ void xy_3_tag_symmetric_filter_sse(float* dst, const int width, const int height
 /****
  * See @xy_filter_c
  **/
-void xy_filter_sse(float* dst, const int width, const int height, const int stride, const float* filter, const int filter_width)
+void xy_filter_sse(float* const dst, const int width, const int height, const int stride, const float* const filter, const int filter_width)
 {
     using Filter = void (*)(float* dst, int width, int height, int stride, const float* filter);
-    const Filter filters[] = {
+    const std::array<Filter, 29U> filters{
         nullptr,
         xy_filter_sse_template<1>, xy_filter_sse_template<4>, xy_filter_sse_template<4>, xy_filter_sse_template<4>,
         xy_filter_sse_template<5>, xy_filter_sse_template<8>, xy_filter_sse_template<8>, xy_filter_sse_template<8>,
@@ -688,18 +689,18 @@ void xy_byte_2_float_c(float* dst, const int dst_width, const int dst_stride,
 {
     PUINT8 dst_byte{ reinterpret_cast<PUINT8>(dst) };
 
-    PCUINT8 src_end{ src + height * stride };
+    const PCUINT8 src_end{ src + height * stride };
     for (; src < src_end; src += stride, dst_byte += dst_stride)
     {
         PCUINT8 src2{ src };
-        PCUINT8 srcRowEnd{ src2 + width };
+        const PCUINT8 srcRowEnd{ src2 + width };
         float* dst2{ reinterpret_cast<float*>(dst_byte) };
 
         for (; src2 < srcRowEnd; ++src2, ++dst2)
         {
             *dst2 = *src2;
         }
-        float* dst2_end{ reinterpret_cast<float*>(dst_byte) + dst_width };
+        float* const dst2_end{ reinterpret_cast<float*>(dst_byte) + dst_width };
         for (; dst2 < dst2_end; ++dst2)
         {
             *dst2 = 0;
@@ -710,18 +711,18 @@ void xy_byte_2_float_c(float* dst, const int dst_width, const int dst_stride,
 /****
  * See @xy_byte_2_float_c
  **/
-void xy_byte_2_float_sse(float* dst, const int dst_width, const int dst_stride,
+void xy_byte_2_float_sse(float* const dst, const int dst_width, const int dst_stride,
                          PCUINT8 src, const int width, const int height, const int stride)
 {
     ASSERT(dst_width >= width);
     ASSERT(((reinterpret_cast<std::intptr_t>(dst) | dst_stride) & 15) == 0);
     PUINT8 dst_byte{ reinterpret_cast<PUINT8>(dst) };
 
-    PCUINT8 src_end{ src + height * stride };
+    const PCUINT8 src_end{ src + height * stride };
     for (; src < src_end; src += stride, dst_byte += dst_stride)
     {
         PCUINT8 src2{ src };
-        PCUINT8 src2_end0{ src2 + (width & ~15) };
+        const PCUINT8 src2_end0{ src2 + (width & ~15) };
         float* dst2{ reinterpret_cast<float*>(dst_byte) };
 
         for (; src2 < src2_end0; src2 += 16, dst2 += 16)
@@ -743,12 +744,12 @@ void xy_byte_2_float_sse(float* dst, const int dst_width, const int dst_stride,
             _mm_store_ps(dst2 + 8, dst_f3);
             _mm_store_ps(dst2 + 12, dst_f4);
         }
-        PCUINT8 src2_end{ src + width };
+        const PCUINT8 src2_end{ src + width };
         for (; src2 < src2_end; ++src2, ++dst2)
         {
             *dst2 = *src2;
         }
-        float* dst2_end{ reinterpret_cast<float*>(dst_byte) + dst_width };
+        float* const dst2_end{ reinterpret_cast<float*>(dst_byte) + dst_width };
         for (; dst2 < dst2_end; ++dst2)
         {
             *dst2 = 0;
@@ -766,8 +767,8 @@ void xy_float_2_float_transpose_c(float* dst, const int dst_width, const int dst
 {
     ASSERT(dst_width >= height);
     PUINT8 dst_byte{ reinterpret_cast<PUINT8>(dst) };
-    const float* src_end{ src + width };
-    PCUINT8 src2_end{ reinterpret_cast<PCUINT8>(src) + height * src_stride };
+    const float* const src_end{ src + width };
+    const PCUINT8 src2_end{ reinterpret_cast<PCUINT8>(src) + height * src_stride };
     for (; src < src_end; ++src, dst_byte += dst_stride)
     {
         PCUINT8 src2{ reinterpret_cast<PCUINT8>(src) };
@@ -777,7 +778,7 @@ void xy_float_2_float_transpose_c(float* dst, const int dst_width, const int dst
         {
             *dst2 = *reinterpret_cast<const float*>(src2);
         }
-        float* dst2_end{ reinterpret_cast<float*>(dst_byte) + dst_width };
+        float* const dst2_end{ reinterpret_cast<float*>(dst_byte) + dst_width };
         for (; dst2 < dst2_end; ++dst2)
         {
             *dst2 = 0;
@@ -788,7 +789,7 @@ void xy_float_2_float_transpose_c(float* dst, const int dst_width, const int dst
 /****
  * see @xy_float_2_float_transpose_c
  **/
-void xy_float_2_float_transpose_sse(float* dst, const int dst_width, const int dst_stride,
+void xy_float_2_float_transpose_sse(float* const dst, const int dst_width, const int dst_stride,
                                     const float* src, const int width, const int height, const int src_stride)
 {
     using DstT = float;
@@ -797,9 +798,9 @@ void xy_float_2_float_transpose_sse(float* dst, const int dst_width, const int d
     ASSERT(((reinterpret_cast<std::intptr_t>(dst) | dst_stride) & 15) == 0);
     ASSERT(dst_width >= height);
     PUINT8 dst_byte{ reinterpret_cast<PUINT8>(dst) };
-    SrcT* src_end{ src + width };
-    PCUINT8 src2_end1{ reinterpret_cast<PCUINT8>(src) + (height & ~3) * src_stride };
-    PCUINT8 src2_end2{ reinterpret_cast<PCUINT8>(src) + height * src_stride };
+    SrcT* const src_end{ src + width };
+    const PCUINT8 src2_end1{ reinterpret_cast<PCUINT8>(src) + (height & ~3) * src_stride };
+    const PCUINT8 src2_end2{ reinterpret_cast<PCUINT8>(src) + height * src_stride };
     for (; src < src_end; ++src, dst_byte += dst_stride)
     {
         PCUINT8 src2{ reinterpret_cast<PCUINT8>(src) };
@@ -818,7 +819,7 @@ void xy_float_2_float_transpose_sse(float* dst, const int dst_width, const int d
         {
             *dst2 = *reinterpret_cast<SrcT*>(src2);
         }
-        float* dst2_end{ reinterpret_cast<DstT*>(dst_byte) + dst_width };
+        float* const dst2_end{ reinterpret_cast<DstT*>(dst_byte) + dst_width };
         for (; dst2 < dst2_end; ++dst2)
         {
             *dst2 = 0;
@@ -836,8 +837,8 @@ void xy_float_2_byte_transpose_c(UINT8* dst, const int dst_width, const int dst_
 {
     ASSERT(dst_width >= height);
     PUINT8 dst_byte{ reinterpret_cast<PUINT8>(dst) };
-    const float* src_end{ src + width };
-    PCUINT8 src2_end{ reinterpret_cast<PCUINT8>(src) + height * src_stride };
+    const float* const src_end{ src + width };
+    const PCUINT8 src2_end{ reinterpret_cast<PCUINT8>(src) + height * src_stride };
     for (; src < src_end; ++src, dst_byte += dst_stride)
     {
         PCUINT8 src2{ reinterpret_cast<PCUINT8>(src) };
@@ -847,7 +848,7 @@ void xy_float_2_byte_transpose_c(UINT8* dst, const int dst_width, const int dst_
         {
             *dst2 = static_cast<UINT8>(*reinterpret_cast<const float*>(src2) + 0.5);
         }
-        UINT8* dst2_end{ reinterpret_cast<UINT8*>(dst_byte) + dst_width };
+        UINT8* const dst2_end{ reinterpret_cast<UINT8*>(dst_byte) + dst_width };
         for (; dst2 < dst2_end; ++dst2)
         {
             *dst2 = 0;
@@ -855,7 +856,7 @@ void xy_float_2_byte_transpose_c(UINT8* dst, const int dst_width, const int dst_
     }
 }
 
-void xy_float_2_byte_transpose_sse(UINT8* dst, const int dst_width, const int dst_stride,
+void xy_float_2_byte_transpose_sse(UINT8* const dst, const int dst_width, const int dst_stride,
                                    const float* src, const int width, const int height, const int src_stride)
 {
     using DstT = UINT8;
@@ -864,9 +865,9 @@ void xy_float_2_byte_transpose_sse(UINT8* dst, const int dst_width, const int ds
     ASSERT(dst_width >= height);
     ASSERT(((reinterpret_cast<std::intptr_t>(dst) | dst_stride) & 15) == 0);
     PUINT8 dst_byte{ reinterpret_cast<PUINT8>(dst) };
-    SrcT* src_end{ src + width };
-    PCUINT8 src2_end00{ reinterpret_cast<PCUINT8>(src) + (height & ~15) * src_stride };
-    PCUINT8 src2_end{ reinterpret_cast<PCUINT8>(src) + height * src_stride };
+    SrcT* const src_end{ src + width };
+    const PCUINT8 src2_end00{ reinterpret_cast<PCUINT8>(src) + (height & ~15) * src_stride };
+    const PCUINT8 src2_end{ reinterpret_cast<PCUINT8>(src) + height * src_stride };
     for (; src < src_end; ++src, dst_byte += dst_stride)
     {
         PCUINT8 src2{ reinterpret_cast<PCUINT8>(src) };
@@ -910,7 +911,7 @@ void xy_float_2_byte_transpose_sse(UINT8* dst, const int dst_width, const int ds
         {
             *dst2 = static_cast<DstT>(*reinterpret_cast<SrcT*>(src2) + 0.5);
         }
-        DstT* dst2_end{ reinterpret_cast<DstT*>(dst_byte) + dst_width };
+        DstT* const dst2_end{ reinterpret_cast<DstT*>(dst_byte) + dst_width };
         for (; dst2 < dst2_end; ++dst2)
         {
             *dst2 = 0;
@@ -921,13 +922,13 @@ void xy_float_2_byte_transpose_sse(UINT8* dst, const int dst_width, const int ds
 /****
  * To Do: decent CPU capability check
  **/
-void xy_gaussian_blur(PUINT8 dst, int dst_stride,
-                      PCUINT8 src, int width, int height, int stride,
-                      const float* gt_x, int r_x, int gt_ex_width_x,
-                      const float* gt_y, int r_y, int gt_ex_width_y)
+void xy_gaussian_blur(const PUINT8 dst, const int dst_stride,
+                      const PCUINT8 src, const int width, const int height, const int stride,
+                      const float* const gt_x, const int r_x, const int gt_ex_width_x,
+                      const float* const gt_y, const int r_y, const int gt_ex_width_y)
 {
     ASSERT((width <= stride) && (width + 2 * r_x <= dst_stride));
-    int ex_mask_width_x{ ((r_x * 2 + 1) + 3) & ~3 };
+    const int ex_mask_width_x{ ((r_x * 2 + 1) + 3) & ~3 };
     ASSERT(ex_mask_width_x <= gt_ex_width_x);
     if (ex_mask_width_x > gt_ex_width_x)
     {
@@ -936,7 +937,7 @@ void xy_gaussian_blur(PUINT8 dst, int dst_stride,
         exit(-1);
     }
 
-    int ex_mask_width_y{ ((r_y * 2 + 1) + 3) & ~3 };
+    const int ex_mask_width_y{ ((r_y * 2 + 1) + 3) & ~3 };
     ASSERT(ex_mask_width_y <= gt_ex_width_y);
     if (ex_mask_width_y > gt_ex_width_y)
     {
@@ -946,15 +947,15 @@ void xy_gaussian_blur(PUINT8 dst, int dst_stride,
     }
 
 
-    int fwidth{ (width + 3) & ~3 };
-    int fstride{ static_cast<int>((fwidth + ex_mask_width_x) * sizeof(float)) };
-    int fheight{ (height + 3) & ~3 };
-    int fstride_ver{ static_cast<int>((fheight + ex_mask_width_y) * sizeof(float)) };
+    const int fwidth{ (width + 3) & ~3 };
+    const int fstride{ static_cast<int>((fwidth + ex_mask_width_x) * sizeof(float)) };
+    const int fheight{ (height + 3) & ~3 };
+    const int fstride_ver{ static_cast<int>((fheight + ex_mask_width_y) * sizeof(float)) };
 
-    PUINT8 buff_base{ reinterpret_cast<PUINT8>(xy_malloc(height * fstride + (fwidth + ex_mask_width_x) * fstride_ver)) };
+    const PUINT8 buff_base{ reinterpret_cast<PUINT8>(xy_malloc(height * fstride + (fwidth + ex_mask_width_x) * fstride_ver)) };
 
-    float* hor_buff_base{ reinterpret_cast<float*>(buff_base) };
-    float* hor_buff{ hor_buff_base + ex_mask_width_x };
+    float* const hor_buff_base{ reinterpret_cast<float*>(buff_base) };
+    float* const hor_buff{ hor_buff_base + ex_mask_width_x };
 
     // byte to float
     ASSERT(((width + 15) & ~15) <= stride);
@@ -965,17 +966,17 @@ void xy_gaussian_blur(PUINT8 dst, int dst_stride,
 
 
     // transpose
-    float* ver_buff_base{ reinterpret_cast<float*>(buff_base + height * fstride) };
-    float* ver_buff{ ver_buff_base + ex_mask_width_y };
+    float* const ver_buff_base{ reinterpret_cast<float*>(buff_base + height * fstride) };
+    float* const ver_buff{ ver_buff_base + ex_mask_width_y };
 
-    int true_width{ width + r_x * 2 };
+    const int true_width{ width + r_x * 2 };
     xy_float_2_float_transpose_sse(ver_buff, fheight, fstride_ver, hor_buff - r_x * 2, true_width, height, fstride);
 
     // vertical pass
     xy_filter_sse(ver_buff, fheight, true_width, fstride_ver, gt_y, ex_mask_width_y);
 
     // transpose
-    int true_height{ height + 2 * r_y };
+    const int true_height{ height + 2 * r_y };
     xy_float_2_byte_transpose_sse(dst, true_width, dst_stride, ver_buff - r_y * 2, true_height, true_width, fstride_ver);
 
     xy_free(buff_base);
@@ -999,8 +1000,8 @@ template <int ROUNDING_POLICY, int precision>
 struct XyRounding
 {
     __forceinline void init_sse();
-    [[nodiscard]] __forceinline __m128i round(__m128i in);
-    [[nodiscard]] __forceinline int round(int in);
+    [[nodiscard]] __forceinline __m128i round(const __m128i in);
+    [[nodiscard]] __forceinline int round(const int in);
 };
 
 template <int precision>
@@ -1064,21 +1065,22 @@ struct XyRounding<ROUND_HALF_UP, precision>
 template <int precision>
 struct XyRounding<ROUND_HALF_TO_EVEN, precision>
 {
+    // Add just below half, then promote an exact tie only for an odd quotient.
+    static const constexpr int bias{ (1 << (precision - 1)) - 1 };
+
     __forceinline void init_sse()
     {
-        m_rounding_patch = _mm_set1_epi16(1 << (precision - 1));
+        m_rounding_patch = _mm_set1_epi16(bias);
     }
-    [[nodiscard]] __forceinline __m128i round(__m128i in)
+    [[nodiscard]] __forceinline __m128i round(const __m128i in)
     {
-        in = _mm_adds_epu16(in, m_rounding_patch);
-        __m128i tmp{ _mm_slli_epi16(in, 15 - precision) };
-        tmp = _mm_srli_epi16(tmp, 15);
-        return _mm_adds_epu16(in, tmp);
+        const __m128i odd{ _mm_and_si128(_mm_srli_epi16(in, precision), _mm_set1_epi16(1)) };
+        return _mm_adds_epu16(_mm_adds_epu16(in, m_rounding_patch), odd);
     }
 
     [[nodiscard]] __forceinline int round(const unsigned in)
     {
-        return in + (1 << (precision - 1)) + ((in >> precision) & 1);
+        return in + bias + ((in >> precision) & 1);
     }
     __m128i m_rounding_patch;
 };
@@ -1107,7 +1109,7 @@ void xy_be_filter_c(const PUINT8 dst, const int width, const int height, const i
         int x{ 0 };
         for (x = 0; x < width - 1; ++x)
         {
-            int new_sum{ dst2[x] + dst2[x + 1] };
+            const int new_sum{ dst2[x] + dst2[x + 1] };
             tmp = old_sum + new_sum; // old_sum == src2[x-1]+src2[x];
             dst2[x] = (xy_rounding.round(tmp) >> 2);
             old_sum = new_sum;
@@ -1174,12 +1176,12 @@ void xy_be_filter_sse(const PUINT8 dst, const int width, const int height, const
     {
         return;
     }
-    int width_mod8{ ((width - 1) & ~7) };
+    const int width_mod8{ ((width - 1) & ~7) };
     XyRounding<ROUNDING_POLICY, 2> xy_rounding;
     xy_rounding.init_sse();
     for (int y{ 0 }; y < height; ++y)
     {
-        PUINT8 dst2{ dst + y * stride };
+        const PUINT8 dst2{ dst + y * stride };
 
         __m128i old_pix_128{ _mm_cvtsi32_si128(dst2[0U]) };
         __m128i old_sum_128{ old_pix_128 };
@@ -1211,7 +1213,7 @@ void xy_be_filter_sse(const PUINT8 dst, const int width, const int height, const
         int tmp{ 0 };
         for (; x < width - 1; ++x)
         {
-            int new_sum{ dst2[x] + dst2[x + 1] };
+            const int new_sum{ dst2[x] + dst2[x + 1] };
             tmp = old_sum + new_sum;
             dst2[x] = (xy_rounding.round(tmp) >> 2);
             old_sum = new_sum;
@@ -1243,14 +1245,14 @@ void xy_be_filter2_sse(const PUINT8 dst, const int width, const int height, cons
     __m128i f3_1{ _mm_set1_epi16(filter[0U]) };
     __m128i f3_2{ _mm_set1_epi16(filter[1U]) };
 
-    int width_mod8{ ((width - 1) & ~7) };
+    const int width_mod8{ ((width - 1) & ~7) };
     //__m128i round = _mm_set1_epi16(8);
 
     PUINT8 dst_byte{ reinterpret_cast<PUINT8>(dst) };
-    PUINT8 end{ dst_byte + height * stride };
+    const PUINT8 end{ dst_byte + height * stride };
     for (; dst_byte < end; dst_byte += stride)
     {
-        PUINT8 dst2{ dst_byte };
+        const PUINT8 dst2{ dst_byte };
 
         __m128i old_pix1_128{ _mm_setzero_si128() };
         __m128i old_pix2_128{ _mm_cvtsi32_si128(dst2[0U]) };
@@ -1313,7 +1315,7 @@ void xy_be_filter2_sse(const PUINT8 dst, const int width, const int height, cons
 void xy_calculate_filter(const float pass, const PUINT filter)
 {
     const int VOLUME{ (1 << 8) };
-    int n{ static_cast<int>(pass) };
+    const int n{ static_cast<int>(pass) };
     if (n == 0)
     {
         filter[0U] = VOLUME * pass / (1 + 3 * pass);
@@ -1342,13 +1344,13 @@ void xy_calculate_filter(const float pass, const PUINT filter)
 /****
  * See @xy_float_2_byte_transpose_c
  **/
-void xy_byte_2_byte_transpose_c(UINT8* dst, const int dst_width, const int dst_stride,
+void xy_byte_2_byte_transpose_c(UINT8* const dst, const int dst_width, const int dst_stride,
                                 PCUINT8 src, const int width, const int height, const int src_stride)
 {
     ASSERT(dst_width >= height);
     PUINT8 dst_byte{ reinterpret_cast<PUINT8>(dst) };
-    PCUINT8 src_end{ src + width };
-    PCUINT8 src2_end{ reinterpret_cast<PCUINT8>(src) + height * src_stride };
+    const PCUINT8 src_end{ src + width };
+    const PCUINT8 src2_end{ reinterpret_cast<PCUINT8>(src) + height * src_stride };
     for (; src < src_end; ++src, dst_byte += dst_stride)
     {
         PCUINT8 src2{ reinterpret_cast<PCUINT8>(src) };
@@ -1358,7 +1360,7 @@ void xy_byte_2_byte_transpose_c(UINT8* dst, const int dst_width, const int dst_s
         {
             *dst2 = *src2;
         }
-        UINT8* dst2_end{ reinterpret_cast<UINT8*>(dst_byte) + dst_width };
+        UINT8* const dst2_end{ reinterpret_cast<UINT8*>(dst_byte) + dst_width };
         for (; dst2 < dst2_end; ++dst2)
         {
             *dst2 = 0;
@@ -1389,46 +1391,46 @@ void xy_byte_2_byte_transpose_c(UINT8* dst, const int dst_width, const int dst_s
  *   VSFilter's simple implementation. Vertical blocky artifact can be observe with big pass value
  *   (and @pass_x==@pass_y). So it is only used for filtering of fractional part of \be strength.
  **/
-void xy_be_blur(PUINT8 src, int width, int height, int stride, float pass_x, float pass_y)
+void xy_be_blur(const PUINT8 src, const int width, const int height, const int stride, const float pass_x, const float pass_y)
 {
     // ASSERT(pass_x>0 && pass_y>0);
 
     using XyBeFilter = void (*)(PUINT8 src, int width, int height, int stride);
     using XyFilter2 = void (*)(PUINT8 src, int width, int height, int stride, PCUINT filter);
 
-    XyBeFilter filter{ xy_be_filter_sse<ROUND_HALF_TO_EVEN> };
-    XyFilter2 filter2{ xy_be_filter2_sse<ROUND_HALF_TO_EVEN> };
+    const XyBeFilter filter{ xy_be_filter_sse<ROUND_HALF_TO_EVEN> };
+    const XyFilter2 filter2{ xy_be_filter2_sse<ROUND_HALF_TO_EVEN> };
 
-    int stride_ver{ height };
-    PUINT8 tmp{ reinterpret_cast<PUINT8>(xy_malloc(width * height)) };
+    const int stride_ver{ height };
+    const PUINT8 tmp{ reinterpret_cast<PUINT8>(xy_malloc(width * height)) };
     ASSERT(tmp);
     // horizontal pass
-    int pass_x_int{ static_cast<int>(pass_x) };
+    const int pass_x_int{ static_cast<int>(pass_x) };
     for (int i{ 0 }; i < pass_x_int; ++i)
     {
         filter(src, width, height, stride);
     }
     if (pass_x - pass_x_int > 0)
     {
-        UINT f[3U] = { 0 };
-        xy_calculate_filter(pass_x, f);
-        filter2(src, width, height, stride, f);
+        std::array<UINT, 3U> f{ 0 };
+        xy_calculate_filter(pass_x, f.data());
+        filter2(src, width, height, stride, f.data());
     }
 
     // transpose
     xy_byte_2_byte_transpose_c(tmp, height, stride_ver, src, width, height, stride);
 
     // vertical pass
-    int pass_y_int{ static_cast<int>(pass_y) };
+    const int pass_y_int{ static_cast<int>(pass_y) };
     for (int i{ 0 }; i < pass_y_int; ++i)
     {
         filter(tmp, height, width, stride_ver);
     }
     if (pass_y - pass_y_int > 0)
     {
-        UINT f[3U] = { 0 };
-        xy_calculate_filter(pass_y, f);
-        filter2(tmp, height, width, stride_ver, f);
+        std::array<UINT, 3U> f{ 0 };
+        xy_calculate_filter(pass_y, f.data());
+        filter2(tmp, height, width, stride_ver, f.data());
     }
 
     // transpose

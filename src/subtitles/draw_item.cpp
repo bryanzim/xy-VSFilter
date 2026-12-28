@@ -7,6 +7,7 @@
 #include "xy_clipper_paint_machine.h"
 #include "../subpic/ISubPic.h"
 #include "xy_bitmap.h"
+#include <array>
 
 #if ENABLE_XY_LOG_TRACE_DRAW
 #define TRACE_DRAW(msg) XY_LOG_TRACE(msg)
@@ -29,15 +30,15 @@ using namespace std;
     }
 
     ASSERT(overlay_paint_machine);
-    CRectCoor2 overlay_rect{ overlay_paint_machine->CalcDirtyRect() };
+    const CRectCoor2 overlay_rect{ overlay_paint_machine->CalcDirtyRect() };
 
     // Remember that all subtitle coordinates are specified in 1/8 pixels
     // (x+4)>>3 rounds to nearest whole pixel.
     // ??? What is xsub, ysub, mOffsetX and mOffsetY ?
-    int x{ (xsub + overlay_rect.left + 4) >> 3 };
-    int y{ (ysub + overlay_rect.top + 4) >> 3 };
-    int w{ overlay_rect.Width() >> 3 };
-    int h{ overlay_rect.Height() >> 3 };
+    const int x{ (xsub + overlay_rect.left + 4) >> 3 };
+    const int y{ (ysub + overlay_rect.top + 4) >> 3 };
+    const int w{ overlay_rect.Width() >> 3 };
+    const int h{ overlay_rect.Height() >> 3 };
     r = clip_rect & CRect(x, y, x + w, y + h);
     r &= clipper->CalcDirtyRect();
 
@@ -49,19 +50,19 @@ using namespace std;
     return r;
 }
 
-[[nodiscard]] CRectCoor2 DrawItem::Draw(XyBitmap* bitmap, DrawItem& draw_item, const CRectCoor2& clip_rect)
+[[nodiscard]] CRectCoor2 DrawItem::Draw(XyBitmap* const bitmap, DrawItem& draw_item, const CRectCoor2& clip_rect)
 {
 
     // PF 20180411 disable use_addition=true for planar
     // because bitmap->type == XyBitmap::PLANNA is not supported and
     // asserts FATAL in AdditionDraw (use case: Avisynth TextSub plugin for YV12)
-    bool PLANAR{ (bitmap->type == XyBitmap::PLANNA) };
+    const bool PLANAR{ (bitmap->type == XyBitmap::PLANNA) };
 
     return !PLANAR && draw_item.use_addition_draw ? AdditionDraw(bitmap, draw_item, clip_rect)
                                                   : AlphaBltDraw(bitmap, draw_item, clip_rect);
 }
 
-[[nodiscard]] CRectCoor2 DrawItem::AlphaBltDraw(XyBitmap* bitmap, DrawItem& draw_item, const CRectCoor2& clip_rect)
+[[nodiscard]] CRectCoor2 DrawItem::AlphaBltDraw(XyBitmap* const bitmap, DrawItem& draw_item, const CRectCoor2& clip_rect)
 {
     CRect result;
     SharedPtrGrayImage2 alpha_mask;
@@ -72,15 +73,15 @@ using namespace std;
     draw_item.overlay_paint_machine->Paint(&overlay);
 
     const SharedPtrByte& alpha{ Rasterizer::CompositeAlphaMask(overlay, draw_item.clip_rect & clip_rect, alpha_mask.get(),
-                                                               draw_item.xsub, draw_item.ysub, draw_item.switchpts, draw_item.fBody, draw_item.fBorder,
+                                                               draw_item.xsub, draw_item.ysub, draw_item.switchpts.data(), draw_item.fBody, draw_item.fBorder,
                                                                &result) };
 
     Rasterizer::Draw(bitmap, overlay, result, alpha.get(),
-                     draw_item.xsub, draw_item.ysub, draw_item.switchpts, draw_item.fBody, draw_item.fBorder);
+                     draw_item.xsub, draw_item.ysub, draw_item.switchpts.data(), draw_item.fBody, draw_item.fBorder);
     return result;
 }
 
-[[nodiscard]] CRectCoor2 DrawItem::AdditionDraw(XyBitmap* bitmap, DrawItem& draw_item, const CRectCoor2& clip_rect)
+[[nodiscard]] CRectCoor2 DrawItem::AdditionDraw(XyBitmap* const bitmap, DrawItem& draw_item, const CRectCoor2& clip_rect)
 {
     TRACE_DRAW("AdditionDraw");
     CRect result;
@@ -92,25 +93,25 @@ using namespace std;
     draw_item.overlay_paint_machine->Paint(&overlay);
 
     const SharedPtrByte& alpha{ Rasterizer::CompositeAlphaMask(overlay, draw_item.clip_rect & clip_rect, alpha_mask.get(),
-                                                               draw_item.xsub, draw_item.ysub, draw_item.switchpts, draw_item.fBody, draw_item.fBorder,
+                                                               draw_item.xsub, draw_item.ysub, draw_item.switchpts.data(), draw_item.fBody, draw_item.fBorder,
                                                                &result) };
 
     Rasterizer::AdditionDraw(bitmap, overlay, result, alpha.get(),
-                             draw_item.xsub, draw_item.ysub, draw_item.switchpts, draw_item.fBody, draw_item.fBorder);
+                             draw_item.xsub, draw_item.ysub, draw_item.switchpts.data(), draw_item.fBody, draw_item.fBorder);
     return result;
 }
 
 [[nodiscard]] DrawItem* DrawItem::CreateDrawItem(const SharedPtrOverlayPaintMachine& overlay_paint_machine, const CRect& clipRect,
-                                                 const SharedPtrCClipperPaintMachine& clipper, int xsub, int ysub, const DWORD* switchpts, bool fBody, bool fBorder)
+                                                 const SharedPtrCClipperPaintMachine& clipper, const int xsub, const int ysub, const DWORD* const switchpts, const bool fBody, const bool fBorder)
 {
-    DrawItem* result{ DEBUG_NEW DrawItem() };
+    DrawItem* const result{ DEBUG_NEW DrawItem() };
     result->overlay_paint_machine = overlay_paint_machine;
     result->clip_rect = clipRect;
     result->clipper = clipper;
     result->xsub = xsub;
     result->ysub = ysub;
 
-    std::memcpy(result->switchpts, switchpts, sizeof(result->switchpts));
+    std::memcpy(result->switchpts.data(), switchpts, sizeof(result->switchpts));
     result->fBody = fBody;
     result->fBorder = fBorder;
 
@@ -174,10 +175,10 @@ public:
         __super::operator=(rect);
     }
     void SetRect(
-        _In_ int x1,
-        _In_ int y1,
-        _In_ int x2,
-        _In_ int y2) throw()
+        _In_ const int x1,
+        _In_ const int y1,
+        _In_ const int x2,
+        _In_ const int y2) throw()
     {
         __super::SetRect(x1, y1, x2, y2);
     }
@@ -185,10 +186,10 @@ public:
 
 using XyRectExList = CAtlList<XyRectEx>;
 
-void MergeRects(const XyRectExList& input, XyRectExList* output);
+void MergeRects(const XyRectExList& input, XyRectExList* const output);
 void CreateDrawItemExTree(CompositeDrawItemListList& input,
-                          CompositeDrawItemExTree* out_draw_item_ex_tree,
-                          XyRectExList* out_rect_ex_list);
+                          CompositeDrawItemExTree* const out_draw_item_ex_tree,
+                          XyRectExList* const out_rect_ex_list);
 void DecideDrawMethod(CompositeDrawItemListList& compDrawItemListList, XyRectExList& rect_ex_list);
 
 void CompositeDrawItem::Draw(XySubRenderFrame** output, CompositeDrawItemListList& compDrawItemListList)
@@ -216,12 +217,12 @@ void CompositeDrawItem::Draw(XySubRenderFrame** output, CompositeDrawItemListLis
     POSITION pos{ grouped_rect_exs.GetHeadPosition() };
     for (int rect_id{ 0 }; pos; ++rect_id)
     {
-        XyRectEx& item{ grouped_rect_exs.GetNext(pos) };
+        const XyRectEx& item{ grouped_rect_exs.GetNext(pos) };
         grouped_draw_items.GetAt(rect_id).clip_rect = item;
         POSITION pos_item{ item.item_ex_list->GetHeadPosition() };
         while (pos_item)
         {
-            CompositeDrawItemEx* draw_item_ex{ item.item_ex_list->GetNext(pos_item) };
+            CompositeDrawItemEx* const draw_item_ex{ item.item_ex_list->GetNext(pos_item) };
             if (draw_item_ex->rect_id_list.GetTail() != rect_id)
             { // wipe out repeated item. this safe since the list has a dummy item -1
                 draw_item_ex->rect_id_list.AddTail(rect_id);
@@ -241,7 +242,7 @@ void CompositeDrawItem::Draw(XySubRenderFrame** output, CompositeDrawItemListLis
                 draw_item_ex.rect_id_list.GetNext(pos);
                 while (pos)
                 {
-                    int id{ draw_item_ex.rect_id_list.GetNext(pos) };
+                    const int id{ draw_item_ex.rect_id_list.GetNext(pos) };
                     grouped_draw_items[id].draw_item_list.AddTail(draw_item_ex.item->shadow);
                 }
             }
@@ -256,7 +257,7 @@ void CompositeDrawItem::Draw(XySubRenderFrame** output, CompositeDrawItemListLis
                 draw_item_ex.rect_id_list.GetNext(pos);
                 while (pos)
                 {
-                    int id{ draw_item_ex.rect_id_list.GetNext(pos) };
+                    const int id{ draw_item_ex.rect_id_list.GetNext(pos) };
                     grouped_draw_items[id].draw_item_list.AddTail(draw_item_ex.item->outline);
                 }
             }
@@ -271,14 +272,14 @@ void CompositeDrawItem::Draw(XySubRenderFrame** output, CompositeDrawItemListLis
                 draw_item_ex.rect_id_list.GetNext(pos);
                 while (pos)
                 {
-                    int id{ draw_item_ex.rect_id_list.GetNext(pos) };
+                    const int id{ draw_item_ex.rect_id_list.GetNext(pos) };
                     grouped_draw_items[id].draw_item_list.AddTail(draw_item_ex.item->body);
                 }
             }
         }
     }
 
-    XySubRenderFrameCreater* render_frame_creater{ XySubRenderFrameCreater::GetDefaultCreater() };
+    XySubRenderFrameCreater* const render_frame_creater{ XySubRenderFrameCreater::GetDefaultCreater() };
 
     *output = render_frame_creater->NewXySubRenderFrame(grouped_draw_items.GetCount());
     XySubRenderFrame& sub_render_frame{ **output };
@@ -290,18 +291,18 @@ void CompositeDrawItem::Draw(XySubRenderFrame** output, CompositeDrawItemListLis
 }
 
 void CreateDrawItemExTree(CompositeDrawItemListList& input,
-                          CompositeDrawItemExTree* out_draw_item_ex_tree,
-                          XyRectExList* out_rect_ex_list)
+                          CompositeDrawItemExTree* const out_draw_item_ex_tree,
+                          XyRectExList* const out_rect_ex_list)
 {
     ASSERT(((out_draw_item_ex_tree != nullptr) && (out_rect_ex_list != nullptr)));
 
-    int list_count{ static_cast<int>(input.GetCount()) };
+    const int list_count{ static_cast<int>(input.GetCount()) };
     out_draw_item_ex_tree->SetCount(list_count);
     POSITION list_pos{ input.GetHeadPosition() };
     for (int list_id{ 0 }; list_id < list_count; ++list_id)
     {
         CompositeDrawItemList& compDrawItemList{ input.GetNext(list_pos) };
-        int count{ static_cast<int>(compDrawItemList.GetCount()) };
+        const int count{ static_cast<int>(compDrawItemList.GetCount()) };
         CompositeDrawItemExVec& out_draw_item_exs{ out_draw_item_ex_tree->GetAt(list_id) };
         out_draw_item_exs.SetCount(count);
         POSITION item_pos{ compDrawItemList.GetHeadPosition() };
@@ -320,9 +321,9 @@ void CreateDrawItemExTree(CompositeDrawItemListList& input,
     }
 }
 
-void MergeRects(const XyRectExList& input, XyRectExList* output)
+void MergeRects(const XyRectExList& input, XyRectExList* const output)
 {
-    int input_count{ static_cast<int>(input.GetCount()) };
+    const int input_count{ static_cast<int>(input.GetCount()) };
     if ((output == nullptr) || (input_count == 0))
     {
         return;
@@ -395,7 +396,7 @@ void MergeRects(const XyRectExList& input, XyRectExList* output)
         }
         for (; start < count; ++start)
         {
-            CAtlList<XyRectEx>& cur_line = tempSegments[start];
+            CAtlList<XyRectEx>& cur_line{ tempSegments[start] };
             XyRectEx& item{ cur_line.GetTail() };
             if (item.top >= rect.bottom)
             {
@@ -422,8 +423,8 @@ void MergeRects(const XyRectExList& input, XyRectExList* output)
 
     for (int i{ count - 1 }; i > 0; --i)
     {
-        CAtlList<XyRectEx>& cur_line = tempSegments[i];
-        CAtlList<XyRectEx>& upper_line = tempSegments[i - 1];
+        CAtlList<XyRectEx>& cur_line{ tempSegments[i] };
+        CAtlList<XyRectEx>& upper_line{ tempSegments[i - 1] };
 
         POSITION pos_cur_line{ cur_line.GetTailPosition() };
         XyRectEx* cur_rect{ &cur_line.GetPrev(pos_cur_line) };
@@ -462,7 +463,7 @@ void MergeRects(const XyRectExList& input, XyRectExList* output)
     }
     if (count > 0)
     {
-        CAtlList<XyRectEx>& cur_line = tempSegments[0U];
+        CAtlList<XyRectEx>& cur_line{ tempSegments[0U] };
         POSITION pos_cur_line{ cur_line.GetTailPosition() };
         XyRectEx* cur_rect{ &cur_line.GetPrev(pos_cur_line) };
         while (pos_cur_line)
@@ -475,31 +476,31 @@ void MergeRects(const XyRectExList& input, XyRectExList* output)
 
 void DecideDrawMethod(CompositeDrawItemListList& compDrawItemListList, XyRectExList& rect_ex_list)
 {
-    int count{ static_cast<int>(rect_ex_list.GetCount()) };
+    const int count{ static_cast<int>(rect_ex_list.GetCount()) };
     if (count > 128) // this implementation is too slow for input of large scale
     {
         return;
     }
-    bool not_lowest[128U];
-    std::memset(not_lowest, 0, sizeof(not_lowest));
+    std::array<bool, 128U> not_lowest{};
+    std::memset(not_lowest.data(), 0, sizeof(not_lowest));
 
     POSITION list_pos{ compDrawItemListList.GetHeadPosition() };
     POSITION rect_pos{ rect_ex_list.GetHeadPosition() };
-    bool* not_lowest1{ not_lowest };
+    bool* not_lowest1{ not_lowest.data() };
     for (; list_pos;)
     {
         CompositeDrawItemList& compDrawItemList{ compDrawItemListList.GetNext(list_pos) };
         POSITION item_pos{ compDrawItemList.GetHeadPosition() };
         for (; item_pos;)
         {
-            CompositeDrawItem& comp_draw_item{ compDrawItemList.GetNext(item_pos) };
-            XyRectEx& rect_ex{ rect_ex_list.GetNext(rect_pos) };
+            const CompositeDrawItem& comp_draw_item{ compDrawItemList.GetNext(item_pos) };
+            const XyRectEx& rect_ex{ rect_ex_list.GetNext(rect_pos) };
 
             POSITION pos{ rect_pos };
             bool* not_lowest2{ not_lowest1 };
             while (pos)
             {
-                XyRectEx& rect_ex2{ rect_ex_list.GetNext(pos) };
+                const XyRectEx& rect_ex2{ rect_ex_list.GetNext(pos) };
                 ++not_lowest2;
                 if (!*not_lowest2)
                 {
@@ -518,7 +519,7 @@ void DecideDrawMethod(CompositeDrawItemListList& compDrawItemListList, XyRectExL
                 {
                     comp_draw_item.shadow->use_addition_draw = true;
                 }
-                int n{ !!comp_draw_item.body + !!comp_draw_item.outline + !!comp_draw_item.shadow };
+                const int n{ !!comp_draw_item.body + !!comp_draw_item.outline + !!comp_draw_item.shadow };
                 if ((n == 1) ||
                     (!comp_draw_item.shadow && comp_draw_item.outline && !comp_draw_item.outline->fBody))
                 {
@@ -545,15 +546,15 @@ void DecideDrawMethod(CompositeDrawItemListList& compDrawItemListList, XyRectExL
 void GroupedDrawItems::Draw(SharedPtrXyBitmap* bitmap, int* bitmap_identity_num)
 {
     ASSERT((bitmap && bitmap_identity_num));
-    BitmapMruCache* bitmap_cache{ CacheManager::GetBitmapMruCache() };
-    GroupedDrawItemsHashKey* key{ DEBUG_NEW GroupedDrawItemsHashKey() };
+    BitmapMruCache* const bitmap_cache{ CacheManager::GetBitmapMruCache() };
+    GroupedDrawItemsHashKey* const key{ DEBUG_NEW GroupedDrawItemsHashKey() };
     CreateHashKey(key);
-    XyFwGroupedDrawItemsHashKey::IdType key_id{ XyFwGroupedDrawItemsHashKey(key).GetId() };
-    POSITION pos{ bitmap_cache->Lookup(key_id) };
+    const XyFwGroupedDrawItemsHashKey::IdType key_id{ XyFwGroupedDrawItemsHashKey(key).GetId() };
+    const POSITION pos{ bitmap_cache->Lookup(key_id) };
     if (pos == nullptr)
     {
         POSITION itemPos{ draw_item_list.GetHeadPosition() };
-        XyBitmap* tmp{ XySubRenderFrameCreater::GetDefaultCreater()->CreateBitmap(clip_rect) };
+        XyBitmap* const tmp{ XySubRenderFrameCreater::GetDefaultCreater()->CreateBitmap(clip_rect) };
         bitmap->reset(tmp);
 
         while (itemPos)
@@ -562,7 +563,7 @@ void GroupedDrawItems::Draw(SharedPtrXyBitmap* bitmap, int* bitmap_identity_num)
             static_cast<void>(DrawItem::Draw(tmp, item, clip_rect));
         }
         XyColorSpace color_space;
-        [[maybe_unused]] HRESULT hr{ XySubRenderFrameCreater::GetDefaultCreater()->GetColorSpace(&color_space) };
+        [[maybe_unused]] const HRESULT hr{ XySubRenderFrameCreater::GetDefaultCreater()->GetColorSpace(&color_space) };
         ASSERT(SUCCEEDED(hr));
         if (color_space == XY_CS_ARGB_F)
         {
@@ -573,7 +574,7 @@ void GroupedDrawItems::Draw(SharedPtrXyBitmap* bitmap, int* bitmap_identity_num)
         {
             if ((tmp->w > 0) && (tmp->h > 0))
             {
-                DWORD color{ color_space == XY_CS_ARGB_F ? (0xff000000 | XY_DBG_SHOW_BITMAP_BOX_IN_COLOR)
+                const DWORD color{ color_space == XY_CS_ARGB_F ? (0xff000000 | XY_DBG_SHOW_BITMAP_BOX_IN_COLOR)
                                                          : (0x00ffffff & XY_DBG_SHOW_BITMAP_BOX_IN_COLOR) };
                 BYTE* pixel{ reinterpret_cast<BYTE*>(tmp->bits) };
                 memsetd(pixel, color, tmp->w * 4);
@@ -592,7 +593,7 @@ void GroupedDrawItems::Draw(SharedPtrXyBitmap* bitmap, int* bitmap_identity_num)
             }
         }
 #endif
-        (void)bitmap_cache->UpdateCache(key_id, *bitmap);
+        static_cast<void>(bitmap_cache->UpdateCache(key_id, *bitmap));
     }
     else
     {
@@ -602,11 +603,11 @@ void GroupedDrawItems::Draw(SharedPtrXyBitmap* bitmap, int* bitmap_identity_num)
     *bitmap_identity_num = key_id;
 }
 
-void GroupedDrawItems::CreateHashKey(GroupedDrawItemsHashKey* key)
+void GroupedDrawItems::CreateHashKey(GroupedDrawItemsHashKey* const key)
 {
     ASSERT(key);
     key->m_clip_rect = clip_rect;
-    GroupedDrawItemsHashKey::Keys* inner_key{ DEBUG_NEW GroupedDrawItemsHashKey::Keys() };
+    GroupedDrawItemsHashKey::Keys* const inner_key{ DEBUG_NEW GroupedDrawItemsHashKey::Keys() };
     ASSERT(inner_key);
     key->m_key.reset(inner_key);
     inner_key->SetCount(draw_item_list.GetCount());

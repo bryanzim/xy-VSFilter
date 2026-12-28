@@ -5,10 +5,10 @@ class XyAutoLoaderDummyInputPin : public CBaseInputPin
 {
 public:
     XyAutoLoaderDummyInputPin(
-        XySubFilterAutoLoader* pFilter,
-        CCritSec* pLock,
-        HRESULT* phr,
-        LPCWSTR pName);
+        XySubFilterAutoLoader* const pFilter,
+        CCritSec* const pLock,
+        HRESULT* const phr,
+        const LPCWSTR pName);
 
     [[nodiscard]] HRESULT CheckMediaType(const CMediaType*);
 
@@ -19,7 +19,7 @@ private:
 class __declspec(uuid("6b237877-902b-4c6c-92f6-e63169a5166c")) XySubFilterAutoLoader : public CBaseFilter
 {
 public:
-    XySubFilterAutoLoader(LPUNKNOWN punk, HRESULT* phr, const GUID& clsid = __uuidof(XySubFilterAutoLoader));
+    XySubFilterAutoLoader(const LPUNKNOWN punk, HRESULT* const phr, const GUID& clsid = __uuidof(XySubFilterAutoLoader));
     virtual ~XySubFilterAutoLoader();
 
     DECLARE_IUNKNOWN
@@ -31,8 +31,8 @@ public:
 
     [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP QueryFilterInfo(FILTER_INFO* pInfo);
 
-    [[nodiscard]] bool ShouldWeAutoLoad(IFilterGraph* pGraph);
-    [[nodiscard]] HRESULT CheckInput(const CMediaType* mt);
+    [[nodiscard]] bool ShouldWeAutoLoad(IFilterGraph* const pGraph);
+    [[nodiscard]] HRESULT CheckInput(const CMediaType* const mt);
 
 public:
     static HRESULT GetMerit(const GUID& clsid, DWORD* merit);

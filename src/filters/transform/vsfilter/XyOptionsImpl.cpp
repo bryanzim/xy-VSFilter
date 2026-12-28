@@ -2,7 +2,7 @@
 #include "XyOptionsImpl.h"
 
 
-XyOptionsImpl::XyOptionsImpl(const Option* option_list)
+XyOptionsImpl::XyOptionsImpl(const Option* const option_list)
 {
     for (int i{ 0 }; i <= MAX_OPTION_ID; ++i)
     {
@@ -71,7 +71,7 @@ XyOptionsImpl::XyOptionsImpl(const Option* option_list)
         return S_FALSE;
     }
     CStringW tmp;
-    HRESULT hr{ DoGetField(field, &tmp) };
+    const HRESULT hr{ DoGetField(field, &tmp) };
     if (SUCCEEDED(hr))
     {
         if (value)
@@ -258,7 +258,7 @@ XyOptionsImpl::XyOptionsImpl(const Option* option_list)
     return E_NOTIMPL;
 }
 
-[[nodiscard]] HRESULT XyOptionsImpl::DoGetField(const unsigned field, void* value)
+[[nodiscard]] HRESULT XyOptionsImpl::DoGetField(unsigned field, void* value)
 {
     switch (m_option_type[field] & ~OPTION_MODE_RW)
     {
@@ -290,7 +290,7 @@ XyOptionsImpl::XyOptionsImpl(const Option* option_list)
     return S_OK;
 }
 
-[[nodiscard]] HRESULT XyOptionsImpl::DoSetField(const unsigned field, void const* value)
+[[nodiscard]] HRESULT XyOptionsImpl::DoSetField(unsigned field, const void* value)
 {
     HRESULT hr{ S_FALSE };
     switch (m_option_type[field] & ~OPTION_MODE_RW)

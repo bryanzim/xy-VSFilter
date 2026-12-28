@@ -32,14 +32,14 @@ namespace ssf
         explicit File();
         virtual ~File();
 
-        void Parse(InputStream& s, LPCWSTR predef = nullptr);
+        void Parse(InputStream& s, const LPCWSTR predef = nullptr);
 
-        void ParseDefs(InputStream& s, Reference* pParentRef);
+        void ParseDefs(InputStream& s, Reference* const pParentRef);
         void ParseTypes(InputStream& s, CAtlList<CStringW>& types);
         void ParseName(InputStream& s, CStringW& name);
-        void ParseQuotedString(InputStream& s, Definition* pDef);
-        void ParseNumber(InputStream& s, Definition* pDef);
-        void ParseBlock(InputStream& s, Definition* pDef);
-        void ParseRefs(InputStream& s, Definition* pParentDef, LPCWSTR term = L";}]");
+        void ParseQuotedString(InputStream& s, Definition* const pDef);
+        void ParseNumber(InputStream& s, Definition* const pDef);
+        void ParseBlock(InputStream& s, Definition* const pDef);
+        void ParseRefs(InputStream& s, Definition* const pParentDef, const LPCWSTR term = L";}]");
     };
 }

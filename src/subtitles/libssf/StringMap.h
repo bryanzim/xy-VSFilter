@@ -34,10 +34,10 @@ namespace ssf
         StringMap& operator=(const StringMap& s2t)
         {
             this->RemoveAll();
-            POSITION pos = s2t.GetStartPosition();
+            POSITION pos{ s2t.GetStartPosition() };
             while (pos)
             {
-                const StringMap::CPair* p = s2t.GetNext(pos);
+                const StringMap::CPair* const p{ s2t.GetNext(pos) };
                 this->SetAt(p->m_key, p->m_value);
             }
             return *this;

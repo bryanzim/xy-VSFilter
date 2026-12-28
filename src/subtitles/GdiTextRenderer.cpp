@@ -7,7 +7,7 @@
 
 #include <usp10.h>
 
-GdiTextRenderer::GdiTextRenderer(HDC hdc, LPCWSTR text, const int length, TextRendererMode mode)
+GdiTextRenderer::GdiTextRenderer(const HDC hdc, const LPCWSTR text, const int length, TextRendererMode mode)
     : m_hdc(hdc), m_text(text), m_length(length), m_analysis(nullptr)
 {
     mode = NormalizeTextRendererMode(mode);
@@ -56,7 +56,7 @@ GdiTextRenderer::~GdiTextRenderer()
 {
     if (m_analysis != nullptr)
     {
-        const SIZE* size{ ScriptString_pSize(static_cast<SCRIPT_STRING_ANALYSIS>(m_analysis)) };
+        const SIZE* const size{ ScriptString_pSize(static_cast<SCRIPT_STRING_ANALYSIS>(m_analysis)) };
         if (size != nullptr)
         {
             *extent = *size;

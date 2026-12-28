@@ -55,7 +55,7 @@ const AMOVIESETUP_MEDIATYPE sudPinTypeIn2[] = {
     { &GUID_NULL, &GUID_NULL }
 };
 static WCHAR sudNameIn2[] = L"Input";
-const AMOVIESETUP_PIN sudpPin2 = { sudNameIn2, FALSE, FALSE, TRUE, FALSE, &CLSID_NULL, nullptr, countof(sudPinTypeIn2), sudPinTypeIn2 };
+const AMOVIESETUP_PIN sudpPin2{ sudNameIn2, FALSE, FALSE, TRUE, FALSE, &CLSID_NULL, nullptr, countof(sudPinTypeIn2), sudPinTypeIn2 };
 
 /*const*/ AMOVIESETUP_FILTER sudFilter[] = {
     /* merit should larger than InternalScriptRenderer */

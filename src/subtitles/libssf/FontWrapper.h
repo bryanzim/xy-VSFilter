@@ -31,11 +31,11 @@ namespace ssf
         CAtlMap<DWORD, int> m_kerning;
 
     public:
-        FontWrapper(HDC hDC, HFONT hFont, const CStringW& key);
+        FontWrapper(const HDC hDC, const HFONT hFont, const CStringW& key);
         virtual ~FontWrapper();
         operator HFONT() const { return m_hFont; }
         operator LPCWSTR() const { return m_key; }
-        const TEXTMETRIC& GetTextMetric() { return m_tm; }
-        int GetKernAmount(WCHAR c1, WCHAR c2);
+        [[nodiscard]] constexpr const TEXTMETRIC& GetTextMetric() { return m_tm; }
+        [[nodiscard]] int GetKernAmount(const WCHAR c1, const WCHAR c2);
     };
 }

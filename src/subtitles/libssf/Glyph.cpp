@@ -49,8 +49,8 @@ namespace ssf
     {
         CRect r{ bbox + tl };
 
-        int size{ static_cast<int>(GetBackgroundSize() + 0.5) };
-        int depth{ static_cast<int>(GetShadowDepth() + 0.5) };
+        const int size{ static_cast<int>(GetBackgroundSize() + 0.5) };
+        const int depth{ static_cast<int>(GetShadowDepth() + 0.5) };
 
         r.InflateRect(size, size);
         r.InflateRect(depth, depth);
@@ -75,11 +75,11 @@ namespace ssf
         {
             if (c != ssf::Text::LSEP)
             {
-                int s{ static_cast<int>(GetBackgroundSize() + 0.5) };
-                int x0{ (!vertical ? -spacing / 2 : ascent - row_ascent) };
-                int y0{ (!vertical ? ascent - row_ascent : -spacing / 2) };
-                int x1{ x0 + (!vertical ? width + spacing : row_ascent + row_descent) };
-                int y1{ y0 + (!vertical ? row_ascent + row_descent : width + spacing) };
+                const int s{ static_cast<int>(GetBackgroundSize() + 0.5) };
+                const int x0{ (!vertical ? -spacing / 2 : ascent - row_ascent) };
+                const int y0{ (!vertical ? ascent - row_ascent : -spacing / 2) };
+                const int x1{ x0 + (!vertical ? width + spacing : row_ascent + row_descent) };
+                const int y1{ y0 + (!vertical ? row_ascent + row_descent : width + spacing) };
                 path_bkg.types.SetCount(4U);
                 path_bkg.types[0U] = PT_MOVETO;
                 path_bkg.types[1U] = PT_LINETO;
@@ -162,19 +162,19 @@ namespace ssf
     {
         // TODO: add sse code path
 
-        float sx{ style.font.scale.cx };
-        float sy{ style.font.scale.cy };
+        const float sx{ style.font.scale.cx };
+        const float sy{ style.font.scale.cy };
 
-        bool brotate{ style.placement.angle.x || style.placement.angle.y || style.placement.angle.z };
-        bool bspline{ !spline.IsEmpty() };
-        bool bscale = brotate || bspline || (sx != 1) || (sy != 1);
+        const bool brotate{ style.placement.angle.x || style.placement.angle.y || style.placement.angle.z };
+        const bool bspline{ !spline.IsEmpty() };
+        const bool bscale{ brotate || bspline || (sx != 1) || (sy != 1) };
 
-        float caz{ static_cast<float>(std::cos(deg2rad(style.placement.angle.z))) };
-        float saz{ static_cast<float>(std::sin(deg2rad(style.placement.angle.z))) };
-        float cax{ static_cast<float>(std::cos(deg2rad(style.placement.angle.x))) };
-        float sax{ static_cast<float>(std::sin(deg2rad(style.placement.angle.x))) };
-        float cay{ static_cast<float>(std::cos(deg2rad(style.placement.angle.y))) };
-        float say{ static_cast<float>(std::sin(deg2rad(style.placement.angle.y))) };
+        const float caz{ static_cast<float>(std::cos(deg2rad(style.placement.angle.z))) };
+        const float saz{ static_cast<float>(std::sin(deg2rad(style.placement.angle.z))) };
+        const float cax{ static_cast<float>(std::cos(deg2rad(style.placement.angle.x))) };
+        const float sax{ static_cast<float>(std::sin(deg2rad(style.placement.angle.x))) };
+        const float cay{ static_cast<float>(std::cos(deg2rad(style.placement.angle.y))) };
+        const float say{ static_cast<float>(std::sin(deg2rad(style.placement.angle.y))) };
 
         for (std::size_t i{ 0U }, j{ glyphPath.types.GetCount() }; i < j; ++i)
         {
@@ -190,9 +190,9 @@ namespace ssf
 
                 if (bspline)
                 {
-                    float pos{ vertical ? y + org.y + tl.y - subrect.top : x + org.x + tl.x - subrect.left };
-                    float size{ static_cast<float>(vertical ? subrect.Size().cy : subrect.Size().cx) };
-                    float dist{ vertical ? x : y };
+                    const float pos{ vertical ? y + org.y + tl.y - subrect.top : x + org.x + tl.x - subrect.left };
+                    const float size{ static_cast<float>(vertical ? subrect.Size().cy : subrect.Size().cx) };
+                    const float dist{ vertical ? x : y };
 
                     const SplineCoeffs* sc;
                     float t;
@@ -204,14 +204,14 @@ namespace ssf
                     }
                     else
                     {
-                        float u{ size / spline.GetCount() };
+                        const float u{ size / spline.GetCount() };
                         sc = &spline[max(static_cast<int>(pos / u), 0)];
                         t = static_cast<float>(std::fmod(pos, u) / u);
                     }
 
                     float nx{ sc->cx[1U] + 2 * t * sc->cx[2U] + 3 * t * t * sc->cx[3U] };
                     float ny{ sc->cy[1U] + 2 * t * sc->cy[2U] + 3 * t * t * sc->cy[3U] };
-                    float nl{ static_cast<float>(1.0f / std::sqrt(nx * nx + ny * ny)) };
+                    const float nl{ static_cast<float>(1.0f / std::sqrt(nx * nx + ny * ny)) };
 
                     nx *= nl;
                     ny *= nl;
@@ -303,8 +303,8 @@ namespace ssf
 
         //
 
-        Rasterizer* r = path_bkg.IsEmpty() ? &ras : &ras_bkg;
-        int plane{ path_bkg.IsEmpty() ? (style.font.color.a < 255 ? 2 : 1) : 0 };
+        Rasterizer* const r{ path_bkg.IsEmpty() ? &ras : &ras_bkg };
+        const int plane{ path_bkg.IsEmpty() ? (style.font.color.a < 255 ? 2 : 1) : 0 };
 
         ras.Rasterize(tl.x, tl.y);
         r->Blur(style.background.blur, plane);
@@ -313,7 +313,7 @@ namespace ssf
         {
             ras_shadow.Reuse(*r);
 
-            float depth{ GetShadowDepth() };
+            const float depth{ GetShadowDepth() };
 
             tls.x = tl.x + static_cast<int>(depth * std::cos(deg2rad(style.shadow.angle)) + 0.5);
             tls.y = tl.y + static_cast<int>(depth * -std::sin(deg2rad(style.shadow.angle)) + 0.5);

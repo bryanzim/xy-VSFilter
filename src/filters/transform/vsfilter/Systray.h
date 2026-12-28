@@ -32,6 +32,6 @@ using SystrayIconData = struct
     ATL::CEvent WndCreatedEvent;
 };
 
-[[nodiscard]] extern DWORD CALLBACK SystrayThreadProc(void* pParam);
-[[nodiscard]] extern HANDLE CreateSystray(SystrayIconData* data);
-extern void DeleteSystray(HANDLE* pSystrayThread, SystrayIconData* data);
+[[nodiscard]] extern DWORD CALLBACK SystrayThreadProc(void* const pParam);
+[[nodiscard]] extern HANDLE CreateSystray(SystrayIconData* const data);
+extern void DeleteSystray(HANDLE* pSystrayThread, SystrayIconData* const data);

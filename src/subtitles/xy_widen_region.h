@@ -10,7 +10,7 @@ public:
 public:
     static WidenRegionCreater* GetDefaultWidenRegionCreater();
 
-    void xy_overlap_region(SpanBuffer* dst, const SpanBuffer& src, int rx, int ry);
+    void xy_overlap_region(SpanBuffer* const dst, const SpanBuffer& src, const int rx, const int ry);
 
 private:
     explicit WidenRegionCreater();

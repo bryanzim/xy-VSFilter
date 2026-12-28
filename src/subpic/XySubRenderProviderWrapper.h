@@ -10,7 +10,7 @@ interface ISubPicProviderEx2;
 class XySubRenderProviderWrapper : public CUnknown, public IXySubRenderProvider
 {
 public:
-    XySubRenderProviderWrapper(ISubPicProviderEx* provider, HRESULT* phr /*=NULL*/);
+    explicit XySubRenderProviderWrapper(ISubPicProviderEx* const provider, HRESULT* phr /*=NULL*/);
     virtual ~XySubRenderProviderWrapper() {}
 
     DECLARE_IUNKNOWN
@@ -22,7 +22,7 @@ public:
     [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP Invalidate(REFERENCE_TIME rtInvalidate = -1);
 
 private:
-    HRESULT Render(REFERENCE_TIME now, POSITION pos, double fps);
+    HRESULT Render(const REFERENCE_TIME now, POSITION pos, const double fps);
     HRESULT ResetAllocator();
 
 private:
@@ -38,7 +38,7 @@ private:
 class XySubRenderProviderWrapper2 : public CUnknown, public IXySubRenderProvider
 {
 public:
-    XySubRenderProviderWrapper2(ISubPicProviderEx2* provider, HRESULT* phr /*=NULL*/);
+    explicit XySubRenderProviderWrapper2(ISubPicProviderEx2* const provider, HRESULT* phr /*=NULL*/);
     virtual ~XySubRenderProviderWrapper2() {}
 
     DECLARE_IUNKNOWN
@@ -50,8 +50,8 @@ public:
     [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP Invalidate(REFERENCE_TIME rtInvalidate = -1);
 
 private:
-    HRESULT Render(REFERENCE_TIME now, POSITION pos);
-    [[nodiscard]] HRESULT CombineBitmap(REFERENCE_TIME now);
+    HRESULT Render(const REFERENCE_TIME now, POSITION pos);
+    [[nodiscard]] HRESULT CombineBitmap(const REFERENCE_TIME now);
 
 private:
     IXyOptions* m_consumer;

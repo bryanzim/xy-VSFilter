@@ -22,6 +22,7 @@
 #pragma once
 
 #include "File.h"
+#include <array>
 
 namespace ssf
 {
@@ -90,8 +91,8 @@ namespace ssf
             Copy(path);
             return *this;
         }
-        explicit Path(LPCWSTR str) { *this = str; }
-        Path& operator=(LPCWSTR str);
+        explicit Path(const LPCWSTR str) { *this = str; }
+        Path& operator=(const LPCWSTR str);
         CStringW ToString();
     };
 
@@ -135,7 +136,7 @@ namespace ssf
         Shadow shadow;
         Fill fill;
 
-        bool IsSimilar(const Style& s);
+        [[nodiscard]] bool IsSimilar(const Style& s);
     };
 
     struct Text
@@ -154,26 +155,27 @@ namespace ssf
     {
         static struct n2n_t
         {
-            StringMapW<float> align[2U], weight, transition;
+            std::array<StringMapW<float>, 2U> align;
+            StringMapW<float> weight, transition;
         } m_n2n;
 
         File* m_pFile;
 
-        void GetStyle(Definition* pDef, Style& style);
-        float GetMixWeight(Definition* pDef, float at, StringMapW<float>& offset, int default_id);
+        void GetStyle(Definition* const pDef, Style& style);
+        [[nodiscard]] float GetMixWeight(Definition* const pDef, const float at, StringMapW<float>& offset, const int default_id);
         template <class T>
-        bool MixValue(Definition& def, T& value, float t);
+        bool MixValue(Definition& def, T& value, const float t);
         template <>
-        bool MixValue(Definition& def, float& value, float t);
+        bool MixValue(Definition& def, float& value, const float t);
         template <class T>
-        bool MixValue(Definition& def, T& value, float t, StringMapW<T>* n2n);
+        bool MixValue(Definition& def, T& value, const float t, StringMapW<T>* const n2n);
         template <>
-        bool MixValue(Definition& def, float& value, float t, StringMapW<float>* n2n);
+        bool MixValue(Definition& def, float& value, const float t, StringMapW<float>* const n2n);
         template <>
-        bool MixValue(Definition& def, Path& value, float t);
-        void MixStyle(Definition* pDef, Style& dst, float t);
+        bool MixValue(Definition& def, Path& value, const float t);
+        void MixStyle(Definition* const pDef, Style& dst, float t);
 
-        void Parse(InputStream& s, Style style, float at, StringMapW<float> offset, Reference* pParentRef);
+        void Parse(InputStream& s, Style style, const float at, StringMapW<float> offset, Reference* const pParentRef);
 
         void AddChar(Text& t, WCHAR c);
         void AddText(Text& t);
@@ -189,9 +191,9 @@ namespace ssf
         CAtlList<Text> m_text;
 
     public:
-        explicit Subtitle(File* pFile);
+        explicit Subtitle(File* const pFile);
         virtual ~Subtitle();
 
-        bool Parse(Definition* pDef, float start, float stop, float at);
+        bool Parse(Definition* const pDef, const float start, const float stop, float at);
     };
 }

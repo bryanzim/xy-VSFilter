@@ -16,7 +16,7 @@
 #define M128I_U8_TO_STR_2(m128i) #m128i << std::endl \
                                         << " " << M128I_U8_TO_STR(m128i)
 
-#define CMP_M128I(m128i1, m128i2) (m128i1.m128i_i32[0U] == m128i2.m128i_i32[0U] && m128i1.m128i_i32[1U] == m128i2.m128i_i32[1U] && m128i1.m128i_i32[2U] == m128i2.m128i_i32[2U] && m128i1.m128i_i32[3U] == m128i2.m128i_i32[3U])
+#define CMP_M128I(m128i1, m128i2) ((m128i1.m128i_i32[0U] == m128i2.m128i_i32[0U]) && (m128i1.m128i_i32[1U] == m128i2.m128i_i32[1U]) && (m128i1.m128i_i32[2U] == m128i2.m128i_i32[2U]) && (m128i1.m128i_i32[3U] == m128i2.m128i_i32[3U]))
 
 class XyIntrinsicsTest : public ::testing::Test
 {

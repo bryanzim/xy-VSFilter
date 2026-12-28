@@ -7,7 +7,7 @@ struct IXySubRenderFrame;
 class SimpleSubpic : public CUnknown, public ISimpleSubPic
 {
 public:
-    SimpleSubpic(IXySubRenderFrame* sub_render_frame, int alpha_blt_dst_type);
+    SimpleSubpic(IXySubRenderFrame* const sub_render_frame, const int alpha_blt_dst_type);
     ~SimpleSubpic();
 
 public:
@@ -31,12 +31,12 @@ private:
     SimpleSubpic(const SimpleSubpic&);
     void operator=(const SimpleSubpic&) const;
 
-    [[nodiscard]] HRESULT AlphaBltAnv12_P010_P210(SubPicDesc* target, const Bitmap& src, bool is422);
-    [[nodiscard]] HRESULT AlphaBltAnv12_Nv12(SubPicDesc* target, const Bitmap& src);
+    [[nodiscard]] HRESULT AlphaBltAnv12_P010_P210(SubPicDesc* const target, const Bitmap& src, const bool is422);
+    [[nodiscard]] HRESULT AlphaBltAnv12_Nv12(SubPicDesc* const target, const Bitmap& src);
     [[nodiscard]] HRESULT AlphaBlt(SubPicDesc* target, const Bitmap& src);
     HRESULT ConvertColorSpace();
-    void SubsampleAndInterlace(int index, Bitmap* bitmap, bool u_first);
-    void SubsampleAndInterlace422(int index, Bitmap* bitmap, bool u_first);
+    void SubsampleAndInterlace(const int index, Bitmap* const bitmap, const bool u_first);
+    void SubsampleAndInterlace422(const int index, Bitmap* const bitmap, const bool u_first);
 
 private:
     CComPtr<IXySubRenderFrame> m_sub_render_frame;

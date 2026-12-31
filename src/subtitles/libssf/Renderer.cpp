@@ -423,12 +423,12 @@ namespace ssf
 
             while (!r->IsEmpty() && (r->GetHead()->c == Text::SP))
             {
-                r->RemoveHead();
+                r->RemoveHeadNoReturn();
             }
 
             while (!r->IsEmpty() && (r->GetTail()->c == Text::SP))
             {
-                r->RemoveTail();
+                r->RemoveTailNoReturn();
             }
         }
 

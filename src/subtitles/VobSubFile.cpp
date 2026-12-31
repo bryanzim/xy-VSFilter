@@ -2801,6 +2801,7 @@ void CVobSubStream::Add(const REFERENCE_TIME tStart, const REFERENCE_TIME tStop,
         return;
     }
     p->fAnimated = vsi.fAnimated;
+    p->fForced = vsi.fForced;
     p->pData.SetCount(len);
     std::memcpy(p->pData.GetData(), pData, p->pData.GetCount());
 
@@ -2908,6 +2909,10 @@ DECLSPEC_NOTHROW STDMETHODIMP CVobSubStream::Render(SubPicDesc& spd, const REFER
         SubPic* const sp{ m_subpics.GetAt(pos) };
         if ((sp->tStart <= rt) && (rt < sp->tStop))
         {
+            if ((m_fOnlyShowForcedSubs) && (!sp->fForced))
+            {
+                return E_FAIL;
+            }
             if ((m_img.iIdx != static_cast<std::size_t>(reinterpret_cast<INT_PTR>(pos))) || (sp->fAnimated && (sp->packetTime + m_img.tCurrent * 10000i64 <= rt)))
             {
                 BYTE* const pData{ sp->pData.GetData() };

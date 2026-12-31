@@ -192,6 +192,7 @@ CVobSubStream : public CVobSubSettings,
     {
         REFERENCE_TIME packetTime, tStart, tStop;
         bool fAnimated;
+        bool fForced;
         CAtlArray<BYTE> pData;
     };
     CAutoPtrList<SubPic> m_subpics;

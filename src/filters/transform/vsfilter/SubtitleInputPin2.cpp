@@ -12,7 +12,7 @@ public:
     CHdmvInputPinHepler2(HdmvSubtitleProvider* const pHdmvSubtitle, const CMediaType& mt);
 
     [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP NewSegment(REFERENCE_TIME tStart, REFERENCE_TIME tStop, double dRate);
-    [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP Receive(IMediaSample* pSample);
+    [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP Receive(IMediaSample* pSample, REFERENCE_TIME& invalidateFrom);
     [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP EndOfStream(void);
 
 private:
@@ -29,9 +29,9 @@ CHdmvInputPinHepler2::CHdmvInputPinHepler2(HdmvSubtitleProvider* const pHdmvSubt
     return m_pHdmvSubtitle->NewSegment(tStart, tStop, dRate);
 }
 
-[[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP CHdmvInputPinHepler2::Receive(IMediaSample* pSample)
+[[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP CHdmvInputPinHepler2::Receive(IMediaSample* pSample, REFERENCE_TIME& invalidateFrom)
 {
-    return m_pHdmvSubtitle->ParseSample(pSample);
+    return m_pHdmvSubtitle->ParseSample(pSample, &invalidateFrom);
 }
 
 [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP CHdmvInputPinHepler2::EndOfStream()

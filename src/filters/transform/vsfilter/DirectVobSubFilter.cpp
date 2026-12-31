@@ -2006,7 +2006,11 @@ void CDirectVobSubFilter::SetSubtitle(ISubStream* const pSubStream, const bool f
             if (fApplyDefStyle)
             {
                 pVSS->SetAlignment(m_xy_bool_opt[BOOL_OVERRIDE_PLACEMENT], m_xy_size_opt[SIZE_PLACEMENT_PERC].cx, m_xy_size_opt[SIZE_PLACEMENT_PERC].cy, 1, 1);
-                pVSS->m_fOnlyShowForcedSubs = m_xy_bool_opt[BOOL_VOBSUBSETTINGS_ONLY_SHOW_FORCED_SUBS];
+                // An IDX or embedded header can request forced captions itself.
+                if (m_xy_bool_opt[BOOL_VOBSUBSETTINGS_ONLY_SHOW_FORCED_SUBS])
+                {
+                    pVSS->m_fOnlyShowForcedSubs = true;
+                }
             }
         }
         else if (clsid == __uuidof(CVobSubStream))
@@ -2016,7 +2020,10 @@ void CDirectVobSubFilter::SetSubtitle(ISubStream* const pSubStream, const bool f
             if (fApplyDefStyle)
             {
                 pVSS->SetAlignment(m_xy_bool_opt[BOOL_OVERRIDE_PLACEMENT], m_xy_size_opt[SIZE_PLACEMENT_PERC].cx, m_xy_size_opt[SIZE_PLACEMENT_PERC].cy, 1, 1);
-                pVSS->m_fOnlyShowForcedSubs = m_xy_bool_opt[BOOL_VOBSUBSETTINGS_ONLY_SHOW_FORCED_SUBS];
+                if (m_xy_bool_opt[BOOL_VOBSUBSETTINGS_ONLY_SHOW_FORCED_SUBS])
+                {
+                    pVSS->m_fOnlyShowForcedSubs = true;
+                }
             }
         }
         else if (clsid == __uuidof(CRenderedTextSubtitle))
@@ -2675,8 +2682,19 @@ void CDirectVobSubFilter::SetYuvMatrix()
     case INT_ASPECT_RATIO_SETTINGS:
         UpdateSubtitle(false);
         break;
+    case BOOL_VOBSUBSETTINGS_ONLY_SHOW_FORCED_SUBS: {
+        for (POSITION pos{ m_pSubStreams.GetHeadPosition() }; pos != nullptr;)
+        {
+            const CComPtr<ISubStream> pSubStream{ m_pSubStreams.GetNext(pos) };
+            if (CVobSubSettings* const pVSS{ dynamic_cast<CVobSubSettings*>(pSubStream.p) })
+            {
+                pVSS->m_fOnlyShowForcedSubs = m_xy_bool_opt[BOOL_VOBSUBSETTINGS_ONLY_SHOW_FORCED_SUBS];
+            }
+        }
+        InvalidateSubtitle();
+    }
+    break;
     case BOOL_VOBSUBSETTINGS_BUFFER:
-    case BOOL_VOBSUBSETTINGS_ONLY_SHOW_FORCED_SUBS:
     case BOOL_VOBSUBSETTINGS_POLYGONIZE:
     case BIN2_TEXT_SETTINGS:
     case BIN2_SUBTITLE_TIMING:

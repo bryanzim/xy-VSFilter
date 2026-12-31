@@ -122,13 +122,23 @@ POSITION CHdmvSub::GetStartPosition(const REFERENCE_TIME rt, const double fps, c
     return pos;
 }
 
-HRESULT CHdmvSub::ParseSample(IMediaSample* pSample)
+HRESULT CHdmvSub::ParseSample(IMediaSample* pSample, REFERENCE_TIME* sampleStart)
 {
     CheckPointer(pSample, E_POINTER);
+    if (sampleStart != nullptr)
+    {
+        *sampleStart = INVALID_TIME;
+    }
     HRESULT hr;
     REFERENCE_TIME rtStart{ INVALID_TIME }, rtStop{ INVALID_TIME };
     BYTE* pData{ nullptr };
     int lSampleLen;
+
+    const HRESULT timeHr{ pSample->GetTime(&rtStart, &rtStop) };
+    if ((sampleStart != nullptr) && SUCCEEDED(timeHr))
+    {
+        *sampleStart = rtStart;
+    }
 
     hr = pSample->GetPointer(&pData);
     if (FAILED(hr) || (pData == nullptr))
@@ -136,8 +146,6 @@ HRESULT CHdmvSub::ParseSample(IMediaSample* pSample)
         return hr;
     }
     lSampleLen = pSample->GetActualDataLength();
-
-    pSample->GetTime(&rtStart, &rtStop);
 
     return ParseSample(pData, lSampleLen, rtStart, rtStop);
 }

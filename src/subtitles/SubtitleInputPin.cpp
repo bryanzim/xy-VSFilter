@@ -80,7 +80,7 @@ public:
     CTextSubtitleInputPinHepler(CRenderedTextSubtitle* const pRTS, const CMediaType& mt);
 
     [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP NewSegment(REFERENCE_TIME tStart, REFERENCE_TIME tStop, double dRate);
-    [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP Receive(IMediaSample* pSample);
+    [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP Receive(IMediaSample* pSample, REFERENCE_TIME& invalidateFrom);
 
 private:
     CRenderedTextSubtitle* m_pRTS;
@@ -96,7 +96,7 @@ public:
     CSSFInputPinHepler(ssf::CRenderer* const pSSF, const CMediaType& mt);
 
     [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP NewSegment(REFERENCE_TIME tStart, REFERENCE_TIME tStop, double dRate);
-    [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP Receive(IMediaSample* pSample);
+    [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP Receive(IMediaSample* pSample, REFERENCE_TIME& invalidateFrom);
 
 private:
     ssf::CRenderer* m_pSSF;
@@ -112,7 +112,7 @@ public:
     CVobsubInputPinHepler(CVobSubStream* const pVSS, const CMediaType& mt);
 
     [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP NewSegment(REFERENCE_TIME tStart, REFERENCE_TIME tStop, double dRate);
-    [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP Receive(IMediaSample* pSample);
+    [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP Receive(IMediaSample* pSample, REFERENCE_TIME& invalidateFrom);
 
 private:
     CVobSubStream* m_pVSS;
@@ -128,7 +128,7 @@ public:
     CHdmvInputPinHepler(CRenderedHdmvSubtitle* const pHdmvSubtitle, const CMediaType& mt);
 
     [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP NewSegment(REFERENCE_TIME tStart, REFERENCE_TIME tStop, double dRate);
-    [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP Receive(IMediaSample* pSample);
+    [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP Receive(IMediaSample* pSample, REFERENCE_TIME& invalidateFrom);
     [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP EndOfStream(void);
 
 private:
@@ -217,7 +217,7 @@ static void ReadGabSample(CRenderedTextSubtitle& subtitles, BYTE* const pData, c
     }
 }
 
-[[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP CTextSubtitleInputPinHepler::Receive(IMediaSample* pSample)
+[[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP CTextSubtitleInputPinHepler::Receive(IMediaSample* pSample, REFERENCE_TIME& invalidateFrom)
 {
     BYTE* pData{ nullptr };
     const HRESULT hr{ pSample->GetPointer(&pData) };
@@ -240,6 +240,7 @@ static void ReadGabSample(CRenderedTextSubtitle& subtitles, BYTE* const pData, c
         if (gab1 || gab2)
         {
             ReadGabSample(*m_pRTS, pData, len, gab1);
+            invalidateFrom = -1;
             return S_OK;
         }
     }
@@ -251,6 +252,7 @@ static void ReadGabSample(CRenderedTextSubtitle& subtitles, BYTE* const pData, c
     }
     tStart += m_tStart;
     tStop += m_tStart;
+    invalidateFrom = tStart;
 
     if (m_mt.majortype == MEDIATYPE_Text)
     {
@@ -355,15 +357,20 @@ CSSFInputPinHepler::CSSFInputPinHepler(ssf::CRenderer* const pSSF, const CMediaT
     return __super::NewSegment(tStart, tStop, dRate);
 }
 
-[[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP CSSFInputPinHepler::Receive(IMediaSample* pSample)
+[[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP CSSFInputPinHepler::Receive(IMediaSample* pSample, REFERENCE_TIME& invalidateFrom)
 {
     REFERENCE_TIME tStart, tStop;
-    pSample->GetTime(&tStart, &tStop);
+    HRESULT hr{ pSample->GetTime(&tStart, &tStop) };
+    if (FAILED(hr))
+    {
+        return S_FALSE;
+    }
     tStart += m_tStart;
     tStop += m_tStart;
+    invalidateFrom = tStart;
 
     BYTE* pData{ nullptr };
-    const HRESULT hr{ pSample->GetPointer(&pData) };
+    hr = pSample->GetPointer(&pData);
     if (FAILED(hr) || (pData == nullptr))
     {
         return hr;
@@ -404,15 +411,19 @@ CVobsubInputPinHepler::CVobsubInputPinHepler(CVobSubStream* const pVSS, const CM
     return __super::NewSegment(tStart, tStop, dRate);
 }
 
-[[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP CVobsubInputPinHepler::Receive(IMediaSample* pSample)
+[[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP CVobsubInputPinHepler::Receive(IMediaSample* pSample, REFERENCE_TIME& invalidateFrom)
 {
     REFERENCE_TIME tStart, tStop;
-    pSample->GetTime(&tStart, &tStop);
+    HRESULT hr{ pSample->GetTime(&tStart, &tStop) };
+    if (FAILED(hr))
+    {
+        return S_FALSE;
+    }
     tStart += m_tStart;
     tStop += m_tStart;
 
     BYTE* pData{ nullptr };
-    const HRESULT hr{ pSample->GetPointer(&pData) };
+    hr = pSample->GetPointer(&pData);
     if (FAILED(hr) || (pData == nullptr))
     {
         return hr;
@@ -427,6 +438,7 @@ CVobsubInputPinHepler::CVobsubInputPinHepler(CVobSubStream* const pVSS, const CM
             m_pVSS->Add(tStart, tStop, pData, len);
         }
     }
+    invalidateFrom = tStart;
     return S_OK;
 }
 
@@ -444,9 +456,10 @@ CHdmvInputPinHepler::CHdmvInputPinHepler(CRenderedHdmvSubtitle* const pHdmvSubti
     return m_pHdmvSubtitle->NewSegment(tStart, tStop, dRate);
 }
 
-[[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP CHdmvInputPinHepler::Receive(IMediaSample* pSample)
+[[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP CHdmvInputPinHepler::Receive(IMediaSample* pSample, REFERENCE_TIME& invalidateFrom)
 {
-    return m_pHdmvSubtitle->ParseSample(pSample);
+    // Fragmented HDMV/DVB segments may continue across untimed samples.
+    return m_pHdmvSubtitle->ParseSample(pSample, &invalidateFrom);
 }
 
 [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP CHdmvInputPinHepler::EndOfStream()
@@ -662,31 +675,20 @@ IMpeg2DemultiplexerTesting : public IUnknown
         return hr;
     }
 
-    REFERENCE_TIME tStart, tStop;
-    if (SUCCEEDED(pSample->GetTime(&tStart, &tStop)))
-    {
-        tStart += m_tStart;
-    }
-    else if (IsHdmvSub(&m_mt) || (m_mt.majortype == MEDIATYPE_Text))
-    {
-        // Bitmap continuations and self-timed GAB payloads need no sample time.
-        tStart = -1;
-    }
-    else
-    {
-        return S_OK;
-    }
-
     CAutoLock cAutoLock{ m_pSubLock };
     if (m_helper)
     {
-        hr = m_helper->Receive(pSample);
+        REFERENCE_TIME invalidateFrom{ -1 };
+        hr = m_helper->Receive(pSample, invalidateFrom);
         if ((hr == S_FALSE) && (m_mt.majortype == MEDIATYPE_Text))
         {
             return S_OK;
         }
-        TRACE_SAMPLE("InvalidateSubtitle :" << ReftimeToCString(tStart));
-        InvalidateSubtitle(tStart, m_helper->GetSubStream());
+        if (hr == S_OK)
+        {
+            TRACE_SAMPLE("InvalidateSubtitle :" << ReftimeToCString(invalidateFrom));
+            InvalidateSubtitle(invalidateFrom, m_helper->GetSubStream());
+        }
     }
 
     return S_OK;

@@ -61,7 +61,7 @@ public:
     DECLSPEC_NOTHROW STDMETHODIMP Reload();
 
     // fix me: add to an interface
-    [[nodiscard]] HRESULT ParseSample(IMediaSample* pSample);
+    [[nodiscard]] HRESULT ParseSample(IMediaSample* pSample, REFERENCE_TIME* invalidateFrom = nullptr);
     [[nodiscard]] HRESULT NewSegment(const REFERENCE_TIME tStart, const REFERENCE_TIME tStop, const double dRate);
     [[nodiscard]] HRESULT EndOfStream(void);
 

@@ -195,14 +195,14 @@ private:
 
 ConvMatrix::ConvMatrix()
 {
-    std::memset(m_matrix.data(), 0, LEVEL_COUNT * COLOR_COUNT * LEVEL_COUNT * COLOR_COUNT * sizeof(float*));
+    std::memset(m_matrix.data(), 0, static_cast<int>(LEVEL_COUNT) * static_cast<int>(COLOR_COUNT) * static_cast<int>(LEVEL_COUNT) * static_cast<int>(COLOR_COUNT) * sizeof(float*));
 }
 
 ConvMatrix::~ConvMatrix()
 
 {
     int** const p_matrix{ reinterpret_cast<int**>(m_matrix.data()) };
-    for (int i{ 0 }; i < LEVEL_COUNT * COLOR_COUNT * LEVEL_COUNT * COLOR_COUNT; ++i)
+    for (int i{ 0 }; i < static_cast<int>(LEVEL_COUNT) * static_cast<int>(COLOR_COUNT) * static_cast<int>(LEVEL_COUNT) * static_cast<int>(COLOR_COUNT); ++i)
     {
         if (p_matrix[i])
         {

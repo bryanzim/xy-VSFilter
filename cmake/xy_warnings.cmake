@@ -1,5 +1,5 @@
 function(xy_first_party_warnings target)
-    target_compile_features(${target} PRIVATE cxx_std_17)
+    target_compile_features(${target} PRIVATE cxx_std_23)
     target_compile_options(${target} PRIVATE
         /W4
         /WX

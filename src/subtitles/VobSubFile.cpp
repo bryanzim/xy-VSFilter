@@ -2807,7 +2807,7 @@ void CVobSubStream::Add(const REFERENCE_TIME tStart, const REFERENCE_TIME tStop,
     CAutoLock cAutoLock(&m_csSubPics);
     while (m_subpics.GetCount() && (m_subpics.GetTail()->tStart >= p->tStart))
     {
-        m_subpics.RemoveTail();
+        m_subpics.RemoveTailNoReturn();
         m_img.iIdx = static_cast<std::size_t>(-1);
     }
 

@@ -35,7 +35,7 @@ public:
     explicit CDVBSub();
     ~CDVBSub();
 
-    virtual HRESULT ParseSample(IMediaSample* pSample);
+    [[nodiscard]] virtual HRESULT ParseSample(IMediaSample* pSample, REFERENCE_TIME* sampleStart = nullptr);
     virtual void EndOfStream();
     virtual void Render(SubPicDesc& spd, const REFERENCE_TIME rt, RECT& bbox);
     [[nodiscard]] virtual HRESULT GetTextureSize(POSITION pos, SIZE& MaxTextureSize, SIZE& VideoSize, POINT& VideoTopLeft);

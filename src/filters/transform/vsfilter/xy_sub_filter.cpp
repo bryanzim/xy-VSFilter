@@ -500,8 +500,25 @@ void XySubFilter::UpdateSegment()
     case BOOL_HIDE_SUBTITLES:
         UpdateSubtitle(false);
         break;
+    case BOOL_VOBSUBSETTINGS_ONLY_SHOW_FORCED_SUBS: {
+        ++m_context_id;
+        for (POSITION pos{ m_pSubStreams.GetHeadPosition() }; pos != nullptr;)
+        {
+            const CComPtr<ISubStream> pSubStream{ m_pSubStreams.GetNext(pos) };
+            if (CVobSubSettings* const pVSS{ dynamic_cast<CVobSubSettings*>(pSubStream.p) })
+            {
+                pVSS->m_fOnlyShowForcedSubs = m_xy_bool_opt[BOOL_VOBSUBSETTINGS_ONLY_SHOW_FORCED_SUBS];
+            }
+        }
+        if (m_last_requested != -1)
+        {
+            XY_LOG_WARN("Some subtitle frames are cached already!");
+            m_last_requested = -1;
+        }
+        InvalidateSubtitle();
+    }
+    break;
     case BOOL_VOBSUBSETTINGS_BUFFER:
-    case BOOL_VOBSUBSETTINGS_ONLY_SHOW_FORCED_SUBS:
     case BOOL_VOBSUBSETTINGS_POLYGONIZE:
     case BIN2_TEXT_SETTINGS:
     case BIN2_SUBTITLE_TIMING:
@@ -1412,17 +1429,18 @@ void XySubFilter::SetupFRD(CStringArray& paths, CAtlArray<HANDLE>& handles)
                                                               << "(" << ReftimeToCString(start) << ")"
                                                               << " stop:" << stop << "(" << ReftimeToCString(stop) << XY_LOG_VAR_2_STR(static_cast<int>(context)));
 
-    HRESULT hr;
+    HRESULT hr{ UpdateParamFromConsumer() };
+    if (FAILED(hr))
+    {
+        XY_LOG_ERROR("Failed to get parameters from consumer.");
+        return hr;
+    }
+
+    CComPtr<ISubRenderConsumer> consumer;
     CComPtr<IXySubRenderFrame> sub_render_frame;
     {
         CAutoLock cAutoLock(&m_csFilter);
-
-        hr = UpdateParamFromConsumer();
-        if (FAILED(hr))
-        {
-            XY_LOG_ERROR("Failed to get parameters from consumer.");
-            return hr;
-        }
+        consumer = m_consumer;
 
         // no, it won't overflow even without normalizing if we use normal parameters
         // (__int64 is enough for about 2000 hours if we multiply it by the max: 65536 as m_SubtitleSpeedMul)
@@ -1485,10 +1503,21 @@ void XySubFilter::SetupFRD(CStringArray& paths, CAtlArray<HANDLE>& handles)
             m_xy_bool_opt[BOOL_IS_MOVABLE] = (!rts) || ((rts->IsMovable()) && ((rts->IsSimple()) || (m_xy_bool_opt[BOOL_ALLOW_MOVING])));
         }
     }
+    {
+        CAutoLock cAutoLock(&m_csFilter);
+        if (consumer != m_consumer)
+        {
+            return VFW_E_WRONG_STATE;
+        }
+    }
     CAutoLock cAutoLock(&m_csConsumer);
     // fix me: print osd message
     TRACE_RENDERER_REQUEST("Returnning " << XY_LOG_VAR_2_STR(hr) << XY_LOG_VAR_2_STR(sub_render_frame));
-    hr = m_consumer->DeliverFrame(start, stop, context, sub_render_frame);
+    if (!consumer)
+    {
+        return VFW_E_WRONG_STATE;
+    }
+    hr = consumer->DeliverFrame(start, stop, context, sub_render_frame);
     return hr;
 }
 
@@ -1982,7 +2011,11 @@ void XySubFilter::SetSubtitle(ISubStream* const pSubStream, const bool fApplyDef
             CVobSubSettings* const pVSS{ dynamic_cast<CVobSubFile*>(pSubStream) };
 
             pVSS->SetAlignment(m_xy_bool_opt[BOOL_OVERRIDE_PLACEMENT], m_xy_size_opt[SIZE_PLACEMENT_PERC].cx, m_xy_size_opt[SIZE_PLACEMENT_PERC].cy, 1, 1);
-            pVSS->m_fOnlyShowForcedSubs = m_xy_bool_opt[BOOL_VOBSUBSETTINGS_ONLY_SHOW_FORCED_SUBS];
+            // An IDX or embedded header can request forced captions itself.
+            if (m_xy_bool_opt[BOOL_VOBSUBSETTINGS_ONLY_SHOW_FORCED_SUBS])
+            {
+                pVSS->m_fOnlyShowForcedSubs = true;
+            }
             m_xy_bool_opt[BOOL_IS_BITMAP] = true;
             m_xy_bool_opt[BOOL_IS_MOVABLE] = true;
         }
@@ -1991,7 +2024,10 @@ void XySubFilter::SetSubtitle(ISubStream* const pSubStream, const bool fApplyDef
             CVobSubSettings* const pVSS{ dynamic_cast<CVobSubStream*>(pSubStream) };
 
             pVSS->SetAlignment(m_xy_bool_opt[BOOL_OVERRIDE_PLACEMENT], m_xy_size_opt[SIZE_PLACEMENT_PERC].cx, m_xy_size_opt[SIZE_PLACEMENT_PERC].cy, 1, 1);
-            pVSS->m_fOnlyShowForcedSubs = m_xy_bool_opt[BOOL_VOBSUBSETTINGS_ONLY_SHOW_FORCED_SUBS];
+            if (m_xy_bool_opt[BOOL_VOBSUBSETTINGS_ONLY_SHOW_FORCED_SUBS])
+            {
+                pVSS->m_fOnlyShowForcedSubs = true;
+            }
             m_xy_bool_opt[BOOL_IS_BITMAP] = true;
             m_xy_bool_opt[BOOL_IS_MOVABLE] = true;
         }
@@ -2214,61 +2250,80 @@ void XySubFilter::InvalidateSubtitle(const REFERENCE_TIME rtInvalidate /*= -1*/,
     }
 
     HRESULT hr{ NOERROR };
-    CAutoLock cAutolock(&m_csFilter);
+    CComPtr<ISubRenderConsumer> consumer;
+    CStringW consumer_yuv_matrix;
+    bool external_subtitle{ false };
+    double playback_rate{ 1.0 };
+    {
+        CAutoLock cAutolock(&m_csFilter);
+        consumer = m_consumer;
+        consumer_yuv_matrix = m_xy_str_opt[STRING_CONSUMER_YUV_MATRIX];
+        external_subtitle = m_external_subtitle;
+        playback_rate = m_playback_rate;
+    }
+    if (!consumer)
+    {
+        return E_UNEXPECTED;
+    }
 
+    CStringW connected_consumer;
+    CStringW consumer_version;
+    bool have_connected_consumer{ false };
+    bool have_consumer_version{ false };
     if (getNameAndVersion)
     {
-        LPWSTR str;
-        int len;
-        hr = m_consumer->GetString("name", &str, &len);
+        LPWSTR str{ nullptr };
+        int len{ 0 };
+        hr = consumer->GetString("name", &str, &len);
         if (FAILED(hr))
         {
             XY_LOG_ERROR("Failed to get name from consumer");
         }
         else
         {
-            m_xy_str_opt[STRING_CONNECTED_CONSUMER] = CStringW(str, len);
+            connected_consumer = CStringW(str, len);
+            have_connected_consumer = true;
             LocalFree(str);
         }
-        hr = m_consumer->GetString("version", &str, &len);
+        hr = consumer->GetString("version", &str, &len);
         if (FAILED(hr))
         {
             XY_LOG_ERROR("Failed to get version from consumer");
         }
         else
         {
-            m_xy_str_opt[STRING_CONSUMER_VERSION] = CStringW(str, len);
+            consumer_version = CStringW(str, len);
+            have_consumer_version = true;
             LocalFree(str);
         }
     }
-    SIZE originalVideoSize;
-    GET_PARAM_FROM_CONSUMER(m_consumer->GetSize, "originalVideoSize", &originalVideoSize);
+    SIZE originalVideoSize{};
+    GET_PARAM_FROM_CONSUMER(consumer->GetSize, "originalVideoSize", &originalVideoSize);
     if ((originalVideoSize.cx == 0) || (originalVideoSize.cy == 0))
     {
         return E_UNEXPECTED;
     }
 
-    SIZE arAdjustedVideoSize;
-    GET_PARAM_FROM_CONSUMER(m_consumer->GetSize, "arAdjustedVideoSize", &arAdjustedVideoSize);
+    SIZE arAdjustedVideoSize{};
+    GET_PARAM_FROM_CONSUMER(consumer->GetSize, "arAdjustedVideoSize", &arAdjustedVideoSize);
 
-    RECT videoOutputRect;
-    GET_PARAM_FROM_CONSUMER(m_consumer->GetRect, "videoOutputRect", &videoOutputRect);
+    RECT videoOutputRect{};
+    GET_PARAM_FROM_CONSUMER(consumer->GetRect, "videoOutputRect", &videoOutputRect);
     if ((videoOutputRect.right <= videoOutputRect.left) || (videoOutputRect.bottom <= videoOutputRect.top))
     {
         return E_UNEXPECTED;
     }
 
-    RECT subtitleTargetRect;
-    GET_PARAM_FROM_CONSUMER(m_consumer->GetRect, "subtitleTargetRect", &subtitleTargetRect);
+    RECT subtitleTargetRect{};
+    GET_PARAM_FROM_CONSUMER(consumer->GetRect, "subtitleTargetRect", &subtitleTargetRect);
     if ((subtitleTargetRect.right <= subtitleTargetRect.left) || (subtitleTargetRect.bottom <= subtitleTargetRect.top))
     {
         return E_UNEXPECTED;
     }
 
-    LPWSTR str;
-    int len;
-    CStringW consumer_yuv_matrix{ m_xy_str_opt[STRING_CONSUMER_YUV_MATRIX] };
-    hr = m_consumer->GetString("yuvMatrix", &str, &len);
+    LPWSTR str{ nullptr };
+    int len{ 0 };
+    hr = consumer->GetString("yuvMatrix", &str, &len);
     if (FAILED(hr))
     {
         XY_LOG_WARN("Failed to get yuvMatrix from consumer.");
@@ -2280,15 +2335,15 @@ void XySubFilter::InvalidateSubtitle(const REFERENCE_TIME rtInvalidate /*= -1*/,
     }
 
     int consumer_supported_levels{ 0 };
-    hr = m_consumer->GetInt("supportedLevels", &consumer_supported_levels);
+    hr = consumer->GetInt("supportedLevels", &consumer_supported_levels);
     if (FAILED(hr))
     {
         XY_LOG_INFO("Failed to get supportedLevels from consumer");
         consumer_supported_levels = 0;
     }
 
-    ULONGLONG rt_fps;
-    hr = m_consumer->GetUlonglong("frameRate", &rt_fps);
+    ULONGLONG rt_fps{ 0ULL };
+    hr = consumer->GetUlonglong("frameRate", &rt_fps);
     if (FAILED(hr))
     {
         XY_LOG_ERROR("Failed to get fps from consumer.");
@@ -2297,9 +2352,23 @@ void XySubFilter::InvalidateSubtitle(const REFERENCE_TIME rtInvalidate /*= -1*/,
     // fix me: is it right?
     // fix me: use REFERENCE_TIME instead?
     double fps{ 10000000.0 / rt_fps };
-    if (m_external_subtitle)
+    if (external_subtitle)
     {
-        fps /= m_playback_rate; // external subtitles advance rate * frame duration per frame
+        fps /= playback_rate; // external subtitles advance rate * frame duration per frame
+    }
+
+    CAutoLock cAutolock(&m_csFilter);
+    if (consumer != m_consumer)
+    {
+        return VFW_E_WRONG_STATE;
+    }
+    if (have_connected_consumer)
+    {
+        m_xy_str_opt[STRING_CONNECTED_CONSUMER] = connected_consumer;
+    }
+    if (have_consumer_version)
+    {
+        m_xy_str_opt[STRING_CONSUMER_VERSION] = consumer_version;
     }
     bool update_subtitle{ false };
     // bool clear_consumer = false;
@@ -2908,8 +2977,8 @@ void XySubFilter::ConnectPotPlayerSubtitlePin(IPin* const output)
                     {
                         CAutoLock lock(&m_csFilter);
                         m_consumer = consumer;
-                        hr = UpdateParamFromConsumer(true);
                     }
+                    hr = UpdateParamFromConsumer(true);
                 }
             }
         }
@@ -2919,8 +2988,8 @@ void XySubFilter::ConnectPotPlayerSubtitlePin(IPin* const output)
             {
                 CAutoLock lock(&m_csFilter);
                 m_consumer = consumer;
-                hr = UpdateParamFromConsumer(true);
             }
+            hr = UpdateParamFromConsumer(true);
             if (FAILED(hr))
             {
                 XY_LOG_WARN("Failed to read consumer field.");

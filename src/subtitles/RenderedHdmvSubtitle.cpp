@@ -170,12 +170,15 @@ CRenderedHdmvSubtitle::~CRenderedHdmvSubtitle()
     return S_OK;
 }
 
-[[nodiscard]] HRESULT CRenderedHdmvSubtitle::ParseSample(IMediaSample* pSample)
+[[nodiscard]] HRESULT CRenderedHdmvSubtitle::ParseSample(IMediaSample* pSample, REFERENCE_TIME* invalidateFrom)
 {
     CAutoLock cAutoLock(&m_csCritSec);
-    HRESULT hr;
-
-    hr = m_pSub->ParseSample(pSample);
+    REFERENCE_TIME sampleStart{ CBaseSub::INVALID_TIME };
+    const HRESULT hr{ m_pSub->ParseSample(pSample, &sampleStart) };
+    if ((hr == S_OK) && (invalidateFrom != nullptr))
+    {
+        *invalidateFrom = (sampleStart == CBaseSub::INVALID_TIME) ? -1 : (sampleStart + m_rtStart);
+    }
     return hr;
 }
 

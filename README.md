@@ -1,4 +1,4 @@
-# xy-VSFilter v4.0.0.3 (20261228)
+# xy-VSFilter v4.0.0.4 (20261231)
 https://github.com/bryanzim/xy-VSFilter/
 
 Active branch: master
@@ -53,6 +53,14 @@ Python files are checked with Ruff 0.17.8. The `develop` and `master` branches r
     ruff format --check .
 
 # Change log:
+
+## v4.0.0.4 (20261231)
+
+* Enhancement: First-party and vendored CMake targets compile as C++23.
+* Fix: Input helpers report the subtitle invalidation time, and the pin invalidates only after a successful sample. HDMV and DVB parsers report the sample start for untimed or pointer-less fragments. (Masaiki/xy-VSFilter)
+* Fix: ASS embedded-font loading seeks back to a following section header, including `[V4++ Styles]`. (Masaiki/xy-VSFilter)
+* Fix: IDX or embedded `forced subs: ON` is kept when the user option is off. A later option change updates every loaded VobSub stream, and embedded VobSub packets keep the forced flag. (Masaiki/xy-VSFilter)
+* Fix: XySubFilter reads consumer size, rect, YUV, and frame-rate values without holding the filter lock, then applies them only if the consumer is still the same. (Masaiki/xy-VSFilter)
 
 ## v4.0.0.3 (20261228)
 

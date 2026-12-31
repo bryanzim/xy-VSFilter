@@ -156,9 +156,13 @@ HRESULT CDVBSub::AddToBuffer(BYTE* const pData, const int nSize)
         return E_FAIL;      \
     }
 
-HRESULT CDVBSub::ParseSample(IMediaSample* pSample)
+HRESULT CDVBSub::ParseSample(IMediaSample* pSample, REFERENCE_TIME* sampleStart)
 {
     CheckPointer(pSample, E_POINTER);
+    if (sampleStart != nullptr)
+    {
+        *sampleStart = INVALID_TIME;
+    }
     HRESULT hr;
     BYTE* pData{ nullptr };
     int nSize;
@@ -167,6 +171,15 @@ HRESULT CDVBSub::ParseSample(IMediaSample* pSample)
     hr = pSample->GetPointer(&pData);
     if (FAILED(hr) || (pData == nullptr))
     {
+        if ((sampleStart != nullptr) && (hr == S_OK))
+        {
+            REFERENCE_TIME timeStart{ INVALID_TIME };
+            REFERENCE_TIME timeStop{ INVALID_TIME };
+            if (SUCCEEDED(pSample->GetTime(&timeStart, &timeStop)))
+            {
+                *sampleStart = timeStart;
+            }
+        }
         return hr;
     }
     nSize = pSample->GetActualDataLength();
@@ -238,12 +251,24 @@ HRESULT CDVBSub::ParseSample(IMediaSample* pSample)
 
         nSize -= 9 + headerLength;
         pData += 9 + headerLength;
-        pSample->GetTime(&m_rtStart, &m_rtStop);
+        const HRESULT timeHr{ pSample->GetTime(&m_rtStart, &m_rtStop) };
+        if ((sampleStart != nullptr) && SUCCEEDED(timeHr))
+        {
+            *sampleStart = m_rtStart;
+        }
         pSample->GetMediaTime(&m_rtStart, &m_rtStop);
     }
-    else if (SUCCEEDED(pSample->GetTime(&m_rtStart, &m_rtStop)))
+    else
     {
-        pSample->SetTime(&m_rtStart, &m_rtStop);
+        const HRESULT timeHr{ pSample->GetTime(&m_rtStart, &m_rtStop) };
+        if (SUCCEEDED(timeHr))
+        {
+            if (sampleStart != nullptr)
+            {
+                *sampleStart = m_rtStart;
+            }
+            pSample->SetTime(&m_rtStart, &m_rtStop);
+        }
     }
 
     hr = AddToBuffer(pData, nSize);

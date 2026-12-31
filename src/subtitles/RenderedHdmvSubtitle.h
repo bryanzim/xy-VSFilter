@@ -63,7 +63,7 @@ public:
     [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP SetStream(int iStream);
     DECLSPEC_NOTHROW STDMETHODIMP Reload();
 
-    [[nodiscard]] HRESULT ParseSample(IMediaSample* pSample);
+    [[nodiscard]] HRESULT ParseSample(IMediaSample* pSample, REFERENCE_TIME* invalidateFrom = nullptr);
     [[nodiscard]] HRESULT NewSegment(const REFERENCE_TIME tStart, const REFERENCE_TIME tStop, const double dRate);
     void EndOfStream();
 

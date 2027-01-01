@@ -21,44 +21,51 @@
 #include "stdafx.h"
 #include "GolombBuffer.h"
 
-CGolombBuffer::CGolombBuffer(BYTE* pBuffer, int nSize)
-    : m_pBuffer(pBuffer)
-    , m_nSize(nSize)
+CGolombBuffer::CGolombBuffer(BYTE* const pBuffer, const int nSize)
+    : m_pBuffer(pBuffer), m_nSize(nSize)
 {
     Reset();
 }
 
 CGolombBuffer::~CGolombBuffer()
+
 {
 }
 
-UINT64 CGolombBuffer::BitRead(int nBits, bool fPeek)
-{
-    //ASSERT(nBits >= 0 && nBits <= 64);
+[[nodiscard]] UINT64 CGolombBuffer::BitRead(const int nBits, const bool fPeek)
 
-    while (m_bitlen < nBits) {
+{
+    // ASSERT(nBits >= 0 && nBits <= 64);
+
+    while (m_bitlen < nBits)
+    {
         m_bitbuff <<= 8;
 
-        if (m_nBitPos >= m_nSize) {
+        if (m_nBitPos >= m_nSize)
+        {
             return 0;
         }
 
-        *(BYTE*)&m_bitbuff = m_pBuffer[m_nBitPos++];
+        *reinterpret_cast<BYTE*>(&m_bitbuff) = m_pBuffer[m_nBitPos++];
         m_bitlen += 8;
     }
 
-    int bitlen = m_bitlen - nBits;
+    const int bitlen{ m_bitlen - nBits };
 
     UINT64 ret;
     // The shift to 64 bits can give incorrect results.
     // "The behavior is undefined if the right operand is negative, or greater than or equal to the length in bits of the promoted left operand."
-    if (nBits == 64) {
+    if (nBits == 64)
+    {
         ret = m_bitbuff;
-    } else {
+    }
+    else
+    {
         ret = (m_bitbuff >> bitlen) & ((1ui64 << nBits) - 1);
     }
 
-    if (!fPeek) {
+    if (!fPeek)
+    {
         m_bitbuff &= ((1ui64 << bitlen) - 1);
         m_bitlen = bitlen;
     }
@@ -66,59 +73,65 @@ UINT64 CGolombBuffer::BitRead(int nBits, bool fPeek)
     return ret;
 }
 
-UINT64 CGolombBuffer::UExpGolombRead()
+[[nodiscard]] UINT64 CGolombBuffer::UExpGolombRead()
+
 {
-    int n = -1;
-    for (BYTE b = 0; !b; n++) {
-        b = (BYTE)BitRead(1);
+    int n{ -1 };
+    for (BYTE b{ 0U }; !b; ++n)
+    {
+        b = static_cast<BYTE>(BitRead(1));
     }
     return (1ui64 << n) - 1 + BitRead(n);
 }
 
-INT64 CGolombBuffer::SExpGolombRead()
+[[nodiscard]] INT64 CGolombBuffer::SExpGolombRead()
+
 {
-    UINT64 k = UExpGolombRead();
+    const UINT64 k{ UExpGolombRead() };
     return ((k & 1) ? 1 : -1) * ((k + 1) >> 1);
 }
 
 void CGolombBuffer::BitByteAlign()
+
 {
     m_bitlen &= ~7;
 }
 
-int CGolombBuffer::GetPos()
+[[nodiscard]] int CGolombBuffer::GetPos()
+
 {
     return m_nBitPos - (m_bitlen >> 3);
 }
 
-void CGolombBuffer::ReadBuffer(BYTE* pDest, int nSize)
+void CGolombBuffer::ReadBuffer(BYTE* const pDest, int nSize)
 {
     ASSERT(m_nBitPos + nSize <= m_nSize);
     ASSERT(m_bitlen == 0);
     nSize = min(nSize, m_nSize - m_nBitPos);
 
-    memcpy(pDest, m_pBuffer + m_nBitPos, nSize);
+    std::memcpy(pDest, m_pBuffer + m_nBitPos, nSize);
     m_nBitPos += nSize;
 }
 
 void CGolombBuffer::Reset()
 {
     m_nBitPos = 0;
-    m_bitlen  = 0;
+    m_bitlen = 0;
     m_bitbuff = 0;
 }
 
-void CGolombBuffer::Reset(BYTE* pNewBuffer, int nNewSize)
+void CGolombBuffer::Reset(BYTE* const pNewBuffer, const int nNewSize)
 {
     m_pBuffer = pNewBuffer;
-    m_nSize   = nNewSize;
+    m_nSize = nNewSize;
 
     Reset();
 }
 
-void CGolombBuffer::SkipBytes(int nCount)
+void CGolombBuffer::SkipBytes(const int nCount)
+
 {
     m_nBitPos += nCount;
-    m_bitlen   = 0;
-    m_bitbuff  = 0;
+    m_bitlen = 0;
+    m_bitbuff = 0;
 }

@@ -1,12 +1,14 @@
 ---
 description: C++ style for first-party sources
 globs: "**/*.{h,hpp,ipp,cpp}"
-alwaysApply: false
+alwaysApply: true
 ---
 
 # C++ style
 
 Apply these rules to checked-in C++ that belongs to this repository, including `src/subtitles/libssf`. Do not restyle imported external code under `src/thirdparty`, `src/filters/BaseClasses`, `include/winddk`, `include/avisynth`, `include/vd2`, `include/dx`, `include/unrar`, or `csri.h`.
+
+After an upstream merge, reapply this guide to the first-party sources the merge brought in or changed. Keep the same exclusions, include order, and override, COM, and MFC signature matching.
 
 - Brace-initialize objects: `Vector{ x, y }`, `std::size_t count{ 0U }`. Keep parentheses when braces change meaning, such as `std::vector<T>(count)` or a constructor that would be narrowed by braces.
 - Suffix unsigned indices, sizes, and unsigned constants by value: `U` through 4294967295, `ULL` above that. Do not suffix signed, floating, or character literals.

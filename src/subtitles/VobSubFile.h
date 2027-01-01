@@ -21,71 +21,84 @@
 
 #pragma once
 
+#include <array>
 #include <atlcoll.h>
 #include "VobSubImage.h"
-#include "../SubPic/ISubPic.h"
-#include "../SubPic/SubPicProviderImpl.h"
+#include "../subpic/ISubPic.h"
+#include "../subpic/SubPicProviderImpl.h"
 
 #define VOBSUBIDXVER 7
 
-#define ReadBEb(var)              \
-    f.Read(&((BYTE*)&var)[0], 1);
+// MSVC packs a two-character literal with the last character in the low byte.
+#define TwoCc(a, b) (static_cast<unsigned short>(((static_cast<unsigned char>((a)) << 8) | static_cast<unsigned char>((b)))))
 
-#define ReadBEw(var)              \
-    f.Read(&((BYTE*)&var)[1], 1); \
-    f.Read(&((BYTE*)&var)[0], 1);
+#define ReadBEb(var) \
+    f.Read(&(reinterpret_cast<BYTE*>(&var))[0U], 1);
 
-#define ReadBEdw(var)             \
-    f.Read(&((BYTE*)&var)[3], 1); \
-    f.Read(&((BYTE*)&var)[2], 1); \
-    f.Read(&((BYTE*)&var)[1], 1); \
-    f.Read(&((BYTE*)&var)[0], 1);
+#define ReadBEw(var)                                 \
+    f.Read(&(reinterpret_cast<BYTE*>(&var))[1U], 1); \
+    f.Read(&(reinterpret_cast<BYTE*>(&var))[0U], 1);
 
-extern CString FindLangFromId(WORD id);
+#define ReadBEdw(var)                                \
+    f.Read(&(reinterpret_cast<BYTE*>(&var))[3U], 1); \
+    f.Read(&(reinterpret_cast<BYTE*>(&var))[2U], 1); \
+    f.Read(&(reinterpret_cast<BYTE*>(&var))[1U], 1); \
+    f.Read(&(reinterpret_cast<BYTE*>(&var))[0U], 1);
 
-class CVobSubSettings
+[[nodiscard]] extern CString FindLangFromId(const WORD id);
+
+struct VobSubOptions
 {
-protected:
-    HRESULT Render(SubPicDesc& spd, RECT& bbox);
-
-public:
     CSize m_size;
     int m_x, m_y;
     CPoint m_org;
-    int m_scale_x, m_scale_y;   // % (don't set it to unsigned because as a side effect it will mess up negative coordinates in GetDestrect())
-    int m_alpha;                // %
-    int m_fSmooth;              // 0: OFF, 1: ON, 2: OLD (means no filtering at all)
-    int m_fadein, m_fadeout;    // ms
+    int m_scale_x, m_scale_y; // % (don't set it to unsigned because as a side effect it will mess up negative coordinates in GetDestrect())
+    int m_alpha;              // %
+    int m_fSmooth;            // 0: OFF, 1: ON, 2: OLD (means no filtering at all)
+    int m_fadein, m_fadeout;  // ms
     bool m_fAlign;
     int m_alignhor, m_alignver; // 0: left/top, 1: center, 2: right/bottom
     unsigned int m_toff;        // ms
     bool m_fOnlyShowForcedSubs;
     bool m_fCustomPal;
     int m_tridx;
-    RGBQUAD m_orgpal[16], m_cuspal[4];
+    std::array<RGBQUAD, 16U> m_orgpal{};
+    std::array<RGBQUAD, 4U> m_cuspal{};
+};
 
+class CVobSubSettings : public VobSubOptions
+{
+protected:
+    HRESULT Render(SubPicDesc& spd, RECT& bbox);
+
+public:
     CVobSubImage m_img;
 
-    CVobSubSettings() { InitSettings(); }
+    explicit CVobSubSettings() { InitSettings(); }
     void InitSettings();
 
-    bool GetCustomPal(RGBQUAD* cuspal, int& tridx);
-    void SetCustomPal(const RGBQUAD* cuspal, int tridx);
+    [[nodiscard]] bool GetCustomPal(RGBQUAD* const cuspal, int& tridx);
+    void SetCustomPal(const RGBQUAD* const cuspal, const int tridx);
 
-    void GetDestrect(CRect& r); // destrect of m_img, considering the current alignment mode
-    void GetDestrect(CRect& r, int w, int h); // this will scale it to the frame size of (w, h)
+    void GetDestrect(CRect& r);               // destrect of m_img, considering the current alignment mode
+    void GetDestrect(CRect& r, const int w, const int h); // this will scale it to the frame size of (w, h)
 
-    void SetAlignment(bool fAlign, int x, int y, int hor = 1, int ver = 1);
+    void SetAlignment(const bool fAlign, const int x, const int y, const int hor = 1, const int ver = 1);
 };
 
 class __declspec(uuid("998D4C9A-460F-4de6-BDCD-35AB24F94ADF"))
-    CVobSubFile : public CVobSubSettings, public ISubStream, public CSubPicProviderImpl
+CVobSubFile : public CVobSubSettings,
+              public ISubStream,
+              public CSubPicProviderImpl
 {
 public:
-    struct SubPos {
+    struct SubPos
+    {
         __int64 filepos;
-        __int64 start;
+        __int64 start; // Packet time, also used when writing an IDX file.
         __int64 stop;
+        int displayOffset{ 0 };
+        __int64 DisplayStart() const { return start + displayOffset; }
         bool fForced;
         bool fAnimated;
         char vobid;
@@ -94,7 +107,8 @@ public:
         bool fValid;
     };
 
-    struct SubLang {
+    struct SubLang
+    {
         WORD id;
         CString name, alt;
         CAtlArray<SubPos> subpos;
@@ -104,32 +118,33 @@ protected:
     CString m_title;
 
     void TrimExtension(CString& fn);
-    bool ReadIdx(CString fn, int& ver), ReadSub(CString fn), ReadRar(CString fn), ReadIfo(CString fn);
-    bool WriteIdx(CString fn, int delay), WriteSub(CString fn);
+    bool ReadIdx(CString fn, int& ver), ReadSub(CString fn), ReadRar(CString fn), ReadIfo(const CString fn);
+    bool WriteIdx(CString fn, const int delay), WriteSub(const CString fn);
 
     CMemFile m_sub;
 
-    BYTE* GetPacket(size_t idx, size_t& packetSize, size_t& dataSize, size_t nLang = -1);
-    const SubPos* GetFrameInfo(size_t idx, size_t nLang = -1) const;
-    bool GetFrame(size_t idx, size_t nLang = -1, REFERENCE_TIME rt = -1);
-    bool GetFrameByTimeStamp(__int64 time);
-    size_t GetFrameIdxByTimeStamp(__int64 time);
+    [[nodiscard]] BYTE* GetPacket(const std::size_t idx, std::size_t& packetSize, std::size_t& dataSize, const std::size_t nLang, CMemFile* const sectorCopy = nullptr);
+    [[nodiscard]] const SubPos* GetFrameInfo(const std::size_t idx) const;
+    [[nodiscard]] bool GetFrame(const std::size_t idx, const REFERENCE_TIME rt = -1);
+    [[nodiscard]] bool GetFrameByTimeStamp(const __int64 time);
+    [[nodiscard]] std::size_t GetFrameIdxByTimeStamp(const __int64 time);
 
-    bool SaveVobSub(CString fn, int delay);
-    bool SaveWinSubMux(CString fn, int delay);
-    bool SaveScenarist(CString fn, int delay);
-    bool SaveMaestro(CString fn, int delay);
+    bool SaveVobSub(const CString fn, const int delay);
+    bool SaveWinSubMux(CString fn, const int delay);
+    bool SaveScenarist(CString fn, const int delay);
+    bool SaveMaestro(CString fn, const int delay);
 
 public:
-    size_t m_iLang;
+    std::size_t m_iLang;
     std::array<SubLang, 32> m_langs;
 
-    CVobSubFile(CCritSec* pLock);
+    explicit CVobSubFile(CCritSec* const pLock);
     virtual ~CVobSubFile();
 
     bool Copy(CVobSubFile& vsf);
 
-    enum SubFormat {
+    enum SubFormat
+    {
         None,
         VobSub,
         WinSubMux,
@@ -138,73 +153,77 @@ public:
     };
 
     bool Open(CString fn);
-    bool Save(CString fn, int delay = 0, SubFormat sf = VobSub);
+    bool Save(CString fn, const int delay = 0, SubFormat sf = VobSub);
     void Close();
 
-    CString GetTitle() { return m_title; }
+    [[nodiscard]] CString GetTitle() { return m_title; }
 
     DECLARE_IUNKNOWN
-    STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv);
+    [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv);
 
     // ISubPicProvider
-    STDMETHODIMP_(POSITION) GetStartPosition(REFERENCE_TIME rt, double fps);
-    STDMETHODIMP_(POSITION) GetNext(POSITION pos);
-    STDMETHODIMP_(REFERENCE_TIME) GetStart(POSITION pos, double fps);
-    STDMETHODIMP_(REFERENCE_TIME) GetStop(POSITION pos, double fps);
-    STDMETHODIMP_(bool) IsAnimated(POSITION pos);
-    STDMETHODIMP Render(SubPicDesc& spd, REFERENCE_TIME rt, double fps, RECT& bbox);
+    [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP_(POSITION) GetStartPosition(REFERENCE_TIME rt, double fps);
+    [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP_(POSITION) GetNext(POSITION pos);
+    [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP_(REFERENCE_TIME) GetStart(POSITION pos, double fps);
+    [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP_(REFERENCE_TIME) GetStop(POSITION pos, double fps);
+    [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP_(bool) IsAnimated(POSITION pos);
+    [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP Render(SubPicDesc& spd, REFERENCE_TIME rt, double fps, RECT& bbox);
 
     // IPersist
-    STDMETHODIMP GetClassID(CLSID* pClassID);
+    [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP GetClassID(CLSID* pClassID);
 
     // ISubStream
-    STDMETHODIMP_(int) GetStreamCount();
-    STDMETHODIMP GetStreamInfo(int i, WCHAR** ppName, LCID* pLCID);
-    STDMETHODIMP_(int) GetStream();
-    STDMETHODIMP SetStream(int iStream);
-    STDMETHODIMP Reload();
+    [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP_(int) GetStreamCount();
+    [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP GetStreamInfo(int i, WCHAR** ppName, LCID* pLCID);
+    [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP_(int) GetStream();
+    [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP SetStream(int iStream);
+    DECLSPEC_NOTHROW STDMETHODIMP Reload();
 };
 
 class __declspec(uuid("D7FBFB45-2D13-494F-9B3D-FFC9557D5C45"))
-    CVobSubStream : public CVobSubSettings, public ISubStream, public CSubPicProviderImpl
+CVobSubStream : public CVobSubSettings,
+                public ISubStream,
+                public CSubPicProviderImpl
 {
     CString m_name;
 
     CCritSec m_csSubPics;
-    struct SubPic {
-        REFERENCE_TIME tStart, tStop;
+    struct SubPic
+    {
+        REFERENCE_TIME packetTime, tStart, tStop;
         bool fAnimated;
+        bool fForced;
         CAtlArray<BYTE> pData;
     };
     CAutoPtrList<SubPic> m_subpics;
 
 public:
-    CVobSubStream(CCritSec* pLock);
+    explicit CVobSubStream(CCritSec* const pLock);
     virtual ~CVobSubStream();
 
-    void Open(CString name, BYTE* pData, int len);
+    void Open(CString name, BYTE* pData, const int len);
 
-    void Add(REFERENCE_TIME tStart, REFERENCE_TIME tStop, BYTE* pData, int len);
+    void Add(const REFERENCE_TIME tStart, const REFERENCE_TIME tStop, BYTE* const pData, const int len);
     void RemoveAll();
 
     DECLARE_IUNKNOWN
-    STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv);
+    [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv);
 
     // ISubPicProvider
-    STDMETHODIMP_(POSITION) GetStartPosition(REFERENCE_TIME rt, double fps);
-    STDMETHODIMP_(POSITION) GetNext(POSITION pos);
-    STDMETHODIMP_(REFERENCE_TIME) GetStart(POSITION pos, double fps);
-    STDMETHODIMP_(REFERENCE_TIME) GetStop(POSITION pos, double fps);
-    STDMETHODIMP_(bool) IsAnimated(POSITION pos);
-    STDMETHODIMP Render(SubPicDesc& spd, REFERENCE_TIME rt, double fps, RECT& bbox);
+    [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP_(POSITION) GetStartPosition(REFERENCE_TIME rt, double fps);
+    [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP_(POSITION) GetNext(POSITION pos);
+    [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP_(REFERENCE_TIME) GetStart(POSITION pos, double fps);
+    [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP_(REFERENCE_TIME) GetStop(POSITION pos, double fps);
+    [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP_(bool) IsAnimated(POSITION pos);
+    [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP Render(SubPicDesc& spd, REFERENCE_TIME rt, double fps, RECT& bbox);
 
     // IPersist
-    STDMETHODIMP GetClassID(CLSID* pClassID);
+    [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP GetClassID(CLSID* pClassID);
 
     // ISubStream
-    STDMETHODIMP_(int) GetStreamCount();
-    STDMETHODIMP GetStreamInfo(int i, WCHAR** ppName, LCID* pLCID);
-    STDMETHODIMP_(int) GetStream();
-    STDMETHODIMP SetStream(int iStream);
-    STDMETHODIMP Reload() { return E_NOTIMPL; }
+    [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP_(int) GetStreamCount();
+    [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP GetStreamInfo(int i, WCHAR** ppName, LCID* pLCID);
+    [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP_(int) GetStream();
+    [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP SetStream(int iStream);
+    [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP Reload() { return E_NOTIMPL; }
 };

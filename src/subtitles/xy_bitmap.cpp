@@ -1,49 +1,42 @@
 #include "stdafx.h"
 #include "xy_bitmap.h"
 #include "xy_malloc.h"
-#include "../SubPic/ISubPic.h"
+#include "../subpic/ISubPic.h"
 #include "../subpic/color_conv_table.h"
 
 #if ENABLE_XY_LOG_SUB_RENDER_FRAME
-#  define TRACE_SUB_RENDER_FRAME(msg) XY_LOG_TRACE(msg)
+#define TRACE_SUB_RENDER_FRAME(msg) XY_LOG_TRACE(msg)
 #else
-#  define TRACE_SUB_RENDER_FRAME(msg)
+#define TRACE_SUB_RENDER_FRAME(msg)
 #endif
 
-static inline void FlipAlphaValueSSE(BYTE *data, int w)
+static inline void FlipAlphaValueSSE(BYTE* const data, const int w)
 {
-    int w00 = w&~3;
-    __m128i mask = _mm_set1_epi32(0xff000000);
-    DWORD *data_w = reinterpret_cast<DWORD*>(data);
-    for (int i=0;i<w00;i+=4)
+    const int w00{ w & ~3 };
+    __m128i mask{ _mm_set1_epi32(0xff000000) };
+    DWORD* const data_w{ reinterpret_cast<DWORD*>(data) };
+    for (int i{ 0 }; i < w00; i += 4)
     {
-        __m128i argb = _mm_loadu_si128(reinterpret_cast<const __m128i*>(data_w+i));
+        __m128i argb{ _mm_loadu_si128(reinterpret_cast<const __m128i*>(data_w + i)) };
         argb = _mm_xor_si128(argb, mask);
-        _mm_storeu_si128(reinterpret_cast<__m128i*>(data_w+i), argb);
+        _mm_storeu_si128(reinterpret_cast<__m128i*>(data_w + i), argb);
     }
-    for (int i=w00;i<w;i++)
+    for (int i{ w00 }; i < w; ++i)
     {
-        *(data_w+i) = *(data_w+i) ^ 0xFF000000;
-    }
-}
-static inline void FlipAlphaValueC(BYTE *data, int w)
-{
-    DWORD *data_w = reinterpret_cast<DWORD*>(data);
-    for (int i=0;i<w;i++)
-    {
-        *(data_w+i) = *(data_w+i) ^ 0xFF000000;
+        *(data_w + i) = *(data_w + i) ^ 0xFF000000;
     }
 }
 
 XyBitmap::~XyBitmap()
+
 {
     xy_free(bits);
 }
 
-XyBitmap * XyBitmap::CreateBitmap( const CRect& target_rect, MemLayout layout )
+[[nodiscard]] XyBitmap* XyBitmap::CreateBitmap(const CRect& target_rect, const MemLayout layout)
 {
-    XyBitmap *result = DEBUG_NEW XyBitmap();
-    if (result==NULL)
+    XyBitmap* const result{ DEBUG_NEW XyBitmap() };
+    if (result == nullptr)
     {
         ASSERT(0);
         return result;
@@ -53,220 +46,267 @@ XyBitmap * XyBitmap::CreateBitmap( const CRect& target_rect, MemLayout layout )
     result->y = target_rect.top;
     result->w = target_rect.Width();
     result->h = target_rect.Height();
-    int w16 = (result->w + 15) & ~15;
-        
+    const int w16{ (result->w + 15) & ~15 };
+
     switch (result->type)
     {
     case PACK:
-        result->pitch = w16*4;
-        result->bits = xy_malloc(4*w16*result->h, (result->x*4)&15);
-        result->plans[0] = reinterpret_cast<BYTE*>(result->bits);
+        result->pitch = w16 * 4;
+        result->bits = xy_malloc(4 * w16 * result->h, (result->x * 4) & 15);
+        result->plans[0U] = reinterpret_cast<BYTE*>(result->bits);
         break;
     case PLANNA:
-        result->bits = xy_malloc(4*w16*result->h, result->x&15);
+        result->bits = xy_malloc(4 * w16 * result->h, result->x & 15);
         result->pitch = w16;
-        result->plans[0] = reinterpret_cast<BYTE*>(result->bits);
-        result->plans[1] = result->plans[0] + result->pitch * result->h;
-        result->plans[2] = result->plans[1] + result->pitch * result->h;
-        result->plans[3] = result->plans[2] + result->pitch * result->h;
+        result->plans[0U] = reinterpret_cast<BYTE*>(result->bits);
+        result->plans[1U] = result->plans[0U] + result->pitch * result->h;
+        result->plans[2U] = result->plans[1U] + result->pitch * result->h;
+        result->plans[3U] = result->plans[2U] + result->pitch * result->h;
         break;
     default:
         ASSERT(0);
-        result->bits = NULL;
+        result->bits = nullptr;
         break;
     }
     ClearBitmap(result);
     return result;
 }
 
-void XyBitmap::ClearBitmap( XyBitmap *bitmap )
+void XyBitmap::ClearBitmap(XyBitmap* const bitmap)
 {
     if (!bitmap)
-        return;
-    if (bitmap->type==XyBitmap::PLANNA)
     {
-        memset(bitmap->plans[0], 0xFF, bitmap->h * bitmap->pitch);
-        memset(bitmap->plans[1], 0, bitmap->h * bitmap->pitch * 3);//assuming the other 2 plans lied right after plan 1
+        return;
+    }
+    if (bitmap->type == XyBitmap::PLANNA)
+    {
+        std::memset(bitmap->plans[0U], 0xFF, bitmap->h * bitmap->pitch);
+        std::memset(bitmap->plans[1U], 0, bitmap->h * bitmap->pitch * 3); // assuming the other 2 plans lied right after plan 1
     }
     else
     {
-        BYTE * p = bitmap->plans[0];
-        for (int i=0;i<bitmap->h;i++, p+=bitmap->pitch)
+        BYTE* p{ bitmap->plans[0U] };
+        for (int i{ 0 }; i < bitmap->h; ++i, p += bitmap->pitch)
         {
-            memsetd(p, 0xFF000000, bitmap->w*4);
-        }        
+            memsetd(p, 0xFF000000, bitmap->w * 4);
+        }
     }
 }
 
-void XyBitmap::AlphaBltPack( SubPicDesc& spd, POINT pos, SIZE size, LPCVOID pixels, int pitch )
+void XyBitmap::AlphaBltPack(SubPicDesc& spd, POINT pos, SIZE size, const LPCVOID pixels, const int pitch)
 {
-    ASSERT( spd.type!=MSP_AYUV_PLANAR );
-    CRect r(0, 0, spd.w, spd.h);
+    ASSERT(spd.type != MSP_AYUV_PLANAR);
+    const CRect r{ 0, 0, spd.w, spd.h };
 
-    int x = pos.x;
-    int y = pos.y;
-    int w = size.cx;
-    int h = size.cy;
-    int x_src = 0, y_src = 0;
+    int x{ pos.x };
+    int y{ pos.y };
+    int w{ size.cx };
+    int h{ size.cy };
+    int x_src{ 0 }, y_src{ 0 };
 
-    if(x < r.left) {x_src = r.left-x; w -= r.left-x; x = r.left;}
-    if(y < r.top) {y_src = r.top-y; h -= r.top-y; y = r.top;}
-    if(x+w > r.right) w = r.right-x;
-    if(y+h > r.bottom) h = r.bottom-y;
-
-    const BYTE* src = reinterpret_cast<const BYTE*>(pixels) + y_src*pitch + x_src*4;
-
-    BYTE* dst = reinterpret_cast<BYTE*>(spd.bits) + spd.pitch * y + ((x*spd.bpp)>>3);
-
-    for(int i=0;i<h;i++, src += pitch, dst += spd.pitch)
+    if (x < r.left)
     {
-        const BYTE* s2 = src;
-        const BYTE* s2end = s2 + w*4;
-        DWORD* d2 = (DWORD*)dst;
-        for(; s2 < s2end; s2 += 4, d2++)
+        x_src = r.left - x;
+        w -= r.left - x;
+        x = r.left;
+    }
+    if (y < r.top)
+    {
+        y_src = r.top - y;
+        h -= r.top - y;
+        y = r.top;
+    }
+    if (x + w > r.right)
+    {
+        w = r.right - x;
+    }
+    if (y + h > r.bottom)
+    {
+        h = r.bottom - y;
+    }
+
+    const BYTE* src{ reinterpret_cast<const BYTE*>(pixels) + y_src * pitch + x_src * 4 };
+
+    BYTE* dst{ reinterpret_cast<BYTE*>(spd.bits) + spd.pitch * y + ((x * spd.bpp) >> 3) };
+
+    for (int i{ 0 }; i < h; ++i, src += pitch, dst += spd.pitch)
+    {
+        const BYTE* s2{ src };
+        const BYTE* const s2end{ s2 + w * 4U };
+        DWORD* d2{ reinterpret_cast<DWORD*>(dst) };
+        for (; s2 < s2end; s2 += 4, ++d2)
         {
-            int tmp = s2[3]+1;
-            *d2 = (((((*d2&0x00ff00ff)*tmp)>>8) + (*((DWORD*)s2)&0x00ff00ff))&0x00ff00ff)
-                | (((((*d2&0x0000ff00)*tmp)>>8) + (*((DWORD*)s2)&0x0000ff00))&0x0000ff00);
+            const int tmp{ s2[3U] + 1 };
+            *d2 = (((((*d2 & 0x00ff00ff) * tmp) >> 8) + (*(reinterpret_cast<const DWORD*>(s2)) & 0x00ff00ff)) & 0x00ff00ff) | (((((*d2 & 0x0000ff00) * tmp) >> 8) + (*(reinterpret_cast<const DWORD*>(s2)) & 0x0000ff00)) & 0x0000ff00);
         }
     }
 }
 
-void XyBitmap::AlphaBltPlannar( SubPicDesc& spd, POINT pos, SIZE size, const XyPlannerFormatExtra& pixels, int pitch )
+void XyBitmap::AlphaBltPlannar(SubPicDesc& spd, POINT pos, SIZE size, const XyPlannerFormatExtra& pixels, const int pitch)
 {
-    ASSERT( spd.type==MSP_AYUV_PLANAR );
+    ASSERT(spd.type == MSP_AYUV_PLANAR);
 
-    CRect r(0, 0, spd.w, spd.h);
+    const CRect r{ 0, 0, spd.w, spd.h };
 
-    int x = pos.x;
-    int y = pos.y;
-    int w = size.cx;
-    int h = size.cy;
-    int x_src = 0, y_src = 0;
+    int x{ pos.x };
+    int y{ pos.y };
+    int w{ size.cx };
+    int h{ size.cy };
+    int x_src{ 0 }, y_src{ 0 };
 
-    if(x < r.left) {x_src = r.left-x; w -= r.left-x; x = r.left;}
-    if(y < r.top) {y_src = r.top-y; h -= r.top-y; y = r.top;}
-    if(x+w > r.right) w = r.right-x;
-    if(y+h > r.bottom) h = r.bottom-y;
-
-    BYTE* dst = reinterpret_cast<BYTE*>(spd.bits) + spd.pitch * y + ((x*spd.bpp)>>3);
-
-    const BYTE* src_A = reinterpret_cast<const BYTE*>(pixels.plans[0]) + y_src*pitch + x_src;
-    const BYTE* src_Y = reinterpret_cast<const BYTE*>(pixels.plans[1]) + y_src*pitch + x_src;
-    const BYTE* src_U = reinterpret_cast<const BYTE*>(pixels.plans[2]) + y_src*pitch + x_src;
-    const BYTE* src_V = reinterpret_cast<const BYTE*>(pixels.plans[3]) + y_src*pitch + x_src;
-
-    BYTE* dst_A = dst;
-    BYTE* dst_Y = dst_A + spd.pitch*spd.h;
-    BYTE* dst_U = dst_Y + spd.pitch*spd.h;
-    BYTE* dst_V = dst_U + spd.pitch*spd.h;
-
-    const BYTE*  src_A1 = src_A;
-    for (int i=0;i<h;i++, src_A += pitch, dst_A += spd.pitch)
+    if (x < r.left)
     {
-        for (int j=0;j<w;j++)
+        x_src = r.left - x;
+        w -= r.left - x;
+        x = r.left;
+    }
+    if (y < r.top)
+    {
+        y_src = r.top - y;
+        h -= r.top - y;
+        y = r.top;
+    }
+    if (x + w > r.right)
+    {
+        w = r.right - x;
+    }
+    if (y + h > r.bottom)
+    {
+        h = r.bottom - y;
+    }
+
+    BYTE* const dst{ reinterpret_cast<BYTE*>(spd.bits) + spd.pitch * y + ((x * spd.bpp) >> 3) };
+
+    const BYTE* src_A{ reinterpret_cast<const BYTE*>(pixels.plans[0U]) + y_src * pitch + x_src };
+    const BYTE* src_Y{ reinterpret_cast<const BYTE*>(pixels.plans[1U]) + y_src * pitch + x_src };
+    const BYTE* src_U{ reinterpret_cast<const BYTE*>(pixels.plans[2U]) + y_src * pitch + x_src };
+    const BYTE* src_V{ reinterpret_cast<const BYTE*>(pixels.plans[3U]) + y_src * pitch + x_src };
+
+    BYTE* dst_A{ dst };
+    BYTE* dst_Y{ dst_A + spd.pitch * spd.h };
+    BYTE* dst_U{ dst_Y + spd.pitch * spd.h };
+    BYTE* dst_V{ dst_U + spd.pitch * spd.h };
+
+    const BYTE* const src_A1{ src_A };
+    for (int i{ 0 }; i < h; ++i, src_A += pitch, dst_A += spd.pitch)
+    {
+        for (int j{ 0 }; j < w; ++j)
         {
-            dst_A[j] = (dst_A[j]*(src_A[j]+1))>>8;
+            dst_A[j] = (dst_A[j] * (src_A[j] + 1)) >> 8;
         }
     }
 
     src_A = src_A1;
-    for (int i=0;i<h;i++, src_A += pitch, src_Y += pitch, dst_Y += spd.pitch)
+    for (int i{ 0 }; i < h; ++i, src_A += pitch, src_Y += pitch, dst_Y += spd.pitch)
     {
-        for (int j=0;j<w;j++)
+        for (int j{ 0 }; j < w; ++j)
         {
-            dst_Y[j] = ((dst_Y[j]*(src_A[j]+1))>>8) + src_Y[j];
+            dst_Y[j] = ((dst_Y[j] * (src_A[j] + 1)) >> 8) + src_Y[j];
         }
     }
     src_A = src_A1;
-    for (int i=0;i<h;i++, src_A += pitch, src_U += pitch, dst_U += spd.pitch)
+    for (int i{ 0 }; i < h; ++i, src_A += pitch, src_U += pitch, dst_U += spd.pitch)
     {
-        for (int j=0;j<w;j++)
+        for (int j{ 0 }; j < w; ++j)
         {
-            dst_U[j] = ((dst_U[j]*(src_A[j]+1))>>8) + src_U[j];
+            dst_U[j] = ((dst_U[j] * (src_A[j] + 1)) >> 8) + src_U[j];
         }
     }
     src_A = src_A1;
-    for (int i=0;i<h;i++, src_A += pitch, src_V += pitch, dst_V += spd.pitch)
+    for (int i{ 0 }; i < h; ++i, src_A += pitch, src_V += pitch, dst_V += spd.pitch)
     {
-        for (int j=0;j<w;j++)
+        for (int j{ 0 }; j < w; ++j)
         {
-            dst_V[j] = ((dst_V[j]*(src_A[j]+1))>>8) + src_V[j];
+            dst_V[j] = ((dst_V[j] * (src_A[j] + 1)) >> 8) + src_V[j];
         }
     }
 }
 
-void XyBitmap::FlipAlphaValue( LPVOID pixels, int w, int h, int pitch )
+void XyBitmap::FlipAlphaValue(const LPVOID pixels, const int w, const int h, const int pitch)
 {
     ASSERT(pixels);
 
-    if (w<=0 || h<=0)
+    if ((w <= 0) || (h <= 0))
     {
         return;
     }
 
-    BYTE* top = static_cast<BYTE*>(pixels);
-    BYTE* bottom = top + pitch*h;
+    BYTE* top{ static_cast<BYTE*>(pixels) };
+    BYTE* const bottom{ top + pitch * h };
 
-    for(; top < bottom ; top += pitch)
+    for (; top < bottom; top += pitch)
     {
-            FlipAlphaValueSSE(top, w);
+        FlipAlphaValueSSE(top, w);
     }
 
     return;
 }
 
-void XyBitmap::BltPack( SubPicDesc& spd, POINT pos, SIZE size, LPCVOID pixels, int pitch )
+void XyBitmap::BltPack(SubPicDesc& spd, POINT pos, SIZE size, const LPCVOID pixels, const int pitch)
 {
-    ASSERT( spd.type!=MSP_AYUV_PLANAR );
-    CRect r(0, 0, spd.w, spd.h);
+    ASSERT(spd.type != MSP_AYUV_PLANAR);
+    const CRect r{ 0, 0, spd.w, spd.h };
 
-    int x = pos.x;
-    int y = pos.y;
-    int w = size.cx;
-    int h = size.cy;
-    int x_src = 0, y_src = 0;
+    int x{ pos.x };
+    int y{ pos.y };
+    int w{ size.cx };
+    int h{ size.cy };
+    int x_src{ 0 }, y_src{ 0 };
 
-    if(x < r.left) {x_src = r.left-x; w -= r.left-x; x = r.left;}
-    if(y < r.top) {y_src = r.top-y; h -= r.top-y; y = r.top;}
-    if(x+w > r.right) w = r.right-x;
-    if(y+h > r.bottom) h = r.bottom-y;
-
-    const BYTE* src = reinterpret_cast<const BYTE*>(pixels) + y_src*pitch + x_src*4;
-
-    BYTE* dst = reinterpret_cast<BYTE*>(spd.bits) + spd.pitch * y + ((x*spd.bpp)>>3);
-
-    for(int i=0;i<h;i++, src += pitch, dst += spd.pitch)
+    if (x < r.left)
     {
-        memcpy(dst, src, w*4);
+        x_src = r.left - x;
+        w -= r.left - x;
+        x = r.left;
+    }
+    if (y < r.top)
+    {
+        y_src = r.top - y;
+        h -= r.top - y;
+        y = r.top;
+    }
+    if (x + w > r.right)
+    {
+        w = r.right - x;
+    }
+    if (y + h > r.bottom)
+    {
+        h = r.bottom - y;
+    }
+
+    const BYTE* src{ reinterpret_cast<const BYTE*>(pixels) + y_src * pitch + x_src * 4 };
+
+    BYTE* dst{ reinterpret_cast<BYTE*>(spd.bits) + spd.pitch * y + ((x * spd.bpp) >> 3) };
+
+    for (int i{ 0 }; i < h; ++i, src += pitch, dst += spd.pitch)
+    {
+        std::memcpy(dst, src, w * 4);
     }
 }
 
 //////////////////////////////////////////////////////////////////////////
 //
 // SubRenderFrame
-// 
+//
 
 XySubRenderFrame::XySubRenderFrame()
-    : CUnknown(NAME("XySubRenderFrameWrapper"), NULL)
+    : CUnknown(NAME("XySubRenderFrameWrapper"), nullptr)
 {
-
 }
 
 XySubRenderFrame::~XySubRenderFrame()
+
 {
 }
 
-STDMETHODIMP XySubRenderFrame::NonDelegatingQueryInterface( REFIID riid, void** ppv )
+[[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP XySubRenderFrame::NonDelegatingQueryInterface(REFIID riid, void** ppv)
 {
-    return
-        QI(IXySubRenderFrame)
-        __super::NonDelegatingQueryInterface(riid, ppv);
+    return QI(IXySubRenderFrame) __super::NonDelegatingQueryInterface(riid, ppv);
 }
 
-STDMETHODIMP XySubRenderFrame::GetOutputRect( RECT *outputRect )
+[[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP XySubRenderFrame::GetOutputRect(RECT* outputRect)
 {
-    TRACE_SUB_RENDER_FRAME(outputRect<<" "<<m_output_rect);
+    TRACE_SUB_RENDER_FRAME(outputRect << " " << m_output_rect);
     if (!outputRect)
     {
         return E_POINTER;
@@ -275,9 +315,9 @@ STDMETHODIMP XySubRenderFrame::GetOutputRect( RECT *outputRect )
     return S_OK;
 }
 
-STDMETHODIMP XySubRenderFrame::GetClipRect( RECT *clipRect )
+[[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP XySubRenderFrame::GetClipRect(RECT* clipRect)
 {
-    TRACE_SUB_RENDER_FRAME(clipRect<<" "<<m_clip_rect);
+    TRACE_SUB_RENDER_FRAME(clipRect << " " << m_clip_rect);
     if (!clipRect)
     {
         return E_POINTER;
@@ -286,9 +326,9 @@ STDMETHODIMP XySubRenderFrame::GetClipRect( RECT *clipRect )
     return S_OK;
 }
 
-STDMETHODIMP XySubRenderFrame::GetXyColorSpace( int *xyColorSpace )
+[[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP XySubRenderFrame::GetXyColorSpace(int* xyColorSpace)
 {
-    TRACE_SUB_RENDER_FRAME(xyColorSpace<<" "<<m_xy_color_space);
+    TRACE_SUB_RENDER_FRAME(xyColorSpace << " " << m_xy_color_space);
     if (!xyColorSpace)
     {
         return E_POINTER;
@@ -297,9 +337,9 @@ STDMETHODIMP XySubRenderFrame::GetXyColorSpace( int *xyColorSpace )
     return S_OK;
 }
 
-STDMETHODIMP XySubRenderFrame::GetBitmapCount( int *count )
+[[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP XySubRenderFrame::GetBitmapCount(int* count)
 {
-    TRACE_SUB_RENDER_FRAME(count<<" "<<m_bitmaps.GetCount());
+    TRACE_SUB_RENDER_FRAME(count << " " << m_bitmaps.GetCount());
     if (!count)
     {
         return E_POINTER;
@@ -308,9 +348,9 @@ STDMETHODIMP XySubRenderFrame::GetBitmapCount( int *count )
     return S_OK;
 }
 
-STDMETHODIMP XySubRenderFrame::GetBitmap( int index, ULONGLONG *id, POINT *position, SIZE *size, LPCVOID *pixels, int *pitch )
+[[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP XySubRenderFrame::GetBitmap(const int index, ULONGLONG* id, POINT* position, SIZE* size, LPCVOID* pixels, int* pitch)
 {
-    if (index<0 || index>=(int)m_bitmaps.GetCount())
+    if ((index < 0) || (index >= static_cast<int>(m_bitmaps.GetCount())))
     {
         return E_INVALIDARG;
     }
@@ -318,7 +358,7 @@ STDMETHODIMP XySubRenderFrame::GetBitmap( int index, ULONGLONG *id, POINT *posit
     {
         *id = m_bitmap_ids.GetAt(index);
     }
-    const XyBitmap& bitmap = *(m_bitmaps.GetAt(index));
+    const XyBitmap& bitmap{ *(m_bitmaps.GetAt(index)) };
     if (position)
     {
         position->x = bitmap.x + m_output_rect.left;
@@ -331,47 +371,47 @@ STDMETHODIMP XySubRenderFrame::GetBitmap( int index, ULONGLONG *id, POINT *posit
     }
     if (pixels)
     {
-        *pixels = bitmap.plans[0];
+        *pixels = bitmap.plans[0U];
     }
     if (pitch)
     {
         *pitch = bitmap.pitch;
     }
-    TRACE_SUB_RENDER_FRAME(index<<" id: "<<m_bitmap_ids.GetAt(index)
-        <<" dirty_rect: x "<<bitmap.x+m_output_rect.left<<", y "<<bitmap.y + m_output_rect.top
-        <<", w "<<bitmap.w<<", h "<<bitmap.h
-        <<" pitch:"<<bitmap.pitch<<" pixels:"<<(void*)bitmap.plans[0]);
+    TRACE_SUB_RENDER_FRAME(index << " id: " << m_bitmap_ids.GetAt(index)
+                                 << " dirty_rect: x " << bitmap.x + m_output_rect.left << ", y " << bitmap.y + m_output_rect.top
+                                 << ", w " << bitmap.w << ", h " << bitmap.h
+                                 << " pitch:" << bitmap.pitch << " pixels:" << reinterpret_cast<void*>(bitmap.plans[0U]));
     return S_OK;
 }
 
-STDMETHODIMP XySubRenderFrame::GetBitmapExtra( int index, LPVOID extra_info )
+[[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP XySubRenderFrame::GetBitmapExtra(const int index, const LPVOID extra_info)
 {
-    if (index<0 || index>=(int)m_bitmaps.GetCount())
+    if ((index < 0) || (index >= static_cast<int>(m_bitmaps.GetCount())))
     {
         return E_INVALIDARG;
     }
-    if (extra_info && m_xy_color_space == XY_CS_AYUV_PLANAR)
+    if (extra_info && (m_xy_color_space == XY_CS_AYUV_PLANAR))
     {
-        const XyBitmap& bitmap = *(m_bitmaps.GetAt(index));
-        XyPlannerFormatExtra *output = reinterpret_cast<XyPlannerFormatExtra*>(extra_info);
+        const XyBitmap& bitmap{ *(m_bitmaps.GetAt(index)) };
+        XyPlannerFormatExtra* const output{ reinterpret_cast<XyPlannerFormatExtra*>(extra_info) };
 
-        output->plans[0] = bitmap.plans[0];
-        output->plans[1] = bitmap.plans[1];
-        output->plans[2] = bitmap.plans[2];
-        output->plans[3] = bitmap.plans[3];
+        output->plans[0U] = bitmap.plans[0U];
+        output->plans[1U] = bitmap.plans[1U];
+        output->plans[2U] = bitmap.plans[2U];
+        output->plans[3U] = bitmap.plans[3U];
 
-        TRACE_SUB_RENDER_FRAME(index<<" "<<(void*)bitmap.plans[0]<<" "
-            <<(void*)bitmap.plans[1]<<" "
-            <<(void*)bitmap.plans[2]<<" "
-            <<(void*)bitmap.plans[3]);
+        TRACE_SUB_RENDER_FRAME(index << " " << reinterpret_cast<void*>(bitmap.plans[0U]) << " "
+                                     << reinterpret_cast<void*>(bitmap.plans[1U]) << " "
+                                     << reinterpret_cast<void*>(bitmap.plans[2U]) << " "
+                                     << reinterpret_cast<void*>(bitmap.plans[3U]));
     }
     return S_OK;
 }
 
-void XySubRenderFrame::MoveTo( int x, int y )
+void XySubRenderFrame::MoveTo(const int x, const int y)
 {
     m_left = x;
-    m_top  = y;
+    m_top = y;
     m_output_rect.MoveToXY(x, y);
     m_clip_rect.MoveToXY(x, y);
 }
@@ -379,27 +419,31 @@ void XySubRenderFrame::MoveTo( int x, int y )
 //////////////////////////////////////////////////////////////////////////
 //
 // XySubRenderFrameCreater
-// 
+//
 
-XySubRenderFrameCreater* XySubRenderFrameCreater::GetDefaultCreater()
+[[nodiscard]] XySubRenderFrameCreater* XySubRenderFrameCreater::GetDefaultCreater()
+
 {
     static XySubRenderFrameCreater s_default_creater;
     return &s_default_creater;
 }
 
-HRESULT XySubRenderFrameCreater::SetOutputRect( const RECT& output_rect )
+[[nodiscard]] HRESULT XySubRenderFrameCreater::SetOutputRect(const RECT& output_rect)
+
 {
     m_output_rect = output_rect;
     return S_OK;
 }
 
-HRESULT XySubRenderFrameCreater::SetClipRect( const RECT& clip_rect )
+[[nodiscard]] HRESULT XySubRenderFrameCreater::SetClipRect(const RECT& clip_rect)
+
 {
     m_clip_rect = clip_rect;
     return S_OK;
 }
 
-HRESULT XySubRenderFrameCreater::SetColorSpace( XyColorSpace color_space )
+[[nodiscard]] HRESULT XySubRenderFrameCreater::SetColorSpace(const XyColorSpace color_space)
+
 {
     m_xy_color_space = color_space;
     switch (m_xy_color_space)
@@ -414,18 +458,21 @@ HRESULT XySubRenderFrameCreater::SetColorSpace( XyColorSpace color_space )
     return S_OK;
 }
 
-HRESULT XySubRenderFrameCreater::SetVsfilterCompactRgbCorrection( bool value )
+[[nodiscard]] HRESULT XySubRenderFrameCreater::SetVsfilterCompactRgbCorrection(const bool value)
+
 {
-    if (m_vsfilter_compact_rgb_correction != value) {
+    if (m_vsfilter_compact_rgb_correction != value)
+    {
         m_vsfilter_compact_rgb_correction = value;
         return S_OK;
     }
     return S_FALSE;
 }
 
-HRESULT XySubRenderFrameCreater::SetRgbOutputTvLevel( bool value )
+[[nodiscard]] HRESULT XySubRenderFrameCreater::SetRgbOutputTvLevel(const bool value)
+
 {
-    if (m_rgb_output_tv_level!=value)
+    if (m_rgb_output_tv_level != value)
     {
         m_rgb_output_tv_level = value;
         return S_OK;
@@ -433,7 +480,7 @@ HRESULT XySubRenderFrameCreater::SetRgbOutputTvLevel( bool value )
     return S_FALSE;
 }
 
-HRESULT XySubRenderFrameCreater::GetOutputRect( RECT *output_rect )
+[[nodiscard]] HRESULT XySubRenderFrameCreater::GetOutputRect(RECT* output_rect)
 {
     if (!output_rect)
     {
@@ -443,7 +490,7 @@ HRESULT XySubRenderFrameCreater::GetOutputRect( RECT *output_rect )
     return S_OK;
 }
 
-HRESULT XySubRenderFrameCreater::GetClipRect( RECT *clip_rect )
+[[nodiscard]] HRESULT XySubRenderFrameCreater::GetClipRect(RECT* clip_rect)
 {
     if (!clip_rect)
     {
@@ -453,7 +500,8 @@ HRESULT XySubRenderFrameCreater::GetClipRect( RECT *clip_rect )
     return S_OK;
 }
 
-HRESULT XySubRenderFrameCreater::GetColorSpace( XyColorSpace *color_space )
+[[nodiscard]] HRESULT XySubRenderFrameCreater::GetColorSpace(XyColorSpace* color_space)
+
 {
     if (!color_space)
     {
@@ -463,9 +511,9 @@ HRESULT XySubRenderFrameCreater::GetColorSpace( XyColorSpace *color_space )
     return S_OK;
 }
 
-XySubRenderFrame* XySubRenderFrameCreater::NewXySubRenderFrame( UINT bitmap_count )
+[[nodiscard]] XySubRenderFrame* XySubRenderFrameCreater::NewXySubRenderFrame(const UINT bitmap_count)
 {
-    XySubRenderFrame *result = DEBUG_NEW XySubRenderFrame();
+    XySubRenderFrame* const result{ DEBUG_NEW XySubRenderFrame() };
     ASSERT(result);
     result->m_output_rect = m_output_rect;
     result->m_clip_rect = m_clip_rect;
@@ -475,14 +523,14 @@ XySubRenderFrame* XySubRenderFrameCreater::NewXySubRenderFrame( UINT bitmap_coun
     return result;
 }
 
-XyBitmap* XySubRenderFrameCreater::CreateBitmap( const RECT& target_rect )
+[[nodiscard]] XyBitmap* XySubRenderFrameCreater::CreateBitmap(const RECT& target_rect)
 {
     return XyBitmap::CreateBitmap(target_rect, m_bitmap_layout);
 }
 
-DWORD XySubRenderFrameCreater::TransColor( DWORD argb )
+[[nodiscard]] DWORD XySubRenderFrameCreater::TransColor(const DWORD argb)
 {
-    switch(m_xy_color_space)
+    switch (m_xy_color_space)
     {
     case XY_CS_AYUV_PLANAR:
     case XY_CS_AYUV:
@@ -493,7 +541,8 @@ DWORD XySubRenderFrameCreater::TransColor( DWORD argb )
         break;
     case XY_CS_ARGB:
     case XY_CS_ARGB_F:
-        if (m_vsfilter_compact_rgb_correction) {
+        if (m_vsfilter_compact_rgb_correction)
+        {
             return ColorConvTable::VSFilterCompactCorretion(argb, m_rgb_output_tv_level);
         }
         else
@@ -512,14 +561,14 @@ DWORD XySubRenderFrameCreater::TransColor( DWORD argb )
     return argb;
 }
 
-bool XySubRenderFrameCreater::GetVsfilterCompactRgbCorrection()
+[[nodiscard]] bool XySubRenderFrameCreater::GetVsfilterCompactRgbCorrection()
+
 {
     return m_vsfilter_compact_rgb_correction;
 }
 
-bool XySubRenderFrameCreater::GetRgbOutputTvLevel()
+[[nodiscard]] bool XySubRenderFrameCreater::GetRgbOutputTvLevel()
+
 {
     return m_rgb_output_tv_level;
 }
-
-

@@ -1,4 +1,4 @@
-/* 
+/*
  *	Copyright (C) 2003-2006 Gabest
  *	http://www.gabest.org
  *
@@ -6,18 +6,18 @@
  *  it under the terms of the GNU General Public License as published by
  *  the Free Software Foundation; either version 2, or (at your option)
  *  any later version.
- *   
+ *
  *  This Program is distributed in the hope that it will be useful,
  *  but WITHOUT ANY WARRANTY; without even the implied warranty of
  *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
  *  GNU General Public License for more details.
- *   
+ *
  *  You should have received a copy of the GNU General Public License
  *  along with GNU Make; see the file COPYING.  If not, write to
- *  the Free Software Foundation, 675 Mass Ave, Cambridge, MA 02139, USA. 
+ *  the Free Software Foundation, 675 Mass Ave, Cambridge, MA 02139, USA.
  *  http://www.gnu.org/copyleft/gpl.html
  *
- *  TODO: 
+ *  TODO:
  *  - fill effect
  *  - outline bkg still very slow
  *
@@ -30,210 +30,225 @@
 
 namespace ssf
 {
-	CRenderer::CRenderer(CCritSec* pLock)
-		: CSubPicProviderImpl(pLock)
-	{
-	}
+    CRenderer::CRenderer(CCritSec* const pLock)
+        : CSubPicProviderImpl(pLock)
+    {
+    }
 
-	CRenderer::~CRenderer()
-	{
-	}
+    CRenderer::~CRenderer()
 
-	bool CRenderer::Open(CString fn, CString name)
-	{
-		m_fn.Empty();
-		m_name.Empty();
-		m_file.Free();
-		m_renderer.Free();
+    {
+    }
 
-		if(name.IsEmpty())
-		{
-			CString str = fn;
-			str.Replace('\\', '/');
-			name = str.Left(str.ReverseFind('.'));
-			name = name.Mid(name.ReverseFind('/')+1);
-			name = name.Mid(name.ReverseFind('.')+1);
-		}
+    [[nodiscard]] bool CRenderer::Open(CString fn, CString name)
+    {
+        m_fn.Empty();
+        m_name.Empty();
+        m_file.Free();
+        m_renderer.Free();
 
-		try
-		{
-			if(Open(FileInputStream(fn), name)) 
-			{
-				m_fn = fn;
-				return true;
-			}
-		}
-		catch(Exception& e)
-		{
-			TRACE(_T("%s\n"), e.ToString());
-		}
+        if (name.IsEmpty())
+        {
+            CString str{ fn };
+            str.Replace('\\', '/');
+            name = str.Left(str.ReverseFind('.'));
+            name = name.Mid(name.ReverseFind('/') + 1);
+            name = name.Mid(name.ReverseFind('.') + 1);
+        }
 
-		return false;	
-	}
+        try
+        {
+            FileInputStream stream(fn);
+            if (Open(stream, name))
+            {
+                m_fn = fn;
+                return true;
+            }
+        }
+        catch (Exception& e)
+        {
+            TRACE(_T("%s\n"), e.ToString());
+        }
 
-	bool CRenderer::Open(InputStream& s, CString name)
-	{
-		m_fn.Empty();
-		m_name.Empty();
-		m_file.Free();
-		m_renderer.Free();
+        return false;
+    }
 
-		try
-		{
-			m_file.Attach(new SubtitleFile());
-			m_file->Parse(s);
-			m_renderer.Attach(new Renderer());
-			m_name = name;
-			return true;
-		}
-		catch(Exception& e)
-		{
-			TRACE(_T("%s\n"), e.ToString());
-		}
+    [[nodiscard]] bool CRenderer::Open(InputStream& s, CString name)
+    {
+        m_fn.Empty();
+        m_name.Empty();
+        m_file.Free();
+        m_renderer.Free();
 
-		return false;
-	}
+        try
+        {
+            m_file.Attach(new SubtitleFile());
+            m_file->Parse(s);
+            m_renderer.Attach(new Renderer());
+            m_name = name;
+            return true;
+        }
+        catch (Exception& e)
+        {
+            TRACE(_T("%s\n"), e.ToString());
+        }
 
-	void CRenderer::Append(REFERENCE_TIME rtStart, REFERENCE_TIME rtStop, LPCWSTR str)
-	{
-		if(!m_file) return;
+        return false;
+    }
 
-		try
-		{
-			m_file->Append(ssf::WCharInputStream(str), (float)rtStart / 10000000, (float)rtStop / 10000000);
-		}
-		catch(Exception& e)
-		{
-			TRACE(_T("%s\n"), e.ToString());
-		}
-	}
+    void CRenderer::Append(const REFERENCE_TIME rtStart, const REFERENCE_TIME rtStop, const LPCWSTR str)
+    {
+        if (!m_file)
+        {
+            return;
+        }
 
-	STDMETHODIMP CRenderer::NonDelegatingQueryInterface(REFIID riid, void** ppv)
-	{
-		CheckPointer(ppv, E_POINTER);
-		*ppv = NULL;
+        try
+        {
+            ssf::WCharInputStream stream(str);
+            m_file->Append(stream, static_cast<float>(rtStart) / 10000000, static_cast<float>(rtStop) / 10000000);
+        }
+        catch (Exception& e)
+        {
+            TRACE(_T("%s\n"), e.ToString());
+        }
+    }
 
-		return 
-			QI(IPersist)
-			QI(ISubStream)
-			QI(ISubPicProvider)
-			__super::NonDelegatingQueryInterface(riid, ppv);
-	}
+    [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP CRenderer::NonDelegatingQueryInterface(REFIID riid, void** ppv)
+    {
+        CheckPointer(ppv, E_POINTER);
+        *ppv = nullptr;
 
-	// ISubPicProvider
+        return QI(IPersist)
+            QI(ISubStream)
+                QI(ISubPicProvider) __super::NonDelegatingQueryInterface(riid, ppv);
+    }
 
-	STDMETHODIMP_(POSITION) CRenderer::GetStartPosition(REFERENCE_TIME rt, double fps)
-	{
-		size_t k;
-		return m_file && m_file->m_segments.Lookup((float)rt/10000000, k) ? (POSITION)(++k) : NULL;
-	}
+    // ISubPicProvider
 
-	STDMETHODIMP_(POSITION) CRenderer::GetNext(POSITION pos)
-	{
-		size_t k = (size_t)pos;
-		return m_file && m_file->m_segments.GetSegment(k) ? (POSITION)(++k) : NULL;
-	}
+    [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP_(POSITION) CRenderer::GetStartPosition(const REFERENCE_TIME rt, const double fps)
+    {
+        std::size_t k;
+        return m_file && m_file->m_segments.Lookup(static_cast<float>(rt) / 10000000, k) ? reinterpret_cast<POSITION>(++k) : nullptr;
+    }
 
-	STDMETHODIMP_(REFERENCE_TIME) CRenderer::GetStart(POSITION pos, double fps)
-	{
-		size_t k = (size_t)pos-1;
-		const SubtitleFile::Segment* s = m_file ? m_file->m_segments.GetSegment(k) : NULL;
-		return s ? (REFERENCE_TIME)(s->m_start*10000000) : 0;
-	}
+    [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP_(POSITION) CRenderer::GetNext(POSITION pos)
+    {
+        std::size_t k{ reinterpret_cast<std::size_t>(pos) };
+        return m_file && m_file->m_segments.GetSegment(k) ? reinterpret_cast<POSITION>(++k) : nullptr;
+    }
 
-	STDMETHODIMP_(REFERENCE_TIME) CRenderer::GetStop(POSITION pos, double fps)
-	{
-		CheckPointer(m_file, 0);
+    [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP_(REFERENCE_TIME) CRenderer::GetStart(POSITION pos, const double fps)
+    {
+        const std::size_t k{ reinterpret_cast<std::size_t>(pos) - 1 };
+        const SubtitleFile::Segment* const s{ m_file ? m_file->m_segments.GetSegment(k) : nullptr };
+        return s ? static_cast<REFERENCE_TIME>(s->m_start * 10000000) : 0;
+    }
 
-		size_t k = (size_t)pos-1;
-		const SubtitleFile::Segment* s = m_file ? m_file->m_segments.GetSegment(k) : NULL;
-		return s ? (REFERENCE_TIME)(s->m_stop*10000000) : 0;
-	}
+    [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP_(REFERENCE_TIME) CRenderer::GetStop(POSITION pos, const double fps)
+    {
+        CheckPointer(m_file, 0);
 
-	STDMETHODIMP_(bool) CRenderer::IsAnimated(POSITION pos)
-	{
-		return true;
-	}
+        const std::size_t k{ reinterpret_cast<std::size_t>(pos) - 1 };
+        const SubtitleFile::Segment* const s{ m_file ? m_file->m_segments.GetSegment(k) : nullptr };
+        return s ? static_cast<REFERENCE_TIME>(s->m_stop * 10000000) : 0;
+    }
 
-	STDMETHODIMP CRenderer::Render(SubPicDesc& spd, REFERENCE_TIME rt, double fps, RECT& bbox)
-	{
-		CheckPointer(m_file, E_UNEXPECTED);
-		CheckPointer(m_renderer, E_UNEXPECTED);	
+    [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP_(bool) CRenderer::IsAnimated(POSITION pos)
+    {
+        return true;
+    }
 
-		if(spd.type != MSP_RGBA) return E_INVALIDARG;
+    [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP CRenderer::Render(SubPicDesc& spd, const REFERENCE_TIME rt, const double fps, RECT& bbox)
+    {
+        CheckPointer(m_file, E_UNEXPECTED);
+        CheckPointer(m_renderer, E_UNEXPECTED);
 
-		CAutoLock csAutoLock(m_pLock);
+        if (spd.type != MSP_RGBA)
+        {
+            return E_INVALIDARG;
+        }
 
-		CRect bbox2;
-		bbox2.SetRectEmpty();
+        CAutoLock csAutoLock{ m_pLock };
 
-		CAutoPtrList<Subtitle> subs;
-		m_file->Lookup((float)rt/10000000, subs);
+        CRect bbox2;
+        bbox2.SetRectEmpty();
 
-		m_renderer->NextSegment(subs);
+        CAutoPtrList<Subtitle> subs;
+        m_file->Lookup(static_cast<float>(rt) / 10000000, subs);
 
-		POSITION pos = subs.GetHeadPosition();
-		while(pos)
-		{
-			const Subtitle* s = subs.GetNext(pos);
-			const RenderedSubtitle* rs = m_renderer->Lookup(s, CSize(spd.w, spd.h), spd.vidrect);
-			if(rs) bbox2 |= rs->Draw(spd);
-		}
+        m_renderer->NextSegment(subs);
 
-		bbox = bbox2 & CRect(0, 0, spd.w, spd.h);
+        POSITION pos{ subs.GetHeadPosition() };
+        while (pos)
+        {
+            const Subtitle* const s{ subs.GetNext(pos) };
+            const RenderedSubtitle* const rs{ m_renderer->Lookup(s, CSize(spd.w, spd.h), spd.vidrect) };
+            if (rs)
+            {
+                bbox2 |= rs->Draw(spd);
+            }
+        }
 
-		return S_OK;
-	}
+        bbox = bbox2 & CRect(0, 0, spd.w, spd.h);
 
-	// IPersist
+        return S_OK;
+    }
 
-	STDMETHODIMP CRenderer::GetClassID(CLSID* pClassID)
-	{
-		return pClassID ? *pClassID = __uuidof(this), S_OK : E_POINTER;
-	}
+    // IPersist
 
-	// ISubStream
+    [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP CRenderer::GetClassID(CLSID* pClassID)
+    {
+        return pClassID ? *pClassID = __uuidof(this), S_OK : E_POINTER;
+    }
 
-	STDMETHODIMP_(int) CRenderer::GetStreamCount()
-	{
-		return 1;
-	}
+    // ISubStream
 
-	STDMETHODIMP CRenderer::GetStreamInfo(int iStream, WCHAR** ppName, LCID* pLCID)
-	{
-		if(iStream != 0) return E_INVALIDARG;
+    [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP_(int) CRenderer::GetStreamCount()
+    {
+        return 1;
+    }
 
-		if(ppName)
-		{
-            *ppName = (WCHAR*)CoTaskMemAlloc((m_name.GetLength()+1)*sizeof(WCHAR));
-			if(!(*ppName))
-				return E_OUTOFMEMORY;
+    [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP CRenderer::GetStreamInfo(const int iStream, WCHAR** ppName, LCID* pLCID)
+    {
+        if (iStream != 0)
+        {
+            return E_INVALIDARG;
+        }
 
-			wcscpy(*ppName, CStringW(m_name));
-		}
+        if (ppName)
+        {
+            *ppName = reinterpret_cast<WCHAR*>(CoTaskMemAlloc((m_name.GetLength() + 1) * sizeof(WCHAR)));
+            if (!(*ppName))
+            {
+                return E_OUTOFMEMORY;
+            }
 
-		if(pLCID)
-		{
-			*pLCID = 0; // TODO
-		}
+            std::wcscpy(*ppName, CStringW(m_name));
+        }
 
-		return S_OK;
-	}
+        if (pLCID)
+        {
+            *pLCID = 0; // TODO
+        }
 
-	STDMETHODIMP_(int) CRenderer::GetStream()
-	{
-		return 0;
-	}
+        return S_OK;
+    }
 
-	STDMETHODIMP CRenderer::SetStream(int iStream)
-	{
-		return iStream == 0 ? S_OK : E_FAIL;
-	}
+    [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP_(int) CRenderer::GetStream()
+    {
+        return 0;
+    }
 
-	STDMETHODIMP CRenderer::Reload()
-	{
-		CAutoLock csAutoLock(m_pLock);
+    [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP CRenderer::SetStream(const int iStream)
+    {
+        return iStream == 0 ? S_OK : E_FAIL;
+    }
 
-		return !m_fn.IsEmpty() && Open(m_fn, m_name) ? S_OK : E_FAIL;
-	}
+    [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP CRenderer::Reload()
+    {
+        CAutoLock csAutoLock{ m_pLock };
+
+        return !m_fn.IsEmpty() && Open(m_fn, m_name) ? S_OK : E_FAIL;
+    }
 }

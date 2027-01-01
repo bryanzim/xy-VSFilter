@@ -1,8 +1,10 @@
 #ifndef _RAR_DATAIO_
 #define _RAR_DATAIO_
 
+class Archive;
 class CmdAdd;
 class Unpack;
+class ArcFileSearch;
 
 
 class ComprDataIO
@@ -24,10 +26,13 @@ class ComprDataIO
     byte *UnpWrAddr;
 
     int64 UnpPackedSize;
+    int64 UnpPackedLeft;
+    int64 UnpUnpackedSize;
 
     bool ShowProgress;
     bool TestMode;
     bool SkipUnpCRC;
+    bool NoFileHeader;
 
     File *SrcFile;
     File *DestFile;
@@ -38,8 +43,8 @@ class ComprDataIO
     int64 *SubHeadPos;
 
 #ifndef RAR_NOCRYPT
-    CryptData Crypt;
-    CryptData Decrypt;
+    CryptData *Crypt;
+    CryptData *Decrypt;
 #endif
 
 
@@ -49,35 +54,49 @@ class ComprDataIO
 
   public:
     ComprDataIO();
+    ~ComprDataIO();
     void Init();
     int UnpRead(byte *Addr,size_t Count);
     void UnpWrite(byte *Addr,size_t Count);
     void EnableShowProgress(bool Show) {ShowProgress=Show;}
     void GetUnpackedData(byte **Data,size_t *Size);
-    void SetPackedSizeToRead(int64 Size) {UnpPackedSize=Size;}
+    void SetPackedSizeToRead(int64 Size) {UnpPackedSize=UnpPackedLeft=Size;}
+
+    // Unlike Unpack::SetDestSize(), which it partially duplicates,
+    // it is updated for every new volume, which is especially important
+    // for CmdExtract::UnstoreFile() when unpacking encrypted volumes
+    // containing stdin data. Only the last volume might have the real data
+    // unpacked size here and packed size can mismatch unpacked because
+    // of encryption block alignment. Without this call we would unstore
+    // data size aligned to encryption block size, resulting in checksum error.
+    void SetUnpackedSizeToWrite(int64 Size) {UnpUnpackedSize=Size;}
+
     void SetTestMode(bool Mode) {TestMode=Mode;}
     void SetSkipUnpCRC(bool Skip) {SkipUnpCRC=Skip;}
+    void SetNoFileHeader(bool Mode) {NoFileHeader=Mode;}
     void SetFiles(File *SrcFile,File *DestFile);
     void SetCommand(CmdAdd *Cmd) {Command=Cmd;}
     void SetSubHeader(FileHeader *hd,int64 *Pos) {SubHead=hd;SubHeadPos=Pos;}
-    void SetEncryption(bool Encrypt,CRYPT_METHOD Method,SecPassword *Password,
-         const byte *Salt,const byte *InitV,uint Lg2Cnt,byte *PswCheck,byte *HashKey);
-    void SetAV15Encryption();
+    bool SetEncryption(bool Encrypt,CRYPT_METHOD Method,SecPassword *Password,
+         const byte *Salt,const byte *InitV,uint Lg2Cnt,byte *HashKey,byte *PswCheck);
     void SetCmt13Encryption();
     void SetUnpackToMemory(byte *Addr,uint Size);
     void SetCurrentCommand(wchar Cmd) {CurrentCommand=Cmd;}
+    void AdjustTotalArcSize(Archive *Arc);
 
 
     bool PackVolume;
     bool UnpVolume;
     bool NextVolumeMissing;
-    int64 UnpArcSize;
     int64 CurPackRead,CurPackWrite,CurUnpRead,CurUnpWrite;
 
 
     // Size of already processed archives.
     // Used to calculate the total operation progress.
     int64 ProcessedArcSize;
+
+    // Last extracted archive size up to QO or RR block.
+    int64 LastArcSize;
 
     int64 TotalArcSize;
 

@@ -5,103 +5,104 @@
 
 #include "stdafx.h"
 #include "SubPicProviderExWrapper.h"
-#include "../DSUtil/DSUtil.h"
+#include "../dsutil/DSUtil.h"
 
 CSubPicProviderExWrapper* CSubPicProviderExWrapper::GetSubPicProviderExWrapper(ISubPicProvider* const inner_provider)
 {
-    return DEBUG_NEW CSubPicProviderExWrapper(inner_provider);
+    return DEBUG_NEW CSubPicProviderExWrapper{ inner_provider };
 }
 
 CSubPicProviderExWrapper::CSubPicProviderExWrapper(ISubPicProvider* const inner_provider)
-    : CUnknown(NAME("CSubPicProviderExWrapper"), NULL),
-    _inner_provider(inner_provider)
+    : CUnknown(NAME("CSubPicProviderExWrapper"), nullptr),
+      _inner_provider(inner_provider)
 {
 }
 
 CSubPicProviderExWrapper::~CSubPicProviderExWrapper()
+
 {
 }
 
 
 // ISubPicProvider
 
-STDMETHODIMP CSubPicProviderExWrapper::NonDelegatingQueryInterface( REFIID riid, void** ppv )
+[[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP CSubPicProviderExWrapper::NonDelegatingQueryInterface(REFIID riid, void** ppv)
 {
-    return
-        QI(ISubPicProvider)
-        QI(ISubPicProviderEx)
-        __super::NonDelegatingQueryInterface(riid, ppv);    
+    return QI(ISubPicProvider)
+        QI(ISubPicProviderEx) __super::NonDelegatingQueryInterface(riid, ppv);
 }
 
-STDMETHODIMP CSubPicProviderExWrapper::Lock()
+[[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP CSubPicProviderExWrapper::Lock()
 {
     return _inner_provider->Lock();
 }
 
-STDMETHODIMP CSubPicProviderExWrapper::Unlock()
+[[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP CSubPicProviderExWrapper::Unlock()
 {
     return _inner_provider->Unlock();
 }
 
-STDMETHODIMP_(POSITION) CSubPicProviderExWrapper::GetStartPosition( REFERENCE_TIME rt, double fps )
+[[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP_(POSITION) CSubPicProviderExWrapper::GetStartPosition(const REFERENCE_TIME rt, const double fps)
 {
     return _inner_provider->GetStartPosition(rt, fps);
 }
 
-STDMETHODIMP_(POSITION) CSubPicProviderExWrapper::GetNext( POSITION pos )
+[[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP_(POSITION) CSubPicProviderExWrapper::GetNext(POSITION pos)
 {
     return _inner_provider->GetNext(pos);
 }
 
-STDMETHODIMP_(REFERENCE_TIME) CSubPicProviderExWrapper::GetStart( POSITION pos, double fps )
+[[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP_(REFERENCE_TIME) CSubPicProviderExWrapper::GetStart(POSITION pos, const double fps)
 {
     return _inner_provider->GetStart(pos, fps);
 }
 
-STDMETHODIMP_(REFERENCE_TIME) CSubPicProviderExWrapper::GetStop( POSITION pos, double fps )
+[[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP_(REFERENCE_TIME) CSubPicProviderExWrapper::GetStop(POSITION pos, const double fps)
 {
     return _inner_provider->GetStop(pos, fps);
 }
 
-STDMETHODIMP_(bool) CSubPicProviderExWrapper::IsAnimated( POSITION pos )
+[[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP_(bool) CSubPicProviderExWrapper::IsAnimated(POSITION pos)
 {
     return _inner_provider->IsAnimated(pos);
 }
 
-STDMETHODIMP CSubPicProviderExWrapper::Render( SubPicDesc& spd, REFERENCE_TIME rt, double fps, RECT& bbox )
+[[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP CSubPicProviderExWrapper::Render(SubPicDesc& spd, const REFERENCE_TIME rt, const double fps, RECT& bbox)
 {
-    return _inner_provider->Render( spd, rt, fps, bbox );
+    return _inner_provider->Render(spd, rt, fps, bbox);
 }
 
-STDMETHODIMP CSubPicProviderExWrapper::GetTextureSize( POSITION pos, SIZE& MaxTextureSize, SIZE& VirtualSize, POINT& VirtualTopLeft )
+[[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP CSubPicProviderExWrapper::GetTextureSize(POSITION pos, SIZE& MaxTextureSize, SIZE& VirtualSize, POINT& VirtualTopLeft)
 {
-    return _inner_provider->GetTextureSize( pos, MaxTextureSize, VirtualSize, VirtualTopLeft );
+    return _inner_provider->GetTextureSize(pos, MaxTextureSize, VirtualSize, VirtualTopLeft);
 }
 
 // ISubPicProviderEx
 
-STDMETHODIMP_(VOID) CSubPicProviderExWrapper::GetStartStop( POSITION pos, double fps, /*out*/REFERENCE_TIME& start, /*out*/REFERENCE_TIME& stop )
+DECLSPEC_NOTHROW STDMETHODIMP_(VOID) CSubPicProviderExWrapper::GetStartStop(POSITION pos, const double fps, /*out*/ REFERENCE_TIME& start, /*out*/ REFERENCE_TIME& stop)
 {
     start = _inner_provider->GetStart(pos, fps);
     stop = _inner_provider->GetStop(pos, fps);
 }
 
-STDMETHODIMP CSubPicProviderExWrapper::RenderEx( SubPicDesc& spd, REFERENCE_TIME rt, double fps, CAtlList<CRect>& rectList )
+[[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP CSubPicProviderExWrapper::RenderEx(SubPicDesc& spd, const REFERENCE_TIME rt, const double fps, CAtlList<CRect>& rectList)
 {
     CRect cRect;
-    HRESULT hr = Render(spd, rt, fps, cRect);
-    if(SUCCEEDED(hr))
+    const HRESULT hr{ Render(spd, rt, fps, cRect) };
+    if (SUCCEEDED(hr))
+    {
         rectList.AddTail(cRect);
+    }
     return hr;
 }
 
-STDMETHODIMP_(bool) CSubPicProviderExWrapper::IsColorTypeSupported( int type )
+[[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP_(bool) CSubPicProviderExWrapper::IsColorTypeSupported(const int type)
+
 {
-    return type==MSP_RGBA;
+    return type == MSP_RGBA;
 }
 
-STDMETHODIMP_(int) CSubPicProviderExWrapper::SetOutputColorType( int type )
+[[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP_(int) CSubPicProviderExWrapper::SetOutputColorType([[maybe_unused]] const int type)
 {
-    (type);
     return MSP_RGBA;
 }

@@ -125,6 +125,7 @@ AMovieSetupRegisterServer( CLSID   clsServer
                               , szCLSID
                               , CHARS_IN_GUID );
   ASSERT( SUCCEEDED(hr) );
+  (void)hr;
 
   // create key
   //
@@ -234,6 +235,7 @@ AMovieSetupUnregisterServer( CLSID clsServer )
 
   hr = EliminateSubKey( HKEY_CLASSES_ROOT, achBuffer );
   ASSERT( SUCCEEDED(hr) );
+  (void)hr;
 
   // return
   //
@@ -294,7 +296,7 @@ AMovieSetupRegisterFilter2( const AMOVIESETUP_FILTER * const psetupdata
   // (couldn't find a suitable #define'd
   // name for the error!)
   //
-  if( 0x80070002 == hr)
+  if(hr == static_cast<HRESULT>(0x80070002))
     return NOERROR;
   else
     return hr;

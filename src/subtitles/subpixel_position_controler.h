@@ -27,28 +27,30 @@ public:
         EIGHT_X_EIGHT_MASK = 7,
         EIGHT_X_EIGHT_INTERPOLATE_MASK = 0,
     };
-    SUBPIXEL_LEVEL SetSubpixelLevel(SUBPIXEL_LEVEL subpixel_level);
-    inline SUBPIXEL_LEVEL GetSubpixelLevel()
+    [[nodiscard]] SUBPIXEL_LEVEL SetSubpixelLevel(const SUBPIXEL_LEVEL subpixel_level);
+    [[nodiscard]] constexpr SUBPIXEL_LEVEL GetSubpixelLevel()
+
     {
         return _subpixel_level;
     }
-    inline CPoint GetSubpixel(const CPoint& p)
+    [[nodiscard]] inline CPoint GetSubpixel(const CPoint& p)
     {
         CPoint result(p.x & _subpixel_mask, p.y & _subpixel_mask);
         return result;
     }
-    inline bool UseBilinearShift() { return _subpixel_level==EIGHT_X_EIGHT_INTERPOLATE; }
+    [[nodiscard]] constexpr bool UseBilinearShift() const { return _subpixel_level == EIGHT_X_EIGHT_INTERPOLATE; }
 
-    static SubpixelPositionControler& GetGlobalControler()
+    [[nodiscard]] static SubpixelPositionControler& GetGlobalControler()
+
     {
         return s_subpixel_position_controler;
     }
 
 private:
-    SubpixelPositionControler()
+    explicit SubpixelPositionControler()
     {
         _subpixel_level = EIGHT_X_EIGHT;
-        _subpixel_mask = EIGHT_X_EIGHT_MASK;    
+        _subpixel_mask = EIGHT_X_EIGHT_MASK;
     }
     SUBPIXEL_LEVEL _subpixel_level;
     SUBPIXEL_MASK _subpixel_mask;

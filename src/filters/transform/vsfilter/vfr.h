@@ -27,11 +27,12 @@
 #ifndef VFR_H
 #define VFR_H
 
-class VFRTranslator {
+class VFRTranslator
+{
 public:
-	virtual double TimeStampFromFrameNumber(int n) = 0;
+    virtual double TimeStampFromFrameNumber(const int n) = 0;
 };
 
-VFRTranslator *GetVFRTranslator(const char *vfrfile);
+[[nodiscard]] VFRTranslator* GetVFRTranslator(const char* const vfrfile);
 
 #endif

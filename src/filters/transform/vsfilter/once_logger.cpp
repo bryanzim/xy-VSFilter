@@ -1,3 +1,3 @@
 #include "once_logger.h"
 
-int OnceLogger::s_entered[256] = {0};
+std::array<int, 256U> OnceLogger::s_entered{};

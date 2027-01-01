@@ -11,12 +11,13 @@
 class CAutoTiming
 {
 private:
-    const TCHAR* _szBlkName;
-    const int _level;
+    [[maybe_unused]] const TCHAR* _szBlkName;
+    [[maybe_unused]] const int _level;
     int _start;
     int _end;
+
 public:
-    CAutoTiming(const TCHAR* szBlkName, const int level = 15)
+    explicit CAutoTiming(const TCHAR* const szBlkName, const int level = 15)
         : _szBlkName(szBlkName), _level(level)
     {
         _start = GetTickCount();
@@ -26,7 +27,7 @@ public:
     ~CAutoTiming()
     {
         _end = GetTickCount();
-        DbgLog((LOG_TIMING, _level, TEXT("%s:(%d,%d)total %d ms"), _szBlkName, _start, _end, _end-_start));
+        DbgLog((LOG_TIMING, _level, TEXT("%s:(%d,%d)total %d ms"), _szBlkName, _start, _end, _end - _start));
     }
 };
 

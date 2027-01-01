@@ -1,4 +1,4 @@
-/* 
+/*
  *	Copyright (C) 2003-2006 Gabest
  *	http://www.gabest.org
  *
@@ -6,136 +6,139 @@
  *  it under the terms of the GNU General Public License as published by
  *  the Free Software Foundation; either version 2, or (at your option)
  *  any later version.
- *   
+ *
  *  This Program is distributed in the hope that it will be useful,
  *  but WITHOUT ANY WARRANTY; without even the implied warranty of
  *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
  *  GNU General Public License for more details.
- *   
+ *
  *  You should have received a copy of the GNU General Public License
  *  along with GNU Make; see the file COPYING.  If not, write to
- *  the Free Software Foundation, 675 Mass Ave, Cambridge, MA 02139, USA. 
+ *  the Free Software Foundation, 675 Mass Ave, Cambridge, MA 02139, USA.
  *  http://www.gnu.org/copyleft/gpl.html
  *
  */
 
-#pragma once 
+#pragma once
+
+#include <array>
 
 #ifndef PI
 #define PI (3.141592654f)
 #endif
 
-#define DegToRad(d) ((d)*PI/180.0)
-#define RadToDeg(r) ((r)*180.0/PI)
-#define Sgn(d) (IsZero(d) ? 0 : (d) > 0 ? 1 : -1)
-#define SgnPow(d, p) (IsZero(d) ? 0 : (pow(fabs(d), p) * Sgn(d)))
+#define DegToRad(d) ((d) * PI / 180.0)
+#define RadToDeg(r) ((r) * 180.0 / PI)
+#define Sgn(d) (IsZero(d) ? 0 : (d) > 0 ? 1 \
+                                        : -1)
+#define SgnPow(d, p) (IsZero(d) ? 0 : (std::pow(std::fabs(d), p) * Sgn(d)))
 
 class Vector
 {
 public:
-	float x, y, z;
+    float x, y, z;
 
-	Vector() {x = y = z = 0;}
-	Vector(float x, float y, float z);
-	void Set(float x, float y, float z);
+    explicit Vector() { x = y = z = 0; }
+    Vector(const float ax, const float ay, const float az);
+    void Set(const float ax, const float ay, const float az);
 
-	Vector Normal(Vector& a, Vector& b);
-	float Angle(Vector& a, Vector& b);
-	float Angle(Vector& a);
-	void Angle(float& u, float& v); // returns spherical coords in radian, -PI/2 <= u <= PI/2, -PI <= v <= PI
-	Vector Angle(); // does like prev., returns 'u' in 'ret.x', and 'v' in 'ret.y'
+    [[nodiscard]] Vector Normal(const Vector& a, const Vector& b) const;
+    [[nodiscard]] float Angle(const Vector& a, const Vector& b) const;
+    [[nodiscard]] float Angle(const Vector& a) const;
+    void Angle(float& u, float& v) const; // returns spherical coords in radian, -PI/2 <= u <= PI/2, -PI <= v <= PI
+    Vector Angle() const;                 // does like prev., returns 'u' in 'ret.x', and 'v' in 'ret.y'
 
-	Vector Unit();
-	Vector& Unitalize();
-	float Length();
-	float Sum(); // x + y + z
-	float CrossSum(); // xy + xz + yz
-	Vector Cross(); // xy, xz, yz
-	Vector Pow(float exp);
+    Vector Unit() const;
+    [[nodiscard]] Vector& Unitalize();
+    [[nodiscard]] float Length() const;
+    [[nodiscard]] float Sum() const;      // x + y + z
+    [[nodiscard]] float CrossSum() const; // xy + xz + yz
+    Vector Cross() const;                 // xy, xz, yz
+    [[nodiscard]] Vector Pow(const float exp) const;
 
-	Vector& Min(Vector& a);
-	Vector& Max(Vector& a);
-	Vector Abs();
+    [[nodiscard]] Vector& Min(const Vector& a);
+    [[nodiscard]] Vector& Max(const Vector& a);
+    Vector Abs() const;
 
-	Vector Reflect(Vector& n);
-	Vector Refract(Vector& n, float nFront, float nBack, float* nOut = NULL);
-	Vector Refract2(Vector& n, float nFrom, float nTo, float* nOut = NULL);
+    [[nodiscard]] Vector Reflect(const Vector& n) const;
+    [[nodiscard]] Vector Refract(const Vector& n, const float nFront, const float nBack, float* nOut = nullptr) const;
+    [[nodiscard]] Vector Refract2(const Vector& n, const float nFrom, const float nTo, float* nOut = nullptr) const;
 
-	Vector operator - ();
-	float& operator [] (int i);
+    [[nodiscard]] Vector operator-() const;
+    float& operator[](int i);
 
-	float operator | (Vector& v); // dot
-	Vector operator % (Vector& v); // cross
+    [[nodiscard]] float operator|(const Vector& v) const;  // dot
+    [[nodiscard]] Vector operator%(const Vector& v) const; // cross
 
-	bool operator == (const Vector& v) const;
-	bool operator != (const Vector& v) const;
+    [[nodiscard]] bool operator==(const Vector& v) const;
+    [[nodiscard]] bool operator!=(const Vector& v) const;
 
-	Vector operator + (float d);
-	Vector operator + (Vector& v);
-	Vector operator - (float d);
-	Vector operator - (Vector& v);
-	Vector operator * (float d);
-	Vector operator * (Vector& v);
-	Vector operator / (float d);
-	Vector operator / (Vector& v);
-	Vector& operator += (float d);
-	Vector& operator += (Vector& v);
-	Vector& operator -= (float d);
-	Vector& operator -= (Vector& v);
-	Vector& operator *= (float d);
-	Vector& operator *= (Vector& v);
-	Vector& operator /= (float d);
-	Vector& operator /= (Vector& v);
+    [[nodiscard]] Vector operator+(float d) const;
+    [[nodiscard]] Vector operator+(const Vector& v) const;
+    [[nodiscard]] Vector operator-(float d) const;
+    [[nodiscard]] Vector operator-(const Vector& v) const;
+    [[nodiscard]] Vector operator*(float d) const;
+    [[nodiscard]] Vector operator*(const Vector& v) const;
+    [[nodiscard]] Vector operator/(float d) const;
+    [[nodiscard]] Vector operator/(const Vector& v) const;
+    Vector& operator+=(float d);
+    Vector& operator+=(const Vector& v);
+    Vector& operator-=(float d);
+    Vector& operator-=(const Vector& v);
+    Vector& operator*=(float d);
+    Vector& operator*=(const Vector& v);
+    Vector& operator/=(float d);
+    Vector& operator/=(const Vector& v);
 };
 
 class Ray
 {
 public:
-	Vector p, d;
+    Vector p, d;
 
-	Ray() {}
-	Ray(Vector& p, Vector& d);
-	void Set(Vector& p, Vector& d);
+    explicit Ray() {}
+    Ray(const Vector& origin, const Vector& direction);
+    void Set(const Vector& origin, const Vector& direction);
 
-	float GetDistanceFrom(Ray& r); // r = plane
-	float GetDistanceFrom(Vector& v); // v = point
+    [[nodiscard]] float GetDistanceFrom(const Ray& r) const;    // r = plane
+    [[nodiscard]] float GetDistanceFrom(const Vector& v) const; // v = point
 
-	Vector operator [] (float t);
+    Vector operator[](float t) const;
 };
 
 class XForm
 {
-	class Matrix
-	{
-	public:
-		float mat[4][4];
+    class Matrix
+    {
+    public:
+        std::array<std::array<float, 4U>, 4U> mat{};
 
-		Matrix();
-		void Initalize();
+        explicit Matrix();
+        void Initalize();
 
-		Matrix operator * (Matrix& m);
-		Matrix& operator *= (Matrix& m);
-	} m;
+        [[nodiscard]] Matrix operator*(const Matrix& other) const;
+        Matrix& operator*=(const Matrix& other);
+    } m;
 
-	bool m_isWorldToLocal;
+    bool m_isWorldToLocal;
 
 public:
-	XForm() {}
-	XForm(Ray& r, Vector& s, bool isWorldToLocal = true);
+    explicit XForm() {}
+    XForm(const Ray& r, const Vector& s, const bool isWorldToLocal = true);
 
-	void Initalize();
-	void Initalize(Ray& r, Vector& s, bool isWorldToLocal = true);
+    void Initalize();
+    void Initalize(const Ray& r, const Vector& s, const bool isWorldToLocal = true);
 
-	void operator *= (Vector& s); // scale
-	void operator += (Vector& t); // translate
-	void operator <<= (Vector& r); // rotate
+    void operator*=(const Vector& s);  // scale
+    void operator+=(const Vector& t);  // translate
+    void operator<<=(const Vector& r); // rotate
 
-	void operator /= (Vector& s); // scale
-	void operator -= (Vector& t); // translate
-	void operator >>= (Vector& r); // rotate
+    void operator/=(const Vector& s);  // scale
+    void operator-=(const Vector& t);  // translate
+    void operator>>=(const Vector& r); // rotate
 
-//	transformations
-	Vector operator < (Vector& n); // normal
-	Vector operator << (Vector& v); // vector
-	Ray operator << (Ray& r); // ray
+    //	transformations
+    [[nodiscard]] Vector operator<(const Vector& n) const; // normal
+    Vector operator<<(const Vector& v) const;              // vector
+    Ray operator<<(const Ray& r) const;                    // ray
 };

@@ -23,35 +23,35 @@
 class CGolombBuffer
 {
 public:
-    CGolombBuffer(BYTE* pBuffer, int nSize);
+    CGolombBuffer(BYTE* const pBuffer, const int nSize);
     ~CGolombBuffer();
 
-    UINT64 BitRead(int nBits, bool fPeek = false);
+    [[nodiscard]] UINT64 BitRead(const int nBits, const bool fPeek = false);
     UINT64 UExpGolombRead();
     INT64 SExpGolombRead();
     void BitByteAlign();
 
-    inline BYTE ReadByte() { return (BYTE)BitRead(8); };
-    inline short ReadShort() { return (short)BitRead(16); };
-    inline DWORD ReadDword() { return (DWORD)BitRead(32); };
-    void ReadBuffer(BYTE* pDest, int nSize);
+    [[nodiscard]] inline BYTE ReadByte() { return static_cast<BYTE>(BitRead(8)); }
+    [[nodiscard]] inline short ReadShort() { return static_cast<short>(BitRead(16)); }
+    [[nodiscard]] inline DWORD ReadDword() { return static_cast<DWORD>(BitRead(32)); }
+    void ReadBuffer(BYTE* const pDest, int nSize);
 
     void Reset();
-    void Reset(BYTE* pNewBuffer, int nNewSize);
+    void Reset(BYTE* const pNewBuffer, const int nNewSize);
 
-    void SetSize(int nValue) { m_nSize = nValue; };
-    int GetSize() const { return m_nSize; };
-    int RemainingSize() const { return m_nSize - m_nBitPos; };
-    bool IsEOF() const { return m_nBitPos >= m_nSize; };
-    int GetPos();
-    BYTE* GetBufferPos() { return m_pBuffer + m_nBitPos; };
+    void SetSize(const int nValue) { m_nSize = nValue; }
+    [[nodiscard]] int GetSize() const { return m_nSize; }
+    [[nodiscard]] int RemainingSize() const { return m_nSize - m_nBitPos; }
+    [[nodiscard]] bool IsEOF() const { return m_nBitPos >= m_nSize; }
+    [[nodiscard]] int GetPos();
+    [[nodiscard]] BYTE* GetBufferPos() { return m_pBuffer + m_nBitPos; }
 
-    void SkipBytes(int nCount);
+    void SkipBytes(const int nCount);
 
 private:
     BYTE* m_pBuffer;
-    int   m_nSize;
-    int   m_nBitPos;
-    int   m_bitlen;
+    int m_nSize;
+    int m_nBitPos;
+    int m_bitlen;
     INT64 m_bitbuff;
 };

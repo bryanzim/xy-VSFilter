@@ -7,11 +7,12 @@
 
 SubpixelPositionControler SubpixelPositionControler::s_subpixel_position_controler;
 
-SubpixelPositionControler::SUBPIXEL_LEVEL SubpixelPositionControler::SetSubpixelLevel( SUBPIXEL_LEVEL subpixel_level )
+[[nodiscard]] SubpixelPositionControler::SUBPIXEL_LEVEL SubpixelPositionControler::SetSubpixelLevel(const SUBPIXEL_LEVEL subpixel_level)
+
 {
-    if(subpixel_level!=_subpixel_level)
+    if (subpixel_level != _subpixel_level)
     {
-        switch(subpixel_level)
+        switch (subpixel_level)
         {
         case NONE:
             _subpixel_mask = NONE_MASK;
@@ -27,6 +28,8 @@ SubpixelPositionControler::SUBPIXEL_LEVEL SubpixelPositionControler::SetSubpixel
             break;
         case EIGHT_X_EIGHT_INTERPOLATE:
             _subpixel_mask = EIGHT_X_EIGHT_INTERPOLATE_MASK;
+            break;
+        case MAX_COUNT:
             break;
         }
         _subpixel_level = subpixel_level;

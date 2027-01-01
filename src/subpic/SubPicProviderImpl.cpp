@@ -23,61 +23,61 @@
 
 #include "stdafx.h"
 #include "SubPicProviderImpl.h"
-#include "../DSUtil/DSUtil.h"
+#include "../dsutil/DSUtil.h"
 
 //
 // CSubPicProviderImpl
 //
 
-CSubPicProviderImpl::CSubPicProviderImpl(CCritSec* pLock)
-    : CUnknown(NAME("CSubPicProviderImpl"), NULL)
-    , m_pLock(pLock)
+CSubPicProviderImpl::CSubPicProviderImpl(CCritSec* const pLock)
+    : CUnknown(NAME("CSubPicProviderImpl"), nullptr), m_pLock(pLock)
 {
 }
 
 CSubPicProviderImpl::~CSubPicProviderImpl()
+
 {
 }
 
-STDMETHODIMP CSubPicProviderImpl::NonDelegatingQueryInterface(REFIID riid, void** ppv)
+[[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP CSubPicProviderImpl::NonDelegatingQueryInterface(REFIID riid, void** ppv)
 {
-    return
-        QI(ISubPicProvider)
-        QI(ISubPicProviderEx)
-        __super::NonDelegatingQueryInterface(riid, ppv);
+    return QI(ISubPicProvider)
+        QI(ISubPicProviderEx) __super::NonDelegatingQueryInterface(riid, ppv);
 }
 
 // ISubPicProvider
 
-STDMETHODIMP CSubPicProviderImpl::Lock()
+[[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP CSubPicProviderImpl::Lock()
 {
     return m_pLock ? m_pLock->Lock(), S_OK : E_FAIL;
 }
 
-STDMETHODIMP CSubPicProviderImpl::Unlock()
+[[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP CSubPicProviderImpl::Unlock()
 {
     return m_pLock ? m_pLock->Unlock(), S_OK : E_FAIL;
 }
 
 // ISubPicProviderEx
 
-STDMETHODIMP_(VOID) CSubPicProviderImpl::GetStartStop( POSITION pos, double fps, /*out*/REFERENCE_TIME& start, /*out*/REFERENCE_TIME& stop )
+DECLSPEC_NOTHROW STDMETHODIMP_(VOID) CSubPicProviderImpl::GetStartStop(POSITION pos, const double fps, /*out*/ REFERENCE_TIME& start, /*out*/ REFERENCE_TIME& stop)
 {
     start = GetStart(pos, fps);
     stop = GetStop(pos, fps);
 }
 
-STDMETHODIMP CSubPicProviderImpl::RenderEx( SubPicDesc& spd, REFERENCE_TIME rt, double fps, CAtlList<CRect>& rectList )
+[[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP CSubPicProviderImpl::RenderEx(SubPicDesc& spd, const REFERENCE_TIME rt, const double fps, CAtlList<CRect>& rectList)
 {
     CRect cRect;
-    HRESULT hr = Render(spd, rt, fps, cRect);
-    if(SUCCEEDED(hr))
+    const HRESULT hr{ Render(spd, rt, fps, cRect) };
+    if (SUCCEEDED(hr))
+    {
         rectList.AddTail(cRect);
+    }
     return hr;
 }
 
-STDMETHODIMP_(bool) CSubPicProviderImpl::IsColorTypeSupported( int type )
-{
-    return type==MSP_RGBA;
-}
+[[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP_(bool) CSubPicProviderImpl::IsColorTypeSupported(const int type)
 
+{
+    return type == MSP_RGBA;
+}

@@ -23,28 +23,35 @@
 
 #include "vsfilter_config.h"
 
-#include "../DSUtil/SharedInclude.h"
-#define WIN32_LEAN_AND_MEAN		// Exclude rarely-used stuff from Windows headers
-#define _ATL_CSTRING_EXPLICIT_CONSTRUCTORS	// some CString constructors will be explicit
+#include "../dsutil/SharedInclude.h"
+#define WIN32_LEAN_AND_MEAN                // Exclude rarely-used stuff from Windows headers
+#define _ATL_CSTRING_EXPLICIT_CONSTRUCTORS // some CString constructors will be explicit
 
 #ifndef VC_EXTRALEAN
-#define VC_EXTRALEAN		// Exclude rarely-used stuff from Windows headers
+#define VC_EXTRALEAN // Exclude rarely-used stuff from Windows headers
 #endif
 
 #include <afx.h>
-#include <afxwin.h>         // MFC core and standard components
+#include <cctype>
+#include <cmath>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <cwchar>
+#include <afxwin.h> // MFC core and standard components
 
 #include "../../include/stdafx_common_dshow.h"
-#include "../DSUtil/DSUtil.h"
+#include "../dsutil/DSUtil.h"
 
 #ifdef LINUX
 #include <pmmintrin.h>
 #else
-#include<intrin.h>
+#include <intrin.h>
 #endif
 
 #include "xy_logger.h"
-#include "XySubRenderIntf.h"
+#include "../filters/transform/vsfilter/XySubRenderIntf.h"
 #include "ISubPic.h"
 #include "MemSubPic.h"
 #include "IDirectVobSubXy.h"

@@ -1,5 +1,5 @@
 #pragma once
 
-extern void CSSkey1(int varient, byte const *challenge, byte *key);
-extern void CSSkey2(int varient, byte const *challenge, byte *key);
-extern void CSSbuskey(int varient, byte const *challenge, byte *key);
+extern void CSSkey1(const int varient, const byte* const challenge, byte* const key);
+extern void CSSkey2(const int varient, const byte* const challenge, byte* const key);
+extern void CSSbuskey(const int varient, const byte* const challenge, byte* const key);

@@ -10,34 +10,36 @@
 // CClipperPaintMachine
 //
 
-void CClipperPaintMachine::Paint(SharedPtrGrayImage2 *output)
+void CClipperPaintMachine::Paint(SharedPtrGrayImage2* output)
 {
     ASSERT(output);
-    if (m_clipper!=NULL)
+    if (m_clipper != nullptr)
     {
-        ClipperAlphaMaskCacheKey key(m_clipper);
+        ClipperAlphaMaskCacheKey key{ m_clipper };
         key.UpdateHashValue();
-        ClipperAlphaMaskMruCache * cache = CacheManager::GetClipperAlphaMaskMruCache();
-        POSITION pos = cache->Lookup(key);
-        if( pos!=NULL )
+        ClipperAlphaMaskMruCache* const cache{ CacheManager::GetClipperAlphaMaskMruCache() };
+        const POSITION pos{ cache->Lookup(key) };
+        if (pos != nullptr)
         {
             *output = cache->GetAt(pos);
-            cache->UpdateCache(pos);
+            static_cast<void>(cache->UpdateCache(pos));
         }
         else
         {
             (*output).reset(m_clipper->Paint());
-            cache->UpdateCache(key, *output);
+            static_cast<void>(cache->UpdateCache(key, *output));
         }
     }
 }
 
-CRect CClipperPaintMachine::CalcDirtyRect()
+[[nodiscard]] CRect CClipperPaintMachine::CalcDirtyRect()
 {
-    return CRect(0,0,INT_MAX, INT_MAX);//fix me: not a decent state machine yet
+    // Unbounded: legacy lines moved into a target's left or top bar have negative
+    // coordinates. Masked clips are bounded by their alpha mask when drawn.
+    return CRect(INT_MIN, INT_MIN, INT_MAX, INT_MAX); // fix me: not a decent state machine yet
 }
 
-const ClipperAlphaMaskCacheKey& CClipperPaintMachine::GetHashKey()
+[[nodiscard]] const ClipperAlphaMaskCacheKey& CClipperPaintMachine::GetHashKey()
 {
     return m_hash_key;
 }

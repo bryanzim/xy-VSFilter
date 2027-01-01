@@ -4,40 +4,34 @@
 //////////////////////////////////////////////////////////////////////////
 //
 // SimpleSubPicWrapper
-// 
+//
 
-SimpleSubPicWrapper::SimpleSubPicWrapper( ISubPicEx * inner_obj )
-    : CUnknown(NAME("SimpleSubPicWrapper"), NULL)
-    , m_inner_obj(inner_obj)
+SimpleSubPicWrapper::SimpleSubPicWrapper(ISubPicEx* const inner_obj)
+    : CUnknown(NAME("SimpleSubPicWrapper"), nullptr), m_inner_obj(inner_obj)
 {
-
 }
 
-SimpleSubPicWrapper::SimpleSubPicWrapper( ISubPic* inner_obj )
-    : CUnknown(NAME("SimpleSubPicWrapper"), NULL)
-    , m_inner_obj2(inner_obj)
+SimpleSubPicWrapper::SimpleSubPicWrapper(ISubPic* const inner_obj)
+    : CUnknown(NAME("SimpleSubPicWrapper"), nullptr), m_inner_obj2(inner_obj)
 {
-    
 }
 
-STDMETHODIMP SimpleSubPicWrapper::NonDelegatingQueryInterface( REFIID riid, void** ppv )
+[[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP SimpleSubPicWrapper::NonDelegatingQueryInterface(REFIID riid, void** ppv)
 {
-    return
-        QI(ISimpleSubPic)
-        __super::NonDelegatingQueryInterface(riid, ppv);    
+    return QI(ISimpleSubPic) __super::NonDelegatingQueryInterface(riid, ppv);
 }
 
-STDMETHODIMP SimpleSubPicWrapper::AlphaBlt(SubPicDesc* target)
+[[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP SimpleSubPicWrapper::AlphaBlt(SubPicDesc* target)
 {
     if (m_inner_obj)
     {
         CAtlList<const CRect> rect_list;
         m_inner_obj->GetDirtyRects(rect_list);
 
-        POSITION pos = rect_list.GetHeadPosition();
-        while(pos!=NULL)
+        POSITION pos{ rect_list.GetHeadPosition() };
+        while (pos != nullptr)
         {
-            const CRect& rect = rect_list.GetNext(pos);
+            const CRect& rect{ rect_list.GetNext(pos) };
             m_inner_obj->AlphaBlt(rect, rect, target);
         }
     }

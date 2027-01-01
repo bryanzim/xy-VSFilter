@@ -20,20 +20,20 @@
 
 #pragma once
 
-typedef enum {
-    NALU_TYPE_SLICE    = 1,
-    NALU_TYPE_DPA      = 2,
-    NALU_TYPE_DPB      = 3,
-    NALU_TYPE_DPC      = 4,
-    NALU_TYPE_IDR      = 5,
-    NALU_TYPE_SEI      = 6,
-    NALU_TYPE_SPS      = 7,
-    NALU_TYPE_PPS      = 8,
-    NALU_TYPE_AUD      = 9,
-    NALU_TYPE_EOSEQ    = 10,
+using NALU_TYPE = enum {
+    NALU_TYPE_SLICE = 1,
+    NALU_TYPE_DPA = 2,
+    NALU_TYPE_DPB = 3,
+    NALU_TYPE_DPC = 4,
+    NALU_TYPE_IDR = 5,
+    NALU_TYPE_SEI = 6,
+    NALU_TYPE_SPS = 7,
+    NALU_TYPE_PPS = 8,
+    NALU_TYPE_AUD = 9,
+    NALU_TYPE_EOSEQ = 10,
     NALU_TYPE_EOSTREAM = 11,
-    NALU_TYPE_FILL     = 12
-} NALU_TYPE;
+    NALU_TYPE_FILL = 12
+};
 
 class CH264Nalu
 {
@@ -42,8 +42,8 @@ private:
     int nal_reference_idc;   //! NALU_PRIORITY_xxxx
     NALU_TYPE nal_unit_type; //! NALU_TYPE_xxxx
 
-    int m_nNALStartPos;      //! NALU start (including startcode / size)
-    int m_nNALDataPos;       //! Useful part
+    int m_nNALStartPos; //! NALU start (including startcode / size)
+    int m_nNALDataPos;  //! Useful part
 
     BYTE* m_pBuffer;
     int m_nCurPos;
@@ -51,31 +51,32 @@ private:
     int m_nSize;
     int m_nNALSize;
 
-    bool MoveToNextAnnexBStartcode();
-    bool MoveToNextRTPStartcode();
+    [[nodiscard]] bool MoveToNextAnnexBStartcode();
+    [[nodiscard]] bool MoveToNextRTPStartcode();
 
 public:
-    CH264Nalu() :
-        forbidden_bit(0),
-        nal_reference_idc(0),
-        nal_unit_type() {
-        SetBuffer(NULL, 0, 0);
+    explicit CH264Nalu() : forbidden_bit(0),
+                           nal_reference_idc(0),
+                           nal_unit_type()
+    {
+        SetBuffer(nullptr, 0, 0);
     }
 
-    NALU_TYPE GetType() const { return nal_unit_type; };
-    bool IsRefFrame() const { return (nal_reference_idc != 0); };
+    [[nodiscard]] NALU_TYPE GetType() const { return nal_unit_type; }
+    [[nodiscard]] bool IsRefFrame() const { return (nal_reference_idc != 0); }
 
-    int GetDataLength() const { return m_nCurPos - m_nNALDataPos; };
-    BYTE* GetDataBuffer() { return m_pBuffer + m_nNALDataPos; };
-    int GetRoundedDataLength() const {
-        int nSize = m_nCurPos - m_nNALDataPos;
+    [[nodiscard]] int GetDataLength() const { return m_nCurPos - m_nNALDataPos; }
+    [[nodiscard]] BYTE* GetDataBuffer() { return m_pBuffer + m_nNALDataPos; }
+    [[nodiscard]] int GetRoundedDataLength() const
+    {
+        const int nSize{ m_nCurPos - m_nNALDataPos };
         return nSize + 128 - (nSize % 128);
     }
 
-    int GetLength() const { return m_nCurPos - m_nNALStartPos; };
-    BYTE* GetNALBuffer() { return m_pBuffer + m_nNALStartPos; };
-    bool IsEOF() const { return m_nCurPos >= m_nSize; };
+    [[nodiscard]] int GetLength() const { return m_nCurPos - m_nNALStartPos; }
+    [[nodiscard]] BYTE* GetNALBuffer() { return m_pBuffer + m_nNALStartPos; }
+    [[nodiscard]] bool IsEOF() const { return m_nCurPos >= m_nSize; }
 
-    void SetBuffer(BYTE* pBuffer, int nSize, int nNALSize);
-    bool ReadNext();
+    void SetBuffer(BYTE* const pBuffer, const int nSize, const int nNALSize);
+    [[nodiscard]] bool ReadNext();
 };

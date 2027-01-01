@@ -6,55 +6,57 @@
 #include <atlcoll.h>
 #include <boost/shared_ptr.hpp>
 #include "xy_bitmap.h"
+#include <array>
 
 class OverlayPaintMachine;
-typedef ::boost::shared_ptr<OverlayPaintMachine> SharedPtrOverlayPaintMachine;
+using SharedPtrOverlayPaintMachine = ::boost::shared_ptr<OverlayPaintMachine>;
 
 class CClipperPaintMachine;
-typedef ::boost::shared_ptr<CClipperPaintMachine> SharedPtrCClipperPaintMachine;
+using SharedPtrCClipperPaintMachine = ::boost::shared_ptr<CClipperPaintMachine>;
 
 class DrawItemHashKey;
-typedef ::boost::shared_ptr<DrawItemHashKey> SharedPtrDrawItemHashKey;
+using SharedPtrDrawItemHashKey = ::boost::shared_ptr<DrawItemHashKey>;
 
 struct DrawItem
 {
 public:
-    SharedPtrOverlayPaintMachine  overlay_paint_machine;
+    SharedPtrOverlayPaintMachine overlay_paint_machine;
     CRect clip_rect;
     SharedPtrCClipperPaintMachine clipper;
-    int   xsub;
-    int   ysub;
-    DWORD switchpts[6];
-    bool  fBody;
-    bool  fBorder;
+    int xsub;
+    int ysub;
+    std::array<DWORD, 6U> switchpts{};
+    bool fBody;
+    bool fBorder;
 
-    bool  use_addition_draw;
+    bool use_addition_draw;
 
     SharedPtrDrawItemHashKey m_key;
+
 public:
     CRectCoor2 GetDirtyRect();
-    static CRectCoor2 Draw        ( XyBitmap *bitmap, DrawItem& draw_item, const CRectCoor2& clip_rect );
-    static CRectCoor2 AlphaBltDraw( XyBitmap *bitmap, DrawItem& draw_item, const CRectCoor2& clip_rect );
-    static CRectCoor2 AdditionDraw( XyBitmap *bitmap, DrawItem& draw_item, const CRectCoor2& clip_rect );
-    const SharedPtrDrawItemHashKey& GetHashKey();
+    [[nodiscard]] static CRectCoor2 Draw(XyBitmap* const bitmap, DrawItem& draw_item, const CRectCoor2& clip_rect);
+    [[nodiscard]] static CRectCoor2 AlphaBltDraw(XyBitmap* const bitmap, DrawItem& draw_item, const CRectCoor2& clip_rect);
+    [[nodiscard]] static CRectCoor2 AdditionDraw(XyBitmap* const bitmap, DrawItem& draw_item, const CRectCoor2& clip_rect);
+    [[nodiscard]] const SharedPtrDrawItemHashKey& GetHashKey();
 
-    static DrawItem* CreateDrawItem(const SharedPtrOverlayPaintMachine& overlay_paint_machine,
-        const CRect& clipRect,
-        const SharedPtrCClipperPaintMachine &clipper,
-        int xsub, int ysub,
-        const DWORD* switchpts, bool fBody, bool fBorder);
+    [[nodiscard]] static DrawItem* CreateDrawItem(const SharedPtrOverlayPaintMachine& overlay_paint_machine,
+                                                  const CRect& clipRect,
+                                                  const SharedPtrCClipperPaintMachine& clipper,
+                                                  const int xsub, const int ysub,
+                                                  const DWORD* const switchpts, const bool fBody, const bool fBorder);
 };
 
-typedef ::boost::shared_ptr<DrawItem> SharedPtrDrawItem;
+using SharedPtrDrawItem = ::boost::shared_ptr<DrawItem>;
 
-typedef CAtlList<DrawItem> DrawItemList;
+using DrawItemList = CAtlList<DrawItem>;
 
-typedef CAtlList<DrawItemList> DrawItemListList;
+using DrawItemListList = CAtlList<DrawItemList>;
 
 
 struct CompositeDrawItem;
-typedef CAtlList<CompositeDrawItem> CompositeDrawItemList;
-typedef CAtlList<CompositeDrawItemList> CompositeDrawItemListList;
+using CompositeDrawItemList = CAtlList<CompositeDrawItem>;
+using CompositeDrawItemListList = CAtlList<CompositeDrawItemList>;
 
 struct CompositeDrawItem
 {
@@ -62,10 +64,11 @@ public:
     SharedPtrDrawItem shadow;
     SharedPtrDrawItem outline;
     SharedPtrDrawItem body;
-public:
-    static CRectCoor2 GetDirtyRect( CompositeDrawItem& item );
 
-    static void Draw(XySubRenderFrame**output, CompositeDrawItemListList& compDrawItemListList);
+public:
+    static CRectCoor2 GetDirtyRect(CompositeDrawItem& item);
+
+    static void Draw(XySubRenderFrame** output, CompositeDrawItemListList& compDrawItemListList);
 };
 
 struct GroupedDrawItems
@@ -73,10 +76,11 @@ struct GroupedDrawItems
 public:
     CAtlList<SharedPtrDrawItem> draw_item_list;
     CRectCoor2 clip_rect;
-public:
-    void Draw(SharedPtrXyBitmap *bitmap, int *bitmap_identity_num);
 
-    void CreateHashKey(GroupedDrawItemsHashKey *key);
+public:
+    void Draw(SharedPtrXyBitmap* bitmap, int* bitmap_identity_num);
+
+    void CreateHashKey(GroupedDrawItemsHashKey* const key);
 };
 
 #endif // __DRAW_ITEM_21D18040_C396_4CA5_BFCE_5616A63F2C56_H__

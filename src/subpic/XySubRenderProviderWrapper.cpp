@@ -2,21 +2,17 @@
 #include "XySubRenderProviderWrapper.h"
 
 #if ENABLE_XY_LOG_RENDERER_REQUEST2
-#  define TRACE_RENDERER_REQUEST(msg) XY_LOG_TRACE(msg)
-#  define TRACE_RENDERER_REQUEST_TIMING(msg) XY_AUTO_TIMING(msg)
+#define TRACE_RENDERER_REQUEST(msg) XY_LOG_TRACE(msg)
+#define TRACE_RENDERER_REQUEST_TIMING(msg) XY_AUTO_TIMING(msg)
 #else
-#  define TRACE_RENDERER_REQUEST(msg)
-#  define TRACE_RENDERER_REQUEST_TIMING(msg)
+#define TRACE_RENDERER_REQUEST(msg)
+#define TRACE_RENDERER_REQUEST_TIMING(msg)
 #endif
 
-XySubRenderProviderWrapper::XySubRenderProviderWrapper( ISubPicProviderEx *provider
-    , HRESULT* phr/*=NULL*/ )
-    : CUnknown(NAME("XySubRenderProviderWrapper"), NULL, phr)
-    , m_provider(provider)
-    , m_consumer(NULL)
-    , m_use_dst_alpha(false)
+XySubRenderProviderWrapper::XySubRenderProviderWrapper(ISubPicProviderEx* const provider, HRESULT* phr /*=NULL*/)
+    : CUnknown(NAME("XySubRenderProviderWrapper"), nullptr, phr), m_consumer(nullptr), m_provider(provider), m_use_dst_alpha(false)
 {
-    HRESULT hr = NOERROR;
+    HRESULT hr{ NOERROR };
     if (!provider)
     {
         hr = E_INVALIDARG;
@@ -28,16 +24,14 @@ XySubRenderProviderWrapper::XySubRenderProviderWrapper( ISubPicProviderEx *provi
     }
 }
 
-STDMETHODIMP XySubRenderProviderWrapper::NonDelegatingQueryInterface( REFIID riid, void** ppv )
+[[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP XySubRenderProviderWrapper::NonDelegatingQueryInterface(REFIID riid, void** ppv)
 {
-    return
-        QI(IXySubRenderProvider)
-        __super::NonDelegatingQueryInterface(riid, ppv);
+    return QI(IXySubRenderProvider) __super::NonDelegatingQueryInterface(riid, ppv);
 }
 
-STDMETHODIMP XySubRenderProviderWrapper::Connect( IXyOptions *consumer )
+[[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP XySubRenderProviderWrapper::Connect(IXyOptions* consumer)
 {
-    HRESULT hr = NOERROR;
+    HRESULT hr{ NOERROR };
     if (consumer)
     {
         hr = m_consumer != consumer ? S_OK : S_FALSE;
@@ -50,44 +44,43 @@ STDMETHODIMP XySubRenderProviderWrapper::Connect( IXyOptions *consumer )
     return hr;
 }
 
-STDMETHODIMP XySubRenderProviderWrapper::RequestFrame( IXySubRenderFrame**subRenderFrame, REFERENCE_TIME now  )
+[[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP XySubRenderProviderWrapper::RequestFrame(IXySubRenderFrame** subRenderFrame, const REFERENCE_TIME now)
 {
     ASSERT(m_consumer);
     double fps;
     CheckPointer(subRenderFrame, E_POINTER);
-    *subRenderFrame = NULL;
+    *subRenderFrame = nullptr;
 
-    HRESULT hr = m_consumer->XyGetDouble(DirectVobSubXyOptions::DOUBLE_FPS, &fps);
+    HRESULT hr{ m_consumer->XyGetDouble(DirectVobSubXyOptions::DOUBLE_FPS, &fps) };
     if (FAILED(hr))
     {
-        XY_LOG_ERROR("Failed to get fps. "<<XY_LOG_VAR_2_STR(hr));
+        XY_LOG_ERROR("Failed to get fps. " << XY_LOG_VAR_2_STR(hr));
         return hr;
     }
 
-    CRect output_rect, subtitle_target_rect;
+    const CRect output_rect;
     CSize original_video_size;
-    bool use_dst_alpha = false;
+    bool use_dst_alpha{ false };
     ASSERT(m_consumer);
     hr = m_consumer->XyGetSize(DirectVobSubXyOptions::SIZE_ORIGINAL_VIDEO, &original_video_size);
     ASSERT(SUCCEEDED(hr));
     hr = m_consumer->XyGetBool(DirectVobSubXyOptions::BOOL_SUB_FRAME_USE_DST_ALPHA, &use_dst_alpha);
 
-    if (m_original_video_size!=original_video_size
-        || m_use_dst_alpha!=use_dst_alpha)
+    if ((m_original_video_size != original_video_size) || (m_use_dst_alpha != use_dst_alpha))
     {
-        if (m_use_dst_alpha==use_dst_alpha)
+        if (m_use_dst_alpha == use_dst_alpha)
         {
-            XY_LOG_WARN("Original video size changed from "<<m_original_video_size<<" to "<<original_video_size);
+            XY_LOG_WARN("Original video size changed from " << m_original_video_size << " to " << original_video_size);
         }
         else
         {
-            XY_LOG_INFO("'Use dst alpha' option changed from "<<m_use_dst_alpha<<" to "<<use_dst_alpha);
+            XY_LOG_INFO("'Use dst alpha' option changed from " << m_use_dst_alpha << " to " << use_dst_alpha);
         }
-        Invalidate();
+        static_cast<void>(Invalidate());
         m_original_video_size = original_video_size;
         m_use_dst_alpha = use_dst_alpha;
     }
-    if(!m_pSubPic)
+    if (!m_pSubPic)
     {
         if (!m_allocator)
         {
@@ -95,19 +88,19 @@ STDMETHODIMP XySubRenderProviderWrapper::RequestFrame( IXySubRenderFrame**subRen
         }
     }
 
-    POSITION pos = m_provider->GetStartPosition(now, fps);
+    const POSITION pos{ m_provider->GetStartPosition(now, fps) };
     if (!pos)
     {
         return S_FALSE;
     }
-    REFERENCE_TIME start = m_provider->GetStart(pos, fps);
-    REFERENCE_TIME stop = m_provider->GetStop(pos, fps); //fixme: have to get start stop twice
-    if (!(start <= now && now < stop))
+    const REFERENCE_TIME start{ m_provider->GetStart(pos, fps) };
+    const REFERENCE_TIME stop{ m_provider->GetStop(pos, fps) }; // fixme: have to get start stop twice
+    if (!((start <= now) && (now < stop)))
     {
         return S_FALSE;
     }
 
-    hr = Render( now, pos, fps );
+    hr = Render(now, pos, fps);
     if (FAILED(hr))
     {
         return hr;
@@ -121,62 +114,64 @@ STDMETHODIMP XySubRenderProviderWrapper::RequestFrame( IXySubRenderFrame**subRen
     return hr;
 }
 
-HRESULT XySubRenderProviderWrapper::Render( REFERENCE_TIME now, POSITION pos, double fps )
+[[nodiscard]] HRESULT XySubRenderProviderWrapper::Render(const REFERENCE_TIME now, POSITION pos, const double fps)
 {
-    if(m_pSubPic && m_pSubPic->GetStart() <= now && now < m_pSubPic->GetStop())
+    if (m_pSubPic && (m_pSubPic->GetStart() <= now) && (now < m_pSubPic->GetStop()))
     {
         return S_OK;
     }
-    HRESULT hr = E_FAIL;
+    HRESULT hr{ E_FAIL };
 
-    //should always re-alloc one for the old be in used by the consumer
-    m_pSubPic = NULL;
+    // should always re-alloc one for the old be in used by the consumer
+    m_pSubPic = nullptr;
     ASSERT(m_allocator);
-    if(FAILED(m_allocator->AllocDynamicEx(&m_pSubPic))) {
+    if (FAILED(m_allocator->AllocDynamicEx(&m_pSubPic)))
+    {
         XY_LOG_ERROR("Failed to allocate subpic");
         return E_FAIL;
     }
     ASSERT(m_pSubPic);
 
-    if(FAILED(m_provider->Lock())) {
+    if (FAILED(m_provider->Lock()))
+    {
         return hr;
     }
 
-    CMemSubPic * mem_subpic = dynamic_cast<CMemSubPic*>((ISubPicEx *)m_pSubPic);
+    CMemSubPic* const mem_subpic{ dynamic_cast<CMemSubPic*>(static_cast<ISubPicEx*>(m_pSubPic)) };
     ASSERT(mem_subpic);
     SubPicDesc spd;
-    if(SUCCEEDED(m_pSubPic->Lock(spd)))
+    if (SUCCEEDED(m_pSubPic->Lock(spd)))
     {
         CAtlList<CRect> rectList;
-        DWORD color = 0xFF000000;
-        if(SUCCEEDED(m_pSubPic->ClearDirtyRect(color)))
+        const DWORD color{ 0xFF000000U };
+        if (SUCCEEDED(m_pSubPic->ClearDirtyRect(color)))
         {
             hr = m_provider->RenderEx(spd, now, fps, rectList);
 
             if (!m_provider->IsAnimated(pos))
             {
-                REFERENCE_TIME start = m_provider->GetStart(pos, fps);
-                REFERENCE_TIME stop = m_provider->GetStop(pos, fps);
-                XY_LOG_TRACE(XY_LOG_VAR_2_STR(start)<<XY_LOG_VAR_2_STR(stop));
+                const REFERENCE_TIME start{ m_provider->GetStart(pos, fps) };
+                const REFERENCE_TIME stop{ m_provider->GetStop(pos, fps) };
+                XY_LOG_TRACE(XY_LOG_VAR_2_STR(start) << XY_LOG_VAR_2_STR(stop));
                 m_pSubPic->SetStart(start);
                 m_pSubPic->SetStop(stop);
             }
             else
             {
                 m_pSubPic->SetStart(now);
-                m_pSubPic->SetStop(now+1);
+                m_pSubPic->SetStop(now + 1);
             }
         }
         else
         {
-            rectList.AddHead(CRect(CPoint(0,0),m_original_video_size));
+            rectList.AddHead(CRect(CPoint(0, 0), m_original_video_size));
             XY_LOG_ERROR("Failed to clear subpic!");
         }
         hr = m_pSubPic->UnlockEx(&rectList);
         ASSERT(SUCCEEDED(hr));
         if (FAILED(hr))
         {
-            XY_LOG_ERROR("Failed to unlock subpic. "<<XY_LOG_VAR_2_STR(hr));
+            XY_LOG_ERROR("Failed to unlock subpic. " << XY_LOG_VAR_2_STR(hr));
         }
         CRect dirty_rect;
         hr = m_pSubPic->GetDirtyRect(&dirty_rect);
@@ -185,11 +180,11 @@ HRESULT XySubRenderProviderWrapper::Render( REFERENCE_TIME now, POSITION pos, do
         {
             if (!m_use_dst_alpha)
             {
-                hr = mem_subpic->FlipAlphaValue(dirty_rect);//fixme: mem_subpic.type is now MSP_RGBA_F, not MSP_RGBA
+                hr = mem_subpic->FlipAlphaValue(dirty_rect); // fixme: mem_subpic.type is now MSP_RGBA_F, not MSP_RGBA
                 ASSERT(SUCCEEDED(hr));
                 if (FAILED(hr))
                 {
-                    XY_LOG_ERROR("Failed. "<<XY_LOG_VAR_2_STR(hr));
+                    XY_LOG_ERROR("Failed. " << XY_LOG_VAR_2_STR(hr));
                     return hr;
                 }
             }
@@ -203,40 +198,41 @@ HRESULT XySubRenderProviderWrapper::Render( REFERENCE_TIME now, POSITION pos, do
     m_provider->Unlock();
     if (hr == S_OK)
     {
-        CRect video_rect(CPoint(0,0), m_original_video_size);
+        const CRect video_rect(CPoint(0, 0), m_original_video_size);
         m_xy_sub_render_frame = DEBUG_NEW XySubRenderFrameWrapper(mem_subpic, video_rect, video_rect, now, &hr);
     }
     else
     {
-        m_xy_sub_render_frame = NULL;
+        m_xy_sub_render_frame = nullptr;
     }
     return hr;
 }
 
-HRESULT XySubRenderProviderWrapper::ResetAllocator()
+[[nodiscard]] HRESULT XySubRenderProviderWrapper::ResetAllocator()
 {
-    const int MAX_SUBPIC_QUEUE_LENGTH = 1;
+    const int MAX_SUBPIC_QUEUE_LENGTH{ 1 };
 
     m_allocator = DEBUG_NEW CPooledSubPicAllocator(MSP_RGB32, m_original_video_size, MAX_SUBPIC_QUEUE_LENGTH + 1);
     ASSERT(m_allocator);
 
     m_allocator->SetCurSize(m_original_video_size);
-    m_allocator->SetCurVidRect(CRect(CPoint(0,0),m_original_video_size));
+    m_allocator->SetCurVidRect(CRect(CPoint(0, 0), m_original_video_size));
     return S_OK;
 }
 
-STDMETHODIMP XySubRenderProviderWrapper::Invalidate( REFERENCE_TIME rtInvalidate /*= -1*/ )
+[[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP XySubRenderProviderWrapper::Invalidate(const REFERENCE_TIME rtInvalidate /*= -1*/)
 {
-    if (m_pSubPic )
+    if (m_pSubPic)
     {
-        if (m_pSubPic->GetStart()>=rtInvalidate) {
-            m_pSubPic = NULL;
+        if (m_pSubPic->GetStart() >= rtInvalidate)
+        {
+            m_pSubPic = nullptr;
 
-            //fix me: important!
-            m_xy_sub_render_frame = NULL;
-            m_allocator = NULL;
+            // fix me: important!
+            m_xy_sub_render_frame = nullptr;
+            m_allocator = nullptr;
         }
-        else if (m_pSubPic->GetStop()>rtInvalidate)
+        else if (m_pSubPic->GetStop() > rtInvalidate)
         {
             m_pSubPic->SetStop(rtInvalidate);
         }
@@ -248,18 +244,10 @@ STDMETHODIMP XySubRenderProviderWrapper::Invalidate( REFERENCE_TIME rtInvalidate
 //
 // XySubRenderProviderWrapper2
 //
-XySubRenderProviderWrapper2::XySubRenderProviderWrapper2( ISubPicProviderEx2 *provider
-    , HRESULT* phr/*=NULL*/ )
-    : CUnknown(NAME("XySubRenderProviderWrapper2"), NULL, phr)
-    , m_provider(provider)
-    , m_consumer(NULL)
-    , m_start(0), m_stop(0)
-    , m_fps(0)
-    , m_max_bitmap_count2(0)
-    , m_use_dst_alpha(0)
-    , m_render_to_original_video_size(0)
+XySubRenderProviderWrapper2::XySubRenderProviderWrapper2(ISubPicProviderEx2* const provider, HRESULT* phr /*=NULL*/)
+    : CUnknown(NAME("XySubRenderProviderWrapper2"), nullptr, phr), m_consumer(nullptr), m_provider(provider), m_start(0), m_stop(0), m_use_dst_alpha(0), m_render_to_original_video_size(0), m_fps(0), m_max_bitmap_count2(0)
 {
-    HRESULT hr = NOERROR;
+    HRESULT hr{ NOERROR };
     if (!provider)
     {
         hr = E_INVALIDARG;
@@ -271,16 +259,14 @@ XySubRenderProviderWrapper2::XySubRenderProviderWrapper2( ISubPicProviderEx2 *pr
     }
 }
 
-STDMETHODIMP XySubRenderProviderWrapper2::NonDelegatingQueryInterface( REFIID riid, void** ppv )
+[[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP XySubRenderProviderWrapper2::NonDelegatingQueryInterface(REFIID riid, void** ppv)
 {
-    return
-        QI(IXySubRenderProvider)
-        __super::NonDelegatingQueryInterface(riid, ppv);
+    return QI(IXySubRenderProvider) __super::NonDelegatingQueryInterface(riid, ppv);
 }
 
-STDMETHODIMP XySubRenderProviderWrapper2::Connect( IXyOptions *consumer )
+[[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP XySubRenderProviderWrapper2::Connect(IXyOptions* consumer)
 {
-    HRESULT hr = NOERROR;
+    HRESULT hr{ NOERROR };
     if (consumer)
     {
         hr = m_consumer != consumer ? S_OK : S_FALSE;
@@ -293,33 +279,32 @@ STDMETHODIMP XySubRenderProviderWrapper2::Connect( IXyOptions *consumer )
     return hr;
 }
 
-STDMETHODIMP XySubRenderProviderWrapper2::RequestFrame( IXySubRenderFrame**subRenderFrame, REFERENCE_TIME now )
+[[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP XySubRenderProviderWrapper2::RequestFrame(IXySubRenderFrame** subRenderFrame, const REFERENCE_TIME now)
 {
     ASSERT(m_consumer);
     double fps;
     CheckPointer(subRenderFrame, E_POINTER);
-    *subRenderFrame = NULL;
+    *subRenderFrame = nullptr;
 
-    HRESULT hr = m_consumer->XyGetDouble(DirectVobSubXyOptions::DOUBLE_FPS, &fps);
+    HRESULT hr{ m_consumer->XyGetDouble(DirectVobSubXyOptions::DOUBLE_FPS, &fps) };
     if (FAILED(hr))
     {
-        XY_LOG_ERROR("Failed to get fps. "<<XY_LOG_VAR_2_STR(hr));
+        XY_LOG_ERROR("Failed to get fps. " << XY_LOG_VAR_2_STR(hr));
         return hr;
     }
-    m_fps = fps;//fix me: invalidate
+    m_fps = fps; // fix me: invalidate
 
     CRect output_rect, subtitle_target_rect;
     CSize original_video_size;
-    bool use_dst_alpha = false;
-    bool combine_bitmap = false;
-    bool render_to_original_video_size = false;
+    bool use_dst_alpha{ false };
+    bool render_to_original_video_size{ false };
 
     ASSERT(m_consumer);
     hr = m_consumer->XyGetRect(DirectVobSubXyOptions::RECT_VIDEO_OUTPUT, &output_rect);
     ASSERT(SUCCEEDED(hr));
     hr = m_consumer->XyGetRect(DirectVobSubXyOptions::RECT_SUBTITLE_TARGET, &subtitle_target_rect);
     ASSERT(SUCCEEDED(hr));
-    ASSERT(output_rect.Width()<=subtitle_target_rect.Width() && output_rect.Height()<=subtitle_target_rect.Height());
+    ASSERT((output_rect.Width() <= subtitle_target_rect.Width()) && (output_rect.Height() <= subtitle_target_rect.Height()));
     hr = m_consumer->XyGetSize(DirectVobSubXyOptions::SIZE_LAYOUT_WITH, &original_video_size);
     ASSERT(SUCCEEDED(hr));
     hr = m_consumer->XyGetInt(DirectVobSubXyOptions::INT_MAX_BITMAP_COUNT2, &m_max_bitmap_count2);
@@ -335,59 +320,56 @@ STDMETHODIMP XySubRenderProviderWrapper2::RequestFrame( IXySubRenderFrame**subRe
 
     m_render_to_original_video_size = render_to_original_video_size;
 
-    bool should_invalidate = false;
-    bool should_invalidate_allocator = false;
-    if (m_original_video_size!=original_video_size
-        || m_use_dst_alpha!=use_dst_alpha
-        || m_output_rect!=output_rect
-        || m_subtitle_target_rect!=subtitle_target_rect)
+    bool should_invalidate{ false };
+    bool should_invalidate_allocator{ false };
+    if ((m_original_video_size != original_video_size) || (m_use_dst_alpha != use_dst_alpha) || (m_output_rect != output_rect) || (m_subtitle_target_rect != subtitle_target_rect))
     {
         should_invalidate = true;
-        should_invalidate_allocator = (m_subtitle_target_rect!=subtitle_target_rect)==TRUE;
+        should_invalidate_allocator = (m_subtitle_target_rect != subtitle_target_rect) == TRUE;
 
-        m_original_video_size  = original_video_size;
-        m_use_dst_alpha        = use_dst_alpha;
-        m_output_rect          = output_rect;
+        m_original_video_size = original_video_size;
+        m_use_dst_alpha = use_dst_alpha;
+        m_output_rect = output_rect;
         m_subtitle_target_rect = subtitle_target_rect;
     }
 
     if (m_xy_sub_render_frame)
     {
-        int count = 0;
+        int count{ 0 };
         hr = m_xy_sub_render_frame->GetBitmapCount(&count);
-        should_invalidate = (count>m_max_bitmap_count2);
+        should_invalidate = (count > m_max_bitmap_count2);
     }
     if (should_invalidate)
     {
         XY_LOG_INFO("Output rects or max_bitmap_count or alpha type changed.");
-        Invalidate();
+        static_cast<void>(Invalidate());
     }
     if (should_invalidate_allocator)
     {
-        CSize max_size(m_subtitle_target_rect.right, m_subtitle_target_rect.bottom);
+        const CSize max_size{ m_subtitle_target_rect.right, m_subtitle_target_rect.bottom };
 
-        m_allocator = DEBUG_NEW CPooledSubPicAllocator(MSP_RGB32, max_size,2);
+        m_allocator = DEBUG_NEW CPooledSubPicAllocator(MSP_RGB32, max_size, 2);
         ASSERT(m_allocator);
 
         m_allocator->SetCurSize(max_size);
-        m_allocator->SetCurVidRect(CRect(CPoint(0,0),max_size));
+        m_allocator->SetCurVidRect(CRect(CPoint(0, 0), max_size));
     }
 
-    POSITION pos = m_provider->GetStartPosition(now, fps);
+    const POSITION pos{ m_provider->GetStartPosition(now, fps) };
     if (!pos)
     {
-        XY_LOG_TRACE("No subtitles at "<<XY_LOG_VAR_2_STR(now));
+        XY_LOG_TRACE("No subtitles at " << XY_LOG_VAR_2_STR(now));
         return S_FALSE;
     }
-    REFERENCE_TIME start = m_provider->GetStart(pos, fps);
-    REFERENCE_TIME stop = m_provider->GetStop(pos, fps); //fixme: have to get start stop twice
-    if (!(start <= now && now < stop))
+    const REFERENCE_TIME start{ m_provider->GetStart(pos, fps) };
+    const REFERENCE_TIME stop{ m_provider->GetStop(pos, fps) }; // fixme: have to get start stop twice
+    if (!((start <= now) && (now < stop)))
     {
-        XY_LOG_TRACE("No subtitles at "<<XY_LOG_VAR_2_STR(now));
+        XY_LOG_TRACE("No subtitles at " << XY_LOG_VAR_2_STR(now));
         return S_FALSE;
     }
 
-    hr = Render( now, pos );
+    hr = Render(now, pos);
     if (FAILED(hr))
     {
         return hr;
@@ -400,14 +382,14 @@ STDMETHODIMP XySubRenderProviderWrapper2::RequestFrame( IXySubRenderFrame**subRe
     return hr;
 }
 
-STDMETHODIMP XySubRenderProviderWrapper2::Invalidate( REFERENCE_TIME rtInvalidate /*= -1*/ )
+[[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP XySubRenderProviderWrapper2::Invalidate(const REFERENCE_TIME rtInvalidate /*= -1*/)
 {
-    if (m_start>=rtInvalidate)
+    if (m_start >= rtInvalidate)
     {
-        m_xy_sub_render_frame = NULL;
+        m_xy_sub_render_frame = nullptr;
         m_start = m_stop = 0;
     }
-    else if (m_stop>rtInvalidate)
+    else if (m_stop > rtInvalidate)
     {
         m_stop = rtInvalidate;
     }
@@ -416,30 +398,31 @@ STDMETHODIMP XySubRenderProviderWrapper2::Invalidate( REFERENCE_TIME rtInvalidat
     return S_OK;
 }
 
-HRESULT XySubRenderProviderWrapper2::Render( REFERENCE_TIME now, POSITION pos )
+[[nodiscard]] HRESULT XySubRenderProviderWrapper2::Render(const REFERENCE_TIME now, POSITION pos)
 {
-    if(m_start <= now && now < m_stop && m_xy_sub_render_frame)
+    if ((m_start <= now) && (now < m_stop) && m_xy_sub_render_frame)
     {
         return S_FALSE;
     }
 
-    m_xy_sub_render_frame = NULL;
-    HRESULT hr = E_FAIL;
+    m_xy_sub_render_frame = nullptr;
+    HRESULT hr{ E_FAIL };
 
-    if(FAILED(m_provider->Lock())) {
+    if (FAILED(m_provider->Lock()))
+    {
         return hr;
     }
 
-    int spd_type = m_use_dst_alpha ? MSP_RGBA : MSP_RGBA_F;
-    hr = m_provider->RenderEx(&m_xy_sub_render_frame, spd_type, 
-        m_output_rect, m_subtitle_target_rect,
-        m_original_video_size, now, m_fps);
+    const int spd_type{ m_use_dst_alpha ? MSP_RGBA : MSP_RGBA_F };
+    hr = m_provider->RenderEx(&m_xy_sub_render_frame, spd_type,
+                              m_output_rect, m_subtitle_target_rect,
+                              m_original_video_size, now, m_fps);
     ASSERT(SUCCEEDED(hr));
 
-    bool should_combine = false;
+    bool should_combine{ false };
     if (m_xy_sub_render_frame)
     {
-        int count = 0;
+        int count{ 0 };
         hr = m_xy_sub_render_frame->GetBitmapCount(&count);
         ASSERT(SUCCEEDED(hr));
         should_combine = count > m_max_bitmap_count2;
@@ -459,33 +442,34 @@ HRESULT XySubRenderProviderWrapper2::Render( REFERENCE_TIME now, POSITION pos )
     else
     {
         m_start = now;
-        m_stop = now+1;
+        m_stop = now + 1;
     }
-    XY_LOG_TRACE(XY_LOG_VAR_2_STR(m_start)<<XY_LOG_VAR_2_STR(m_stop));
+    XY_LOG_TRACE(XY_LOG_VAR_2_STR(m_start) << XY_LOG_VAR_2_STR(m_stop));
 
     m_provider->Unlock();
     return hr;
 }
 
-HRESULT XySubRenderProviderWrapper2::CombineBitmap(REFERENCE_TIME now)
+[[nodiscard]] HRESULT XySubRenderProviderWrapper2::CombineBitmap(const REFERENCE_TIME now)
 {
-    static int s_combined_bitmap_id = 0x10000000;//fixme: important! Uncombined bitmap id MUST < 0x10000000.
+    static int s_combined_bitmap_id{ 0x10000000 }; // fixme: important! Uncombined bitmap id MUST < 0x10000000.
 
     XY_LOG_TRACE(now);
-    HRESULT hr = NOERROR;
+    HRESULT hr{ NOERROR };
     if (m_xy_sub_render_frame)
     {
-        m_subpic = NULL;
+        m_subpic = nullptr;
         hr = m_allocator->AllocDynamicEx(&m_subpic);
-        if(FAILED(hr) || !m_subpic) {
-            XY_LOG_FATAL("Failed to allocate subpic. "<<XY_LOG_VAR_2_STR(hr));
+        if (FAILED(hr) || !m_subpic)
+        {
+            XY_LOG_FATAL("Failed to allocate subpic. " << XY_LOG_VAR_2_STR(hr));
             return hr;
         }
 
-        int count = 0;
+        int count{ 0 };
         hr = m_xy_sub_render_frame->GetBitmapCount(&count);
         ASSERT(SUCCEEDED(hr));
-        if (count==1)
+        if (count == 1)
         {
             return S_OK;
         }
@@ -493,27 +477,27 @@ HRESULT XySubRenderProviderWrapper2::CombineBitmap(REFERENCE_TIME now)
         hr = m_subpic->Lock(spd);
         if (FAILED(hr))
         {
-            XY_LOG_ERROR("Failed to lock spd. "<<XY_LOG_VAR_2_STR(hr));
+            XY_LOG_ERROR("Failed to lock spd. " << XY_LOG_VAR_2_STR(hr));
             return hr;
         }
-        DWORD color = 0x00000000;
+        const DWORD color{ 0x00000000U };
         hr = m_subpic->ClearDirtyRect(color);
-        if(FAILED(hr))
+        if (FAILED(hr))
         {
-            XY_LOG_ERROR("Failed to clear dirty rect. "<<XY_LOG_VAR_2_STR(hr));
+            XY_LOG_ERROR("Failed to clear dirty rect. " << XY_LOG_VAR_2_STR(hr));
             return hr;
         }
         CRect dirty_rect;
-        for (int i=0;i<count;i++)
+        for (int i{ 0 }; i < count; ++i)
         {
             POINT pos;
             SIZE size;
             LPCVOID pixels;
             int pitch;
-            hr = m_xy_sub_render_frame->GetBitmap(i, NULL, &pos, &size, &pixels, &pitch );
+            hr = m_xy_sub_render_frame->GetBitmap(i, nullptr, &pos, &size, &pixels, &pitch);
             if (FAILED(hr))
             {
-                XY_LOG_ERROR("Failed to get bitmap. "<<XY_LOG_VAR_2_STR(hr));
+                XY_LOG_ERROR("Failed to get bitmap. " << XY_LOG_VAR_2_STR(hr));
                 return hr;
             }
             ASSERT(SUCCEEDED(hr));
@@ -524,16 +508,15 @@ HRESULT XySubRenderProviderWrapper2::CombineBitmap(REFERENCE_TIME now)
         hr = m_subpic->Unlock(&dirty_rect);
         if (FAILED(hr))
         {
-            XY_LOG_ERROR("Failed to unlock. "<<XY_LOG_VAR_2_STR(dirty_rect)<<XY_LOG_VAR_2_STR(hr));
+            XY_LOG_ERROR("Failed to unlock. " << XY_LOG_VAR_2_STR(dirty_rect) << XY_LOG_VAR_2_STR(hr));
             return hr;
         }
         hr = m_subpic->GetDirtyRect(&dirty_rect);
         ASSERT(SUCCEEDED(hr));
-        CMemSubPic * mem_subpic = dynamic_cast<CMemSubPic*>((ISubPicEx *)m_subpic);
+        CMemSubPic* const mem_subpic{ dynamic_cast<CMemSubPic*>(static_cast<ISubPicEx*>(m_subpic)) };
         ASSERT(mem_subpic);
 
-        m_xy_sub_render_frame = DEBUG_NEW XySubRenderFrameWrapper(mem_subpic, m_output_rect, m_subtitle_target_rect
-            , s_combined_bitmap_id++, &hr);
+        m_xy_sub_render_frame = DEBUG_NEW XySubRenderFrameWrapper(mem_subpic, m_output_rect, m_subtitle_target_rect, s_combined_bitmap_id++, &hr);
         return hr;
     }
     return hr;

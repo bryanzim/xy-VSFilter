@@ -7,14 +7,16 @@ class CPooledSubPic;
 class CPooledSubPicAllocator : public CSubPicExAllocatorImpl
 {
 public:
-    static const int MAX_FREE_ITEM = 2;
+    static const int MAX_FREE_ITEM{ 2 };
+
 public:
-    void OnItemDestruct(void* Item);
+    void OnItemDestruct(void* const Item);
 
-    bool STDMETHODCALLTYPE InitPool(int capacity);
+    [[nodiscard]] bool STDMETHODCALLTYPE InitPool(int capacity);
 
-    CPooledSubPicAllocator(int alpha_blt_dst_type, SIZE maxsize, int capacity, int type=-1 );
+    CPooledSubPicAllocator(const int alpha_blt_dst_type, const SIZE maxsize, const int capacity, const int type = -1);
     virtual ~CPooledSubPicAllocator();
+
 private:
     CCritSec _poolLock;
 
@@ -25,21 +27,22 @@ private:
     CAtlList<CPooledSubPic*> _free;
     CAtlList<CPooledSubPic*> _using;
 
-    CPooledSubPic* DoAlloc();
-    virtual bool AllocEx(bool fStatic, ISubPicEx** ppSubPic);
+    [[nodiscard]] CPooledSubPic* DoAlloc();
+    [[nodiscard]] virtual bool AllocEx(const bool fStatic, ISubPicEx** ppSubPic);
 
     void CollectUnUsedItem();
-    STDMETHODIMP_(int) SetSpdColorType(int color_type);
-    STDMETHODIMP_(bool) IsSpdColorTypeSupported(int type);
+    [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP_(int) SetSpdColorType(int color_type);
+    [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP_(bool) IsSpdColorTypeSupported(int type);
 };
 
 class CPooledSubPic : public CMemSubPic
 {
     friend class CPooledSubPicAllocator;
+
 public:
-    CPooledSubPic(SubPicDesc& spd, int alpha_blt_dst_type, CPooledSubPicAllocator* pool):CMemSubPic(spd, alpha_blt_dst_type),_pool(pool){}
+    CPooledSubPic(SubPicDesc& spd, const int alpha_blt_dst_type, CPooledSubPicAllocator* const pool) : CMemSubPic(spd, alpha_blt_dst_type), _pool(pool) {}
     virtual ~CPooledSubPic();
-    
+
 private:
     CCritSec _csLock;
     CPooledSubPicAllocator* _pool;

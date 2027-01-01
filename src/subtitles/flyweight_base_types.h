@@ -5,46 +5,46 @@
 #include <boost/flyweight/no_tracking.hpp>
 #include <boost/flyweight/no_locking.hpp>
 #include <boost/smart_ptr.hpp>
+#include <functional>
 #include <afx.h>
 
 #include "mru_cache.h"
 
-template<>
+template <>
 struct std::equal_to<CRect>
-{	// functor for operator==
+{ // functor for operator==
     bool operator()(const CRect& _Left, const CRect& _Right) const
-    {	// apply operator== to operands
-        return (_Left == _Right)==TRUE;
+    { // apply operator== to operands
+        return (_Left == _Right) == TRUE;
     }
 };
 
-typedef ::boost::flyweights::flyweight<CRect, ::boost::flyweights::no_locking> FwRect;
+using FwRect = ::boost::flyweights::flyweight<CRect, ::boost::flyweights::no_locking>;
 
-template<
+template <
     typename V,
     int DEFAULT_CACHE_SIZE = 1024,
-    class VTraits=CElementTraits<V>
->
+    class VTraits = CElementTraits<V>>
 class XyFlyWeight
 {
 public:
-    typedef std::size_t IdType;
-    typedef ::boost::shared_ptr<const V> SharedConstV;
+    using IdType = std::size_t;
+    using SharedConstV = ::boost::shared_ptr<const V>;
 
-    class SharedVElementTraits:public CElementTraits<SharedConstV>
+    class SharedVElementTraits : public CElementTraits<SharedConstV>
     {
     public:
         static inline ULONG Hash(const SharedConstV& v)
         {
             return VTraits::Hash(*v);
         }
-        static inline bool CompareElements(
+        [[nodiscard]] static inline bool CompareElements(
             const SharedConstV& element1,
             const SharedConstV& element2)
         {
             return VTraits::CompareElements(*element1, *element2);
         }
-        static inline int CompareElementsOrdered(
+        [[nodiscard]] static inline int CompareElementsOrdered(
             const SharedConstV& element1,
             const SharedConstV& element2)
         {
@@ -52,20 +52,22 @@ public:
         }
     };
 
-    typedef EnhancedXyMru<SharedConstV, IdType, SharedVElementTraits> Cacher;    
+    using Cacher = EnhancedXyMru<SharedConstV, IdType, SharedVElementTraits>;
+
 public:
-    static const int INVALID_ID = 0;
+    static const int INVALID_ID{ 0 };
+
 public:
     // v will be assigned to a shared pointer
-    XyFlyWeight(const V *v):_v(v)
+    explicit XyFlyWeight(const V* v) : _v(v)
     {
-        Cacher * cacher = GetCacher();
-        ASSERT( cacher );
-        bool new_item_added = false;
-        POSITION pos = cacher->AddHeadIfNotExists(_v, INVALID_ID, &new_item_added);
-        if ( !new_item_added )
+        Cacher* const cacher{ GetCacher() };
+        ASSERT(cacher);
+        bool new_item_added{ false };
+        const POSITION pos{ cacher->AddHeadIfNotExists(_v, INVALID_ID, &new_item_added) };
+        if (!new_item_added)
         {
-            cacher->UpdateCache(pos);
+            static_cast<void>(cacher->UpdateCache(pos));
             _v = cacher->GetKeyAt(pos);
             _id = cacher->GetAt(pos);
         }
@@ -75,10 +77,11 @@ public:
             cacher->GetAt(pos) = _id;
         }
     }
-    inline const V& Get() const { return *_v; }
-    inline IdType GetId() const { return _id; }
+    [[nodiscard]] inline const V& Get() const { return *_v; }
+    [[nodiscard]] constexpr IdType GetId() const { return _id; }
 
-    static inline Cacher* GetCacher();
+    [[nodiscard]] static inline Cacher* GetCacher();
+
 private:
     SharedConstV _v;
     IdType _id;
@@ -86,55 +89,52 @@ private:
     static inline IdType AllocId();
 };
 
-template<typename V, int DEFAULT_CACHE_SIZE, class VTraits>
+template <typename V, int DEFAULT_CACHE_SIZE, class VTraits>
 inline
-typename XyFlyWeight<V, DEFAULT_CACHE_SIZE, VTraits>::Cacher* XyFlyWeight<V, DEFAULT_CACHE_SIZE, VTraits>::GetCacher()
+    typename XyFlyWeight<V, DEFAULT_CACHE_SIZE, VTraits>::Cacher*
+    XyFlyWeight<V, DEFAULT_CACHE_SIZE, VTraits>::GetCacher()
 {
     static Cacher cacher(DEFAULT_CACHE_SIZE);
     return &cacher;
 }
 
-template<typename V, int DEFAULT_CACHE_SIZE, class VTraits>
+template <typename V, int DEFAULT_CACHE_SIZE, class VTraits>
 inline
-typename XyFlyWeight<V, DEFAULT_CACHE_SIZE, VTraits>::IdType XyFlyWeight<V, DEFAULT_CACHE_SIZE, VTraits>::AllocId()
+    typename XyFlyWeight<V, DEFAULT_CACHE_SIZE, VTraits>::IdType
+    XyFlyWeight<V, DEFAULT_CACHE_SIZE, VTraits>::AllocId()
 {
-    static IdType cur_id=INVALID_ID;
+    static IdType cur_id{ INVALID_ID };
     ++cur_id;
-    if (cur_id==INVALID_ID)
+    if (cur_id == INVALID_ID)
     {
         ++cur_id;
     }
-    return cur_id; 
+    return cur_id;
 }
 
-typedef XyFlyWeight<CStringW, 16*1024, CStringElementTraits<CStringW>> XyFwStringW;
+using XyFwStringW = XyFlyWeight<CStringW, 16 * 1024, CStringElementTraits<CStringW>>;
 
-static inline std::size_t hash_value(const double& d)
+[[nodiscard]] static inline std::size_t hash_value(const double& d)
 {
-    std::size_t hash = 515;
-    const int32_t* tmp = reinterpret_cast<const int32_t*>(&d);
-    hash += (hash<<5);
-    hash += *(tmp++);
-    hash += (hash<<5);
-    hash += *(tmp++);
-    return hash;
+    // Style equality treats +0 and -0 alike. They must share a flyweight.
+    return std::hash<double>{}(d);
 }
 
-static inline std::size_t hash_value(const CStringW& s)
+[[nodiscard]] static inline std::size_t hash_value(const CStringW& s)
 {
     return CStringElementTraits<CStringW>::Hash(s);
 }
 
-static inline std::size_t hash_value(const CRect& s)
+[[nodiscard]] static inline std::size_t hash_value(const CRect& s)
 {
-    std::size_t hash = 515;
-    hash += (hash<<5);
+    std::size_t hash{ 515U };
+    hash += (hash << 5);
     hash += s.left;
-    hash += (hash<<5);
+    hash += (hash << 5);
     hash += s.right;
-    hash += (hash<<5);
+    hash += (hash << 5);
     hash += s.bottom;
-    hash += (hash<<5);
+    hash += (hash << 5);
     hash += s.top;
     return hash;
 }

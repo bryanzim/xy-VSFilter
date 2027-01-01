@@ -26,15 +26,22 @@
 
 #pragma once
 
-#define WIN32_LEAN_AND_MEAN		// Exclude rarely-used stuff from Windows headers
-#define _ATL_CSTRING_EXPLICIT_CONSTRUCTORS	// some CString constructors will be explicit
+#define WIN32_LEAN_AND_MEAN                // Exclude rarely-used stuff from Windows headers
+#define _ATL_CSTRING_EXPLICIT_CONSTRUCTORS // some CString constructors will be explicit
 
 #ifndef VC_EXTRALEAN
-#define VC_EXTRALEAN		// Exclude rarely-used stuff from Windows headers
+#define VC_EXTRALEAN // Exclude rarely-used stuff from Windows headers
 #endif
 
 #include <afx.h>
-#include <afxwin.h>         // MFC core and standard components
+#include <cctype>
+#include <cmath>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <cwchar>
+#include <afxwin.h> // MFC core and standard components
 #include <crtdefs.h>
 
 // TODO: reference additional headers your program requires here
@@ -42,8 +49,8 @@
 #include "vsfilter_config.h"
 
 #include <streams.h>
-#include "../DSUtil/DSUtil.h"
-#include "../DSUtil/SharedInclude.h"
+#include "../dsutil/DSUtil.h"
+#include "../dsutil/SharedInclude.h"
 #include "xy_malloc.h"
 #include "xy_logger.h"
 #include "flyweight_base_types.h"

@@ -9,7 +9,8 @@
 
 
 #include <streams.h>
-#include <process.h> //MPC-HC patch 
+#include <process.h> //MPC-HC patch
+#include <VersionHelpers.h> 
 //
 //  Declare function from largeint.h we need so that PPC can build
 //
@@ -86,7 +87,7 @@ BOOL CAMMsgEvent::WaitMsg(DWORD dwTimeout)
     // timeout (in MS) to expire.  allow SENT messages
     // to be processed while we wait
     DWORD dwWait;
-    DWORD dwStartTime;
+    DWORD dwStartTime{0};
 
     // set the waiting period.
     DWORD dwWaitTime = dwTimeout;
@@ -1071,8 +1072,8 @@ DWORD WINAPI WaitDispatchingMessages(
 {
     BOOL bPeeked = FALSE;
     DWORD dwResult;
-    DWORD dwStart;
-    DWORD dwThreadPriority;
+    DWORD dwStart{0};
+    DWORD dwThreadPriority{THREAD_PRIORITY_NORMAL};
 
     static UINT uMsgId = 0;
 
@@ -1102,7 +1103,7 @@ DWORD WINAPI WaitDispatchingMessages(
                              hwnd == NULL ? QS_SENDMESSAGE :
                                             QS_SENDMESSAGE + QS_POSTMESSAGE);
         if (dwResult == WAIT_OBJECT_0 + nCount ||
-            dwResult == WAIT_TIMEOUT && dwTimeOut != dwWait) {
+            (dwResult == WAIT_TIMEOUT && dwTimeOut != dwWait)) {
             MSG msg;
             if (hwnd != NULL) {
                 while (PeekMessage(&msg, hwnd, uMsg, uMsg, PM_REMOVE)) {
@@ -1219,20 +1220,6 @@ MMRESULT CompatibleTimeSetEvent( UINT uDelay, UINT uResolution, LPTIMECALLBACK l
 
 bool TimeKillSynchronousFlagAvailable( void )
 {
-    OSVERSIONINFO osverinfo;
-
-    osverinfo.dwOSVersionInfoSize = sizeof(osverinfo);
-
-    if( GetVersionEx( &osverinfo ) ) {
-        
-        // Windows XP's major version is 5 and its' minor version is 1.
-        // timeSetEvent() started supporting the TIME_KILL_SYNCHRONOUS flag
-        // in Windows XP.
-        if( (osverinfo.dwMajorVersion > 5) || 
-            ( (osverinfo.dwMajorVersion == 5) && (osverinfo.dwMinorVersion >= 1) ) ) {
-            return true;
-        }
-    }
-
-    return false;
+    // timeSetEvent() started supporting TIME_KILL_SYNCHRONOUS in Windows XP.
+    return IsWindowsXPOrGreater();
 }

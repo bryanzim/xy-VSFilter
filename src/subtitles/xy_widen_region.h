@@ -5,14 +5,15 @@ class WidenRegionCreaterImpl;
 class WidenRegionCreater
 {
 public:
-    typedef tSpanBuffer SpanBuffer;
+    using SpanBuffer = tSpanBuffer;
 
 public:
     static WidenRegionCreater* GetDefaultWidenRegionCreater();
 
-    void xy_overlap_region(SpanBuffer* dst, const SpanBuffer& src, int rx, int ry);
+    void xy_overlap_region(SpanBuffer* const dst, const SpanBuffer& src, const int rx, const int ry);
+
 private:
-    WidenRegionCreater();
+    explicit WidenRegionCreater();
     ~WidenRegionCreater();
 
     WidenRegionCreaterImpl* m_impl;

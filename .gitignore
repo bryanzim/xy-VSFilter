@@ -12,3 +12,8 @@ ipch
 /src/filters/BaseClasses/*.asm
 /src/filters/transform/VSFilter/*.asm
 /.vs
+/build
+CMakeUserPresets.json
+__pycache__/
+*.py[cod]
+.ruff_cache/

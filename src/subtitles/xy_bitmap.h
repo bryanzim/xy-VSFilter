@@ -3,60 +3,70 @@
 
 #include <atltypes.h>
 #include <boost/shared_ptr.hpp>
-#include "XySubRenderIntf.h"
+#include "../filters/transform/vsfilter/XySubRenderIntf.h"
+#include <array>
 
 class XyBitmap
 {
 public:
-    enum MemLayout { PACK, PLANNA, RESERVED };
+    enum MemLayout
+    {
+        PACK,
+        PLANNA,
+        RESERVED
+    };
 
     int type;
-    
+
     int x, y, w, h;
     int pitch, bpp;
     void* bits;
-    BYTE* plans[4];
+    std::array<BYTE*, 4U> plans{};
+
 public:
-    XyBitmap()
+    explicit XyBitmap()
     {
         x = y = w = h = 0;
         type = 0;
         pitch = 0;
-        bits = NULL;
-        plans[0] = plans[1] = plans[2] = plans[3] = NULL;
+        bits = nullptr;
+        plans[0U] = plans[1U] = plans[2U] = plans[3U] = nullptr;
     }
     ~XyBitmap();
 
-    static XyBitmap *CreateBitmap(const CRect& target_rect, MemLayout layout);
+    [[nodiscard]] static XyBitmap* CreateBitmap(const CRect& target_rect, const MemLayout layout);
 
-    static void FlipAlphaValue( LPVOID pixels, int w, int h, int pitch );
-    static void AlphaBltPack(SubPicDesc& spd, POINT pos, SIZE size, LPCVOID pixels, int pitch);
-    static void AlphaBltPlannar(SubPicDesc& spd, POINT pos, SIZE size, const XyPlannerFormatExtra& pixels, int pitch);
+    static void FlipAlphaValue(const LPVOID pixels, const int w, const int h, const int pitch);
+    static void AlphaBltPack(SubPicDesc& spd, POINT pos, SIZE size, const LPCVOID pixels, const int pitch);
+    static void AlphaBltPlannar(SubPicDesc& spd, POINT pos, SIZE size, const XyPlannerFormatExtra& pixels, const int pitch);
 
-    static void BltPack( SubPicDesc& spd, POINT pos, SIZE size, LPCVOID pixels, int pitch );
+    static void BltPack(SubPicDesc& spd, POINT pos, SIZE size, const LPCVOID pixels, const int pitch);
+
 private:
-    static void ClearBitmap(XyBitmap *bitmap);
+    static void ClearBitmap(XyBitmap* const bitmap);
 };
 
-class XySubRenderFrame: public CUnknown, public IXySubRenderFrame
+class XySubRenderFrame : public CUnknown, public IXySubRenderFrame
 {
 public:
-    DECLARE_IUNKNOWN;
-    STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv);
+    DECLARE_IUNKNOWN
+    [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv);
 
-    STDMETHODIMP GetOutputRect(RECT *outputRect);
-    STDMETHODIMP GetClipRect(RECT *clipRect);
-    STDMETHODIMP GetXyColorSpace(int *xyColorSpace);
-    STDMETHODIMP GetBitmapCount(int *count);
-    STDMETHODIMP GetBitmap(int index, ULONGLONG *id, POINT *position, SIZE *size, LPCVOID *pixels, int *pitch);
-    STDMETHODIMP GetBitmapExtra(int index, LPVOID extra_info);
+    [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP GetOutputRect(RECT* outputRect);
+    [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP GetClipRect(RECT* clipRect);
+    [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP GetXyColorSpace(int* xyColorSpace);
+    [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP GetBitmapCount(int* count);
+    [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP GetBitmap(int index, ULONGLONG* id, POINT* position, SIZE* size, LPCVOID* pixels, int* pitch);
+    [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP GetBitmapExtra(int index, LPVOID extra_info);
+
 public:
-    XySubRenderFrame();
+    explicit XySubRenderFrame();
     ~XySubRenderFrame();
 
-    typedef ::boost::shared_ptr<XyBitmap> SharedBitmap;
+    using SharedBitmap = ::boost::shared_ptr<XyBitmap>;
 
-    void MoveTo(int x, int y);
+    void MoveTo(const int x, const int y);
+
 public:
     CAtlArray<SharedBitmap> m_bitmaps;
     CAtlArray<int> m_bitmap_ids;
@@ -67,31 +77,31 @@ public:
     int m_left, m_top;
 };
 
-typedef ::boost::shared_ptr<XySubRenderFrame> SharedPtrXySubRenderFrame;
+using SharedPtrXySubRenderFrame = ::boost::shared_ptr<XySubRenderFrame>;
 
 class XySubRenderFrameCreater
 {
 public:
     static XySubRenderFrameCreater* GetDefaultCreater();
 
-    HRESULT SetOutputRect(const RECT& output_rect);
-    HRESULT SetClipRect(const RECT& clip_rect);
-    HRESULT SetColorSpace(XyColorSpace color_space);
-    HRESULT SetVsfilterCompactRgbCorrection(bool value);
-    HRESULT SetRgbOutputTvLevel(bool value);
+    [[nodiscard]] HRESULT SetOutputRect(const RECT& output_rect);
+    [[nodiscard]] HRESULT SetClipRect(const RECT& clip_rect);
+    [[nodiscard]] HRESULT SetColorSpace(const XyColorSpace color_space);
+    [[nodiscard]] HRESULT SetVsfilterCompactRgbCorrection(const bool value);
+    [[nodiscard]] HRESULT SetRgbOutputTvLevel(const bool value);
 
-    HRESULT GetOutputRect(RECT *output_rect);
-    HRESULT GetClipRect(RECT *clip_rect);
-    HRESULT GetColorSpace(XyColorSpace *color_space);
-    bool GetVsfilterCompactRgbCorrection();
-    bool GetRgbOutputTvLevel();
+    [[nodiscard]] HRESULT GetOutputRect(RECT* output_rect);
+    [[nodiscard]] HRESULT GetClipRect(RECT* clip_rect);
+    [[nodiscard]] HRESULT GetColorSpace(XyColorSpace* color_space);
+    [[nodiscard]] bool GetVsfilterCompactRgbCorrection();
+    [[nodiscard]] bool GetRgbOutputTvLevel();
 
-    XySubRenderFrame* NewXySubRenderFrame(UINT bitmap_count);
-    XyBitmap* CreateBitmap(const RECT& target_rect);
-    DWORD TransColor(DWORD argb);
+    [[nodiscard]] XySubRenderFrame* NewXySubRenderFrame(const UINT bitmap_count);
+    [[nodiscard]] XyBitmap* CreateBitmap(const RECT& target_rect);
+    [[nodiscard]] DWORD TransColor(const DWORD argb);
 
-    XySubRenderFrameCreater():m_xy_color_space(XY_CS_ARGB), m_bitmap_layout(XyBitmap::PACK)
-        , m_vsfilter_compact_rgb_correction(false), m_rgb_output_tv_level(false){}
+    explicit XySubRenderFrameCreater() : m_xy_color_space(XY_CS_ARGB), m_vsfilter_compact_rgb_correction(false), m_rgb_output_tv_level(false), m_bitmap_layout(XyBitmap::PACK) {}
+
 private:
     CRect m_output_rect;
     CRect m_clip_rect;

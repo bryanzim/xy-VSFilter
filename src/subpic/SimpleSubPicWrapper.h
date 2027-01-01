@@ -7,16 +7,17 @@
 // SimpleSubPicWrapper
 //
 
-class SimpleSubPicWrapper: public CUnknown, public ISimpleSubPic
+class SimpleSubPicWrapper : public CUnknown, public ISimpleSubPic
 {
 public:
-    SimpleSubPicWrapper(ISubPicEx * inner_obj);
-    SimpleSubPicWrapper(ISubPic* inner_obj);
+    explicit SimpleSubPicWrapper(ISubPicEx* const inner_obj);
+    explicit SimpleSubPicWrapper(ISubPic* const inner_obj);
 
-    DECLARE_IUNKNOWN;
-    STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv);
+    DECLARE_IUNKNOWN
+    [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv);
 
-    STDMETHODIMP AlphaBlt(SubPicDesc* target);
+    [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP AlphaBlt(SubPicDesc* target);
+
 private:
     CComPtr<ISubPicEx> m_inner_obj;
     CComPtr<ISubPic> m_inner_obj2;

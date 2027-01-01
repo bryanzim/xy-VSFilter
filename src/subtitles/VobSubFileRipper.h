@@ -22,25 +22,27 @@
 #pragma once
 
 #include <atlcoll.h>
-#include "../DeCSS/VobFile.h"
-#include "../DSUtil/DSUtil.h"
+#include "../decss/VobFile.h"
+#include "../dsutil/DSUtil.h"
 #include "VobSubFile.h"
 
 #pragma pack(push, 1)
-struct vidinfo {
-    WORD perm_displ  : 2;
-    WORD ratio       : 2;
-    WORD system      : 2;
+struct vidinfo
+{
+    WORD perm_displ : 2;
+    WORD ratio : 2;
+    WORD system : 2;
     WORD compression : 2;
-    WORD mode        : 1;
+    WORD mode : 1;
     WORD letterboxed : 1;
-    WORD source_res  : 2;
-    WORD cbrvbr      : 2;
-    WORD line21_2    : 1;
-    WORD line21_1    : 1;
+    WORD source_res : 2;
+    WORD cbrvbr : 2;
+    WORD line21_2 : 1;
+    WORD line21_1 : 1;
 };
 
-struct vc_t {
+struct vc_t
+{
     BYTE vob, cell;
     DWORD tTime, tOffset, tTotal;
     DWORD start, end;
@@ -48,15 +50,17 @@ struct vc_t {
     bool bDiscontinuity;
 };
 
-struct PGC {
+struct PGC
+{
     int nAngles;
-    CAtlArray<vc_t> angles[10];
+    CAtlArray<vc_t> angles[10U];
     int iSelAngle;
-    RGBQUAD pal[16];
-    WORD ids[32];
+    RGBQUAD pal[16U];
+    WORD ids[32U];
 };
 
-struct VSFRipperData {
+struct VSFRipperData
+{
     CSize vidsize;
     vidinfo vidinfo;
     CAtlArray<PGC> pgcs;
@@ -73,7 +77,8 @@ struct VSFRipperData {
     void Copy(struct VSFRipperData& rd);
 };
 
-struct vcchunk {
+struct vcchunk
+{
     __int64 start, end;
     DWORD vc;
 };
@@ -87,8 +92,8 @@ struct vcchunk {
 //
 
 interface __declspec(uuid("9E2EBB5C-AD7C-452f-A48B-38685716AC46"))
-IVSFRipperCallback :
-public IUnknown {
+IVSFRipperCallback : public IUnknown
+{
     STDMETHOD(OnMessage)(LPCTSTR msg) PURE;
     STDMETHOD(OnProgress)(double progress /*0.0 -> 1.0*/) PURE;
     STDMETHOD(OnFinished)(bool bSucceeded) PURE;
@@ -100,19 +105,18 @@ class IVSFRipperCallbackImpl : public CUnknown, public IVSFRipperCallback
 {
 protected:
     DECLARE_IUNKNOWN
-    STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv) {
-        return
-            QI(IVSFRipperCallback)
-            __super::NonDelegatingQueryInterface(riid, ppv);
+    DECLSPEC_NOTHROW STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv)
+    {
+        return QI(IVSFRipperCallback) __super::NonDelegatingQueryInterface(riid, ppv);
     }
 
     // IVSFRipperCallback
-    STDMETHODIMP OnMessage(LPCTSTR msg) { return S_FALSE; }
-    STDMETHODIMP OnProgress(double progress /*0.0 -> 1.0*/) { return S_FALSE; }
-    STDMETHODIMP OnFinished(bool bSucceeded) { return S_FALSE; }
+    [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP OnMessage(LPCTSTR msg) { return S_FALSE; }
+    [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP OnProgress(double progress /*0.0 -> 1.0*/) { return S_FALSE; }
+    [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP OnFinished(bool bSucceeded) { return S_FALSE; }
 
 public:
-    IVSFRipperCallbackImpl() : CUnknown(NAME("IVSFRipperCallbackImpl"), nullptr) {}
+    explicit IVSFRipperCallbackImpl() : CUnknown(NAME("IVSFRipperCallbackImpl"), nullptr) {}
 };
 
 //
@@ -120,8 +124,8 @@ public:
 //
 
 interface __declspec(uuid("69F935BB-B8D0-43f5-AA2E-BBD0851CC9A6"))
-IVSFRipper :
-public IUnknown {
+IVSFRipper : public IUnknown
+{
     STDMETHOD(SetCallBack)(IVSFRipperCallback * pCallback) PURE;
     STDMETHOD(LoadParamFile)(CString fn) PURE;
     STDMETHOD(SetInput)(CString infn) PURE;
@@ -137,20 +141,25 @@ class CVobSubFileRipper : public CVobSubFile, protected CAMThread, public IVSFRi
 {
 private:
     bool m_bThreadActive, m_bBreakThread, m_bIndexing;
-    enum { CMD_EXIT, CMD_INDEX };
+    enum
+    {
+        CMD_EXIT,
+        CMD_INDEX
+    };
     DWORD ThreadProc();
-    bool Create();
+    [[nodiscard]] bool Create();
 
     //
 
-    enum log_t {
+    enum log_t
+    {
         LOG_INFO,
         LOG_WARNING,
         LOG_ERROR
     };
-    void Log(log_t type, LPCTSTR lpszFormat, ...);
-    void Progress(double progress);
-    void Finished(bool bSucceeded);
+    void Log(const log_t type, const LPCTSTR lpszFormat, ...);
+    void Progress(const double progress);
+    void Finished(const bool bSucceeded);
 
     //
 
@@ -159,10 +168,10 @@ private:
     CVobFile m_vob;
     VSFRipperData m_rd;
 
-    bool LoadIfo(CString fn);
-    bool LoadVob(CString fn);
-    bool LoadChunks(CAtlArray<vcchunk>& chunks);
-    bool SaveChunks(CAtlArray<vcchunk>& chunks);
+    [[nodiscard]] bool LoadIfo(const CString fn);
+    [[nodiscard]] bool LoadVob(const CString fn);
+    [[nodiscard]] bool LoadChunks(CAtlArray<vcchunk>& chunks);
+    [[nodiscard]] bool SaveChunks(CAtlArray<vcchunk>& chunks);
 
     //
 
@@ -170,20 +179,21 @@ private:
     CComPtr<IVSFRipperCallback> m_pCallback;
 
 public:
-    CVobSubFileRipper();
+    explicit CVobSubFileRipper();
     virtual ~CVobSubFileRipper();
 
-    DECLARE_IUNKNOWN
-    STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv);
+    [[nodiscard]] DECLARE_IUNKNOWN
+        DECLSPEC_NOTHROW STDMETHODIMP
+        NonDelegatingQueryInterface(REFIID riid, void** ppv);
 
     // IVSFRipper
-    STDMETHODIMP SetCallBack(IVSFRipperCallback* pCallback);
-    STDMETHODIMP LoadParamFile(CString fn);
-    STDMETHODIMP SetInput(CString infn);
-    STDMETHODIMP SetOutput(CString outfn);
-    STDMETHODIMP GetRipperData(VSFRipperData& rd);
-    STDMETHODIMP UpdateRipperData(VSFRipperData& rd);
-    STDMETHODIMP Index();
-    STDMETHODIMP IsIndexing();
-    STDMETHODIMP Abort(bool bSavePartial);
+    [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP SetCallBack(IVSFRipperCallback* pCallback);
+    [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP LoadParamFile(CString fn);
+    [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP SetInput(CString infn);
+    [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP SetOutput(CString outfn);
+    [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP GetRipperData(VSFRipperData& rd);
+    [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP UpdateRipperData(VSFRipperData& rd);
+    DECLSPEC_NOTHROW STDMETHODIMP Index();
+    DECLSPEC_NOTHROW STDMETHODIMP IsIndexing();
+    [[nodiscard]] DECLSPEC_NOTHROW STDMETHODIMP Abort(bool bSavePartial);
 };

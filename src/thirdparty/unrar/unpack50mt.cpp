@@ -1,6 +1,7 @@
+// 2023.09.09: 0x400000 and 2 are optimal for i9-12900K.
+// Further increasing the buffer size reduced the extraction speed.
 #define UNP_READ_SIZE_MT        0x400000
 #define UNP_BLOCKS_PER_THREAD          2
-
 
 struct UnpackThreadDataList
 {
@@ -34,7 +35,11 @@ void Unpack::InitMT()
   {
     uint MaxItems=MaxUserThreads*UNP_BLOCKS_PER_THREAD;
     UnpThreadData=new UnpackThreadData[MaxItems];
-    memset(UnpThreadData,0,sizeof(UnpackThreadData)*MaxItems);
+
+    // Cast to void* to suppress Clang -Wnontrivial-memcall warning.
+    // Use memset instead of "new {}" syntax, because it would invoke
+    // UnpackThreadData constructor, which doesn't clear most of fields.
+    memset((void*)UnpThreadData,0,sizeof(UnpackThreadData)*MaxItems);
 
     for (uint I=0;I<MaxItems;I++)
     {
@@ -43,6 +48,7 @@ void Unpack::InitMT()
       {
         // Typical number of items in RAR blocks does not exceed 0x4000.
         CurData->DecodedAllocated=0x4100;
+        // It will be freed in the object destructor, not in this file.
         CurData->Decoded=(UnpackDecodedItem *)malloc(CurData->DecodedAllocated*sizeof(UnpackDecodedItem));
         if (CurData->Decoded==NULL)
           ErrHandler.MemoryError();
@@ -68,15 +74,21 @@ void Unpack::Unpack5MT(bool Solid)
   UnpThreadData[0].BlockTables=BlockTables;
   uint LastBlockNum=0;
 
-  int DataSize=0;
-  int BlockStart=0;
+  int DataSize=0; // Size of data to process in source buffer.
 
+  int BlockStart=0;
 
   // 'true' if we found a block too large for multithreaded extraction,
   // so we switched to single threaded mode until the end of file.
   // Large blocks could cause too high memory use in multithreaded mode.
   bool LargeBlock=false;
 
+  // We decode Huffman codes in multithreaded mode, assigning the whole number
+  // of Huffman blocks to every thread. If only a part of block is available
+  // at the end of source data buffer, last thread is marked as 'incomplete'
+  // and continues processing at the start of next source data until end of
+  // Huffman block. We can't end such thread immediately at the end of source
+  // data buffer, between Huffman code point can be split between buffers.
   bool Done=false;
   while (!Done)
   {
@@ -87,6 +99,9 @@ void Unpack::Unpack5MT(bool Solid)
     int ReadSize=UnpIO->UnpRead(ReadBufMT+DataSize,(UNP_READ_SIZE_MT-DataSize)&~0xf);
     if (ReadSize<0)
       break;
+
+    // Size left from incomplete last thread in previous buffer combined with
+    // newly read data.
     DataSize+=ReadSize;
     if (DataSize==0)
       break;
@@ -96,9 +111,9 @@ void Unpack::Unpack5MT(bool Solid)
     if (ReadSize>0 && DataSize<TooSmallToProcess)
       continue;
 
-    bool BufferProcessed=false;
     while (BlockStart<DataSize && !Done)
     {
+      // Prepare threads parameters for codes decoding.
       uint BlockNumber=0,BlockNumberMT=0;
       while (BlockNumber<MaxUserThreads*UNP_BLOCKS_PER_THREAD)
       {
@@ -106,17 +121,31 @@ void Unpack::Unpack5MT(bool Solid)
         LastBlockNum=BlockNumber;
         CurData->UnpackPtr=this;
 
+        CurData->DecodedSize=0;
+
         // 'Incomplete' thread is present. This is a thread processing block
         // in the end of buffer, split between two read operations.
         if (CurData->Incomplete)
+        {
+          // For every thread here we set the size of data left in entire
+          // buffer to process from thread starting address. We move incomplete
+          // last thread of previous buffer to first position of current buffer,
+          // so it is the entire buffer for it. Threads are also limited by
+          // currently processed block size, which is typically less.
           CurData->DataSize=DataSize;
+        }
         else
         {
           CurData->Inp.SetExternalBuffer(ReadBufMT+BlockStart);
           CurData->Inp.InitBitInput();
+
+          // For every thread here we set the size of data left in entire
+          // buffer to process from thread starting address. Threads are also
+          // limited by currently processed block size, which is typically less.
           CurData->DataSize=DataSize-BlockStart;
           if (CurData->DataSize==0)
             break;
+
           CurData->DamagedData=false;
           CurData->HeaderRead=false;
           CurData->TableRead=false;
@@ -133,11 +162,13 @@ void Unpack::Unpack5MT(bool Solid)
         if (!CurData->HeaderRead)
         {
           CurData->HeaderRead=true;
-          if (!ReadBlockHeader(CurData->Inp,CurData->BlockHeader))
+          if (!ReadBlockHeader(CurData->Inp,CurData->BlockHeader) ||
+              !CurData->BlockHeader.TablePresent && !TablesRead5)
           {
             Done=true;
             break;
           }
+          TablesRead5=true;
         }
 
         // To prevent too high memory use we switch to single threaded mode
@@ -163,7 +194,7 @@ void Unpack::Unpack5MT(bool Solid)
         if (DataLeft<TooSmallToProcess)
           break;
       }
-      
+
 //#undef USE_THREADS
       UnpackThreadDataList UTDArray[MaxPoolThreads];
       uint UTDArrayPos=0;
@@ -172,13 +203,13 @@ void Unpack::Unpack5MT(bool Solid)
       if (BlockNumberMT%MaxUserThreads!=0)
         MaxBlockPerThread++;
 
-      // Decode all normal blocks until the first 'large' if any.
+      // Decode all normal blocks until the first 'large', if any.
       for (uint CurBlock=0;CurBlock<BlockNumberMT;CurBlock+=MaxBlockPerThread)
       {
         UnpackThreadDataList *UTD=UTDArray+UTDArrayPos++;
         UTD->D=UnpThreadData+CurBlock;
         UTD->BlockCount=Min(MaxBlockPerThread,BlockNumberMT-CurBlock);
-      
+
 #ifdef USE_THREADS
         if (BlockNumber==1)
           UnpackDecode(*UTD->D);
@@ -198,7 +229,8 @@ void Unpack::Unpack5MT(bool Solid)
 #endif
 
       bool IncompleteThread=false;
-      
+
+      // Single threaded processing of codes decoded above by multiple threads.
       for (uint Block=0;Block<BlockNumber;Block++)
       {
         UnpackThreadData *CurData=UnpThreadData+Block;
@@ -209,8 +241,11 @@ void Unpack::Unpack5MT(bool Solid)
           Done=true;
           break;
         }
+        // 'Incomplete' is the thread reached end of source data buffer,
+        // but still not reached the end of its Huffman code block.
         if (CurData->Incomplete)
         {
+          // Thread read position in big source buffer.
           int BufPos=int(CurData->Inp.InBuf+CurData->Inp.InAddr-ReadBufMT);
           if (DataSize<=BufPos) // Thread exceeded input buffer boundary.
           {
@@ -218,6 +253,7 @@ void Unpack::Unpack5MT(bool Solid)
             break;
           }
           IncompleteThread=true;
+          // Copy data left to buffer start to process it with next buffer.
           memmove(ReadBufMT,ReadBufMT+BufPos,DataSize-BufPos);
           CurData->BlockHeader.BlockSize-=CurData->Inp.InAddr-CurData->BlockHeader.BlockStart;
           CurData->BlockHeader.HeaderSize=0;
@@ -227,14 +263,19 @@ void Unpack::Unpack5MT(bool Solid)
 
           if (Block!=0)
           {
-            // Move the incomplete thread entry to the first position,
-            // so we'll start processing from it. Preserve the original
-            // buffer for decoded data.
+            // Preserve the originally allocated buffer for decoded data.
             UnpackDecodedItem *Decoded=UnpThreadData[0].Decoded;
             uint DecodedAllocated=UnpThreadData[0].DecodedAllocated;
+
+            // Move the incomplete thread entry to the first position,
+            // so we'll start processing next source buffer from it.
             UnpThreadData[0]=*CurData;
+
+            // Restore the originally allocated buffer for this thread slot.
             UnpThreadData[0].Decoded=Decoded;
             UnpThreadData[0].DecodedAllocated=DecodedAllocated;
+
+            // 'Incomplete' flag is assigned to thread slot 0, reset it here.
             CurData->Incomplete=false;
           }
 
@@ -249,7 +290,7 @@ void Unpack::Unpack5MT(bool Solid)
             break;
           }
       }
-      
+
       if (IncompleteThread || Done)
         break; // Current buffer is done, read more data or quit.
       else
@@ -275,6 +316,7 @@ void Unpack::Unpack5MT(bool Solid)
       }
     }
   }
+  UnpPtr=WrapUp(UnpPtr); // ProcessDecoded and maybe others can leave UnpPtr >= MaxWinSize here.
   UnpWriteBuf();
 
   BlockHeader=UnpThreadData[LastBlockNum].BlockHeader;
@@ -300,8 +342,7 @@ void Unpack::UnpackDecode(UnpackThreadData &D)
     D.DamagedData=true;
     return;
   }
-  
-  D.DecodedSize=0;
+
   int BlockBorder=D.BlockHeader.BlockStart+D.BlockHeader.BlockSize-1;
 
   // Reserve enough space even for filter entry.
@@ -328,9 +369,10 @@ void Unpack::UnpackDecode(UnpackThreadData &D)
     if (D.DecodedSize>D.DecodedAllocated-8) // Filter can use several slots.
     {
       D.DecodedAllocated=D.DecodedAllocated*2;
-      D.Decoded=(UnpackDecodedItem *)realloc(D.Decoded,D.DecodedAllocated*sizeof(UnpackDecodedItem));
-      if (D.Decoded==NULL)
-        ErrHandler.MemoryError();
+      void *Decoded=realloc(D.Decoded,D.DecodedAllocated*sizeof(UnpackDecodedItem));
+      if (Decoded==NULL)
+        ErrHandler.MemoryError(); // D.Decoded will be freed in the destructor.
+      D.Decoded=(UnpackDecodedItem *)Decoded;
     }
 
     UnpackDecodedItem *CurItem=D.Decoded+D.DecodedSize++;
@@ -341,7 +383,7 @@ void Unpack::UnpackDecode(UnpackThreadData &D)
       if (D.DecodedSize>1)
       {
         UnpackDecodedItem *PrevItem=CurItem-1;
-        if (PrevItem->Type==UNPDT_LITERAL && PrevItem->Length<3)
+        if (PrevItem->Type==UNPDT_LITERAL && PrevItem->Length<ASIZE(PrevItem->Literal)-1)
         {
           PrevItem->Length++;
           PrevItem->Literal[PrevItem->Length]=(byte)MainSlot;
@@ -358,7 +400,8 @@ void Unpack::UnpackDecode(UnpackThreadData &D)
     {
       uint Length=SlotToLength(D.Inp,MainSlot-262);
 
-      uint DBits,Distance=1,DistSlot=DecodeNumber(D.Inp,&D.BlockTables.DD);
+      size_t Distance=1;
+      uint DBits,DistSlot=DecodeNumber(D.Inp,&D.BlockTables.DD);
       if (DistSlot<4)
       {
         DBits=0;
@@ -367,7 +410,7 @@ void Unpack::UnpackDecode(UnpackThreadData &D)
       else
       {
         DBits=DistSlot/2 - 1;
-        Distance+=(2 | (DistSlot & 1)) << DBits;
+        Distance+=size_t(2 | (DistSlot & 1)) << DBits;
       }
 
       if (DBits>0)
@@ -376,15 +419,27 @@ void Unpack::UnpackDecode(UnpackThreadData &D)
         {
           if (DBits>4)
           {
-            Distance+=((D.Inp.getbits32()>>(36-DBits))<<4);
+            // It is also possible to always use getbits64() here.
+            if (DBits>36)
+              Distance+=( ( size_t(D.Inp.getbits64() ) >> (68-DBits) ) << 4 );
+            else
+              Distance+=( ( size_t(D.Inp.getbits32() ) >> (36-DBits) ) << 4 );
             D.Inp.addbits(DBits-4);
           }
           uint LowDist=DecodeNumber(D.Inp,&D.BlockTables.LDD);
           Distance+=LowDist;
+
+          // Distance can be 0 for multiples of 4 GB as result of size_t
+          // overflow in 32-bit build. Its lower 32-bit can also erroneously
+          // fit into dictionary after truncating upper 32-bits. Replace such
+          // invalid distances with -1, so CopyString sets 0 data for them.
+          // DBits>=30 also as DistSlot>=62 indicate distances >=0x80000001.
+          if (sizeof(Distance)==4 && DBits>=30)
+            Distance=(size_t)-1;
         }
         else
         {
-          Distance+=D.Inp.getbits32()>>(32-DBits);
+          Distance+=D.Inp.getbits()>>(16-DBits);
           D.Inp.addbits(DBits);
         }
       }
@@ -409,7 +464,7 @@ void Unpack::UnpackDecode(UnpackThreadData &D)
     {
       UnpackFilter Filter;
       ReadFilter(D.Inp,Filter);
-      
+
       CurItem->Type=UNPDT_FILTER;
       CurItem->Length=Filter.Type;
       CurItem->Distance=Filter.BlockStart;
@@ -446,8 +501,12 @@ bool Unpack::ProcessDecoded(UnpackThreadData &D)
   UnpackDecodedItem *Item=D.Decoded,*Border=D.Decoded+D.DecodedSize;
   while (Item<Border)
   {
-    UnpPtr&=MaxWinMask;
-    if (((WriteBorder-UnpPtr) & MaxWinMask)<MAX_LZ_MATCH+3 && WriteBorder!=UnpPtr)
+    UnpPtr=WrapUp(UnpPtr);
+
+    FirstWinDone|=(PrevPtr>UnpPtr);
+    PrevPtr=UnpPtr;
+
+    if (WrapDown(WriteBorder-UnpPtr)<=MAX_INC_LZ_MATCH && WriteBorder!=UnpPtr)
     {
       UnpWriteBuf();
       if (WrittenFileSize>DestUnpSize)
@@ -456,16 +515,16 @@ bool Unpack::ProcessDecoded(UnpackThreadData &D)
 
     if (Item->Type==UNPDT_LITERAL)
     {
-#if defined(LITTLE_ENDIAN) && defined(PRESENT_INT32) && defined(ALLOW_MISALIGNED)
-      if (Item->Length==3 && UnpPtr<MaxWinSize-4)
+#if defined(LITTLE_ENDIAN) && defined(ALLOW_MISALIGNED)
+      if (Item->Length==7 && UnpPtr<MaxWinSize-8)
       {
-        *(uint32 *)(Window+UnpPtr)=*(uint32 *)Item->Literal;
-        UnpPtr+=4;
+        *(uint64 *)(Window+UnpPtr)=*(uint64 *)(Item->Literal);
+         UnpPtr+=8;
       }
       else
 #endif
         for (uint I=0;I<=Item->Length;I++)
-          Window[UnpPtr++ & MaxWinMask]=Item->Literal[I];
+          Window[WrapUp(UnpPtr++)]=Item->Literal[I];
     }
     else
       if (Item->Type==UNPDT_MATCH)
@@ -477,8 +536,8 @@ bool Unpack::ProcessDecoded(UnpackThreadData &D)
       else
         if (Item->Type==UNPDT_REP)
         {
-          uint Distance=OldDist[Item->Distance];
-          for (uint I=Item->Distance;I>0;I--)
+          size_t Distance=OldDist[Item->Distance];
+          for (size_t I=Item->Distance;I>0;I--)
             OldDist[I]=OldDist[I-1];
           OldDist[0]=Distance;
           LastLength=Item->Length;
@@ -494,14 +553,14 @@ bool Unpack::ProcessDecoded(UnpackThreadData &D)
             if (Item->Type==UNPDT_FILTER)
             {
               UnpackFilter Filter;
-              
+
               Filter.Type=(byte)Item->Length;
               Filter.BlockStart=Item->Distance;
 
               Item++;
 
               Filter.Channels=(byte)Item->Length;
-              Filter.BlockLength=Item->Distance;
+              Filter.BlockLength=(uint)Item->Distance;
 
               AddFilter(Filter);
             }
@@ -530,7 +589,7 @@ bool Unpack::UnpackLargeBlock(UnpackThreadData &D)
     D.DamagedData=true;
     return false;
   }
-  
+
   int BlockBorder=D.BlockHeader.BlockStart+D.BlockHeader.BlockSize-1;
 
   // Reserve enough space even for filter entry.
@@ -539,7 +598,11 @@ bool Unpack::UnpackLargeBlock(UnpackThreadData &D)
 
   while (true)
   {
-    UnpPtr&=MaxWinMask;
+    UnpPtr=WrapUp(UnpPtr);
+    
+    FirstWinDone|=(PrevPtr>UnpPtr);
+    PrevPtr=UnpPtr;
+
     if (D.Inp.InAddr>=ReadBorder)
     {
       if (D.Inp.InAddr>BlockBorder || D.Inp.InAddr==BlockBorder && 
@@ -555,7 +618,7 @@ bool Unpack::UnpackLargeBlock(UnpackThreadData &D)
         break;
       }
     }
-    if (((WriteBorder-UnpPtr) & MaxWinMask)<MAX_LZ_MATCH+3 && WriteBorder!=UnpPtr)
+    if (WrapDown(WriteBorder-UnpPtr)<=MAX_INC_LZ_MATCH && WriteBorder!=UnpPtr)
     {
       UnpWriteBuf();
       if (WrittenFileSize>DestUnpSize)
@@ -572,7 +635,8 @@ bool Unpack::UnpackLargeBlock(UnpackThreadData &D)
     {
       uint Length=SlotToLength(D.Inp,MainSlot-262);
 
-      uint DBits,Distance=1,DistSlot=DecodeNumber(D.Inp,&D.BlockTables.DD);
+      size_t Distance=1;
+      uint DBits,DistSlot=DecodeNumber(D.Inp,&D.BlockTables.DD);
       if (DistSlot<4)
       {
         DBits=0;
@@ -581,7 +645,7 @@ bool Unpack::UnpackLargeBlock(UnpackThreadData &D)
       else
       {
         DBits=DistSlot/2 - 1;
-        Distance+=(2 | (DistSlot & 1)) << DBits;
+        Distance+=size_t(2 | (DistSlot & 1)) << DBits;
       }
 
       if (DBits>0)
@@ -590,11 +654,23 @@ bool Unpack::UnpackLargeBlock(UnpackThreadData &D)
         {
           if (DBits>4)
           {
-            Distance+=((D.Inp.getbits32()>>(36-DBits))<<4);
+            // It is also possible to always use getbits64() here.
+            if (DBits>36)
+              Distance+=( ( size_t(D.Inp.getbits64() ) >> (68-DBits) ) << 4 );
+            else
+              Distance+=( ( size_t(D.Inp.getbits32() ) >> (36-DBits) ) << 4 );
             D.Inp.addbits(DBits-4);
           }
           uint LowDist=DecodeNumber(D.Inp,&D.BlockTables.LDD);
           Distance+=LowDist;
+
+          // Distance can be 0 for multiples of 4 GB as result of size_t
+          // overflow in 32-bit build. Its lower 32-bit can also erroneously
+          // fit into dictionary after truncating upper 32-bits. Replace such
+          // invalid distances with -1, so CopyString sets 0 data for them.
+          // DBits>=30 also as DistSlot>=62 indicate distances >=0x80000001.
+          if (sizeof(Distance)==4 && DBits>=30)
+            Distance=(size_t)-1;
         }
         else
         {
@@ -635,7 +711,7 @@ bool Unpack::UnpackLargeBlock(UnpackThreadData &D)
     if (MainSlot<262)
     {
       uint DistNum=MainSlot-258;
-      uint Distance=OldDist[DistNum];
+      size_t Distance=OldDist[DistNum];
       for (uint I=DistNum;I>0;I--)
         OldDist[I]=OldDist[I-1];
       OldDist[0]=Distance;

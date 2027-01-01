@@ -4,23 +4,23 @@
 #include <boost/shared_ptr.hpp>
 
 class CClipper;
-typedef ::boost::shared_ptr<CClipper> SharedPtrCClipper;
+using SharedPtrCClipper = ::boost::shared_ptr<CClipper>;
 
 struct GrayImage2;
-typedef ::boost::shared_ptr<GrayImage2> SharedPtrGrayImage2;
+using SharedPtrGrayImage2 = ::boost::shared_ptr<GrayImage2>;
 
 class ClipperAlphaMaskCacheKey;
 
 class CClipperPaintMachine
 {
 public:
-    CClipperPaintMachine(const SharedPtrCClipper& clipper)
-        : m_clipper(clipper)
-        , m_hash_key(clipper){ m_hash_key.UpdateHashValue(); }
+    explicit CClipperPaintMachine(const SharedPtrCClipper& clipper)
+        : m_clipper(clipper), m_hash_key(clipper) { m_hash_key.UpdateHashValue(); }
 
     void Paint(SharedPtrGrayImage2* output);
     CRect CalcDirtyRect();
-    const ClipperAlphaMaskCacheKey& GetHashKey();
+    [[nodiscard]] const ClipperAlphaMaskCacheKey& GetHashKey();
+
 private:
     SharedPtrCClipper m_clipper;
     ClipperAlphaMaskCacheKey m_hash_key;

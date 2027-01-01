@@ -2,7 +2,7 @@ name: Build VSFilter
 
 on:
   push:
-    branches: [ci, xy_sub_filter_rc*, vsfilter_rc*, master]
+    branches: [ci, xy_sub_filter_rc*, vsfilter_rc*]
 
 jobs:
   build:
@@ -36,7 +36,7 @@ jobs:
           # ref.: https://github.com/Cyberbeing/xy-VSFilter/pull/18#issuecomment-1302638201
           REF="${{ github.ref }}"
           REF="${REF#refs/heads/}"
-          if [ "$REF" = "master" ] || [ "$REF" = "vsfilter_rc" ] ; then
+          if [ "$REF" = "xy_sub_filter_rc5" ] || [ "$REF" = "vsfilter_rc" ] ; then
               name="VSFilter"
               delete="XySubFilter"
           # xy-VSFilter specific changes weren't merged back into the

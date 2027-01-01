@@ -2,9 +2,9 @@ name: Ruff
 
 on:
   push:
-    branches: [develop, master]
+    branches: [develop, xy_sub_filter_rc5]
   pull_request:
-    branches: [develop, master]
+    branches: [develop, xy_sub_filter_rc5]
 
 permissions:
   contents: read

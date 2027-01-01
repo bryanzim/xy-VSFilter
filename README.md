@@ -1,7 +1,7 @@
 # xy-VSFilter v4.0.0.4 (20261231)
 https://github.com/bryanzim/xy-VSFilter/
 
-Active branch: master
+Active branch: xy_sub_filter_rc5
 
 Pulled from:
 
@@ -46,7 +46,7 @@ Filter DLLs are written to `build/<preset>/bin/Release`.
 
 The installer script is `installer/xy-vsfilter.iss` (Inno Setup 7). Compile it with Inno Setup 7 after the Clang Win32 and x64 Release builds. XySubFilter and its autoloader are always installed. DirectVobSub and the subtitle consumer are optional.
 
-Python files are checked with Ruff 0.17.8. The `develop` and `master` branches run that check in GitHub Actions.
+Python files are checked with Ruff 0.17.8. The `develop` and `xy_sub_filter_rc5` branches run that check in GitHub Actions.
 
     python -m pip install -r requirements-dev.txt
     ruff check .
